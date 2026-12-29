@@ -1,7 +1,20 @@
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  readFileSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, expect } from "vitest";
 import {
   analyzeDecisions,
+  analyzeSession,
+  createSessionBrowser,
+  localIndex,
+  syncSessions,
   codexReader,
   matchReplies,
   readReplay,
@@ -232,16 +245,6 @@ test("same-actor mirrors collapse in either order while retries remain ambiguous
   ]);
 });
 
-import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  analyzeSession,
-  createSessionBrowser,
-  localIndex,
-  syncSessions,
-} from "./index.js";
 test("old author projections require sync and same-key provenance loss invalidates decisions", async ({
   onTestFinished,
 }) => {
@@ -302,6 +305,9 @@ test("content metadata must agree on every block and cannot expose hidden materi
   const mixed = replay(input);
   expect(mixed.events[0].role).not.toBe("developer");
   expect(JSON.stringify(mixed)).not.toContain("OMIT_PRIVATE");
+  meta.content_item_metadata[1].provenance.type = "user";
+  meta.content_item_kinds[1] = "developer.instructions";
+  expect(JSON.stringify(replay(input))).not.toContain("OMIT_PRIVATE");
   for (const phase of ["analysis", "reasoning", "hidden"]) {
     const other = rows();
     other[1].payload.phase = phase;
