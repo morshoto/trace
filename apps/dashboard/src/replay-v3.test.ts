@@ -69,3 +69,30 @@ test("uncertain prompts and empty acknowledgements cannot establish choices", ()
     ).toBeNull();
   }
 });
+
+import { dispatch } from "./bridge.js";
+test("private worker rejects a foreign projection even with valid legacy events", async () => {
+  const raw = readFileSync(
+    new URL(
+      "../../../fixtures/synthetic/v1/codex-normal.jsonl",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const result = sdk.codexReader.read(raw);
+  if (!result.ok) throw Error("fixture");
+  const { id, provider, revision } = result.session;
+  const request = { op: "detail", key: { id, provider, revision } };
+  const send = (log: sdk.ReplayV3) =>
+    dispatch(
+      {
+        search: async () => ({ ok: false, error: "missing" }),
+        inspect: async () => ({ ok: true, value: { ...result, log } }),
+      },
+      request,
+    );
+  expect(
+    (await send(sdk.legacyReplay(result.session, result.activity))).ok,
+  ).toBe(true);
+  expect((await send(sample())).ok).toBe(false);
+});
