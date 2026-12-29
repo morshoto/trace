@@ -228,6 +228,15 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
     .selectOption("9");
   const active = page.locator("[data-event]:focus");
   assert.match(await active.innerText(), /Ready/);
+  assert.ok(
+    await page
+      .locator(".viewport")
+      .evaluate((n) => n.clientHeight >= innerHeight * 0.6),
+  );
+  await page.waitForFunction(
+    () => document.querySelector(".viewport").scrollTop > 0,
+  );
+  assert.equal(await page.locator("[data-position]").count(), 7);
   await page.keyboard.press("ArrowUp");
   assert.match(await active.innerText(), /Desk/);
   await page.keyboard.press("ArrowUp");
