@@ -28,20 +28,18 @@ export function summaryExample(
       const output = mixed ? [4, 11, 6, 19] : [0];
       const event = (i: number) => session.events[i].id;
       log.events.push(
-        ...session.events
-          .slice(1)
-          .map((row, i) => ({
-            event: row.id,
-            agent: null,
-            item: 0,
-            order: i + 1,
-            source: { ...row.source, block: null },
-            time: activity.events[i + 1].time,
-            kind: "gap" as const,
-            confidence: "uncertain" as const,
-            role: "unknown" as const,
-            text: "unknown",
-          })),
+        ...session.events.slice(1).map((row, i) => ({
+          event: row.id,
+          agent: null,
+          item: 0,
+          order: i + 1,
+          source: { ...row.source, block: null },
+          time: activity.events[i + 1].time,
+          kind: "gap" as const,
+          confidence: "uncertain" as const,
+          role: "unknown" as const,
+          text: "unknown",
+        })),
       );
       if (mode !== "missing") {
         log.executions = ["git", "rg"].map((name, i) => ({
