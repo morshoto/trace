@@ -498,7 +498,7 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       )}
       <div className="jump">
         <h3>
-          {number(rows.length)} {m.timelineCount}
+          {number(rows.length)} {m.timelineCount(rows.length)}
         </h3>
         {groups.size > 0 && (
           <button

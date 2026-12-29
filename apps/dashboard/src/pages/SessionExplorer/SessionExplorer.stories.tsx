@@ -186,6 +186,9 @@ export const ToolResult: Story = {
     await expect(canvas.getByRole("article")).toHaveTextContent(
       /Block 0 · Call ID pair|ブロック 0 · 呼び出し ID pair/,
     );
+    await expect(
+      canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
+    ).toBeVisible();
   },
 };
 
@@ -267,17 +270,12 @@ export const MissingPreview: Story = {
   },
 };
 
-import { ReviewContext } from "../../timeline.js";
 import { summaryExample } from "../../../qa/summary-example.js";
 function summary(mode: Parameters<typeof summaryExample>[0]): Story {
   const client = summaryExample(mode);
   return {
     parameters: { local: true },
-    render: () => (
-      <ReviewContext.Provider value={() => {}}>
-        <SessionExplorer facets {...client} />
-      </ReviewContext.Provider>
-    ),
+    render: () => <SessionExplorer facets {...client} />,
     play: async ({ canvas }) => {
       await userEvent.click(
         await canvas.findByRole("button", { name: /調査/ }),
@@ -286,6 +284,9 @@ function summary(mode: Parameters<typeof summaryExample>[0]): Story {
         await canvas.findByRole("heading", {
           name: /Common commands|よく使うコマンド/,
         }),
+      ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
       ).toBeVisible();
     },
   };
@@ -309,6 +310,9 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
         await canvas.findByRole("list", {
           name: /Event timeline|イベント履歴/,
         }),
+      ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
       ).toBeVisible();
     },
   };
