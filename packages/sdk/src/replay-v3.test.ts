@@ -69,9 +69,9 @@ test("no actor promotion or ambiguous source coordinates", () => {
 test("analytics validate bounds, coverage and disclosure", () => {
   expect(sdk.readReplay(replay.key, replay)).toEqual(replay);
   const scope = sample("workspace");
-  expect(sdk.readWorkspace(scope)).toEqual(scope);
+  expect(sdk.readWorkspace([replay.key], scope)).toEqual(scope);
   scope.hours[0].directory = "dir_02";
-  expect(() => sdk.readWorkspace(scope)).toThrow();
+  expect(() => sdk.readWorkspace([replay.key], scope)).toThrow();
   for (const patch of [
     { usage: { ...replay.usage, output: 6 } },
     { usage: { ...replay.usage, total: 18 } },
@@ -112,6 +112,77 @@ test("directory drill-down keys are unique and scoped to a revision", () => {
   ]) {
     const workspace = sample("workspace");
     mutate(workspace);
-    expect(() => sdk.readWorkspace(workspace)).toThrow();
+    expect(() => sdk.readWorkspace([replay.key], workspace)).toThrow();
   }
+});
+test("reject stale or foreign workspaces even with internally consistent hours", () => {
+  const input = sample("workspace");
+  expect(() =>
+    sdk.readWorkspace([{ ...replay.key, id: "other" }], input),
+  ).toThrow();
+  expect(() =>
+    sdk.readWorkspace([{ ...replay.key, revision: 4 }], input),
+  ).toThrow();
+  const later = { ...replay.key, revision: 4 };
+  input.directories[0].sessions.push(later);
+  expect(() => sdk.readWorkspace([replay.key, later], input)).toThrow();
+});
+test("source positions belong to one physical event", () => {
+  expect(sdk.readReplay(replay.key, replay).events[2].source.line).toBe(4);
+  const input = sample();
+  input.events[3].source.line++;
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+});
+test("legacy replay does not grant new authorship or copy context and tool output", () => {
+  const session = {
+    ...replay.key,
+    version: 1,
+    providerVersion: null,
+    events: [
+      {
+        id: "c",
+        order: 0,
+        kind: "message",
+        speaker: "context",
+        text: "INTERNAL",
+        source: { segment: 1, line: 1 },
+      },
+      {
+        id: "t",
+        order: 1,
+        kind: "tool",
+        speaker: "tool",
+        callId: "exec",
+        output: "PRIVATE",
+        source: { segment: 1, line: 2 },
+      },
+      {
+        id: "u",
+        order: 2,
+        kind: "message",
+        speaker: "unknown",
+        text: "hello",
+        source: { segment: 1, line: 3 },
+      },
+    ],
+  };
+  const activity = {
+    ...replay.key,
+    version: 2,
+    startedAt: null,
+    lastActivity: null,
+    events: session.events.map(({ id }) => ({ id, time: null })),
+  };
+  const migrated = sdk.legacyReplay(session, activity);
+  expect(migrated).toMatchObject({
+    version: 3,
+    usage: null,
+    executions: null,
+    directory: null,
+  });
+  expect(JSON.stringify(migrated)).not.toMatch(/INTERNAL|PRIVATE|developer/);
+  expect(migrated.events[2].confidence).toBe("uncertain");
+  expect(() =>
+    sdk.legacyReplay(session, { ...activity, revision: 9 }),
+  ).toThrow();
 });

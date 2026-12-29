@@ -15,7 +15,12 @@
       "role": "context",
       "confidence": "observed",
       "kind": "goal",
-      "text": "Review the change"
+      "text": "Review the change",
+      "source": {
+        "segment": 1,
+        "line": 2,
+        "block": null
+      }
     },
     {
       "event": "p",
@@ -26,7 +31,12 @@
       "role": "developer",
       "confidence": "observed",
       "kind": "prompt",
-      "text": "確認🌱 before applying"
+      "text": "確認🌱 before applying",
+      "source": {
+        "segment": 1,
+        "line": 3,
+        "block": null
+      }
     },
     {
       "event": "q",
@@ -43,7 +53,12 @@
       "options": [
         "Wait",
         "Apply"
-      ]
+      ],
+      "source": {
+        "segment": 1,
+        "line": 4,
+        "block": null
+      }
     },
     {
       "event": "q",
@@ -60,7 +75,12 @@
       "options": [
         "Wait",
         "Wait"
-      ]
+      ],
+      "source": {
+        "segment": 1,
+        "line": 4,
+        "block": null
+      }
     },
     {
       "event": "q",
@@ -74,7 +94,12 @@
       "text": "Choose",
       "callId": "request",
       "index": 2,
-      "options": []
+      "options": [],
+      "source": {
+        "segment": 1,
+        "line": 4,
+        "block": null
+      }
     },
     {
       "event": "q",
@@ -91,7 +116,12 @@
       "options": [
         "A",
         "B"
-      ]
+      ],
+      "source": {
+        "segment": 1,
+        "line": 4,
+        "block": null
+      }
     },
     {
       "event": "a",
@@ -102,7 +132,12 @@
       "role": "assistant",
       "confidence": "observed",
       "kind": "progress",
-      "text": "Reading"
+      "text": "Reading",
+      "source": {
+        "segment": 1,
+        "line": 5,
+        "block": null
+      }
     },
     {
       "event": "child",
@@ -113,7 +148,12 @@
       "role": "unknown",
       "confidence": "uncertain",
       "kind": "message",
-      "text": "Wait"
+      "text": "Wait",
+      "source": {
+        "segment": 1,
+        "line": 6,
+        "block": null
+      }
     },
     {
       "event": "r",
@@ -127,7 +167,12 @@
       "text": "Apply",
       "callId": "request",
       "index": 0,
-      "question": "Choose"
+      "question": "Choose",
+      "source": {
+        "segment": 1,
+        "line": 7,
+        "block": null
+      }
     },
     {
       "event": "r",
@@ -141,7 +186,12 @@
       "text": "Wait",
       "callId": "request",
       "index": 1,
-      "question": "Choose"
+      "question": "Choose",
+      "source": {
+        "segment": 1,
+        "line": 7,
+        "block": null
+      }
     },
     {
       "event": "r",
@@ -155,7 +205,12 @@
       "text": "後で",
       "callId": "request",
       "index": 2,
-      "question": "Choose"
+      "question": "Choose",
+      "source": {
+        "segment": 1,
+        "line": 7,
+        "block": null
+      }
     },
     {
       "event": "gap",
@@ -166,7 +221,12 @@
       "role": "unknown",
       "confidence": "uncertain",
       "kind": "gap",
-      "text": "partial"
+      "text": "partial",
+      "source": {
+        "segment": 1,
+        "line": 8,
+        "block": null
+      }
     },
     {
       "event": "end",
@@ -177,7 +237,12 @@
       "role": "assistant",
       "confidence": "observed",
       "kind": "final",
-      "text": "Finished"
+      "text": "Finished",
+      "source": {
+        "segment": 1,
+        "line": 9,
+        "block": null
+      }
     }
   ],
   "directory": {
