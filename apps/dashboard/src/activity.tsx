@@ -156,7 +156,7 @@ export function ActivityChart({
                 <span className="bar" style={{ height: `${(n / peak) * 75}%` }}>
                   <span>{n}</span>
                 </span>
-                <span className="date">{date.slice(-2)}</span>
+                <span className="date">{stats ? date : date.slice(-2)}</span>
               </button>
             ))}
           </div>

@@ -7,7 +7,7 @@
   align-items: center;
   gap: clamp(1rem, 4vw, 3rem);
   flex-wrap: wrap;
-  max-width: 68rem;
+  max-width: var(--frame-width);
   padding: 0 var(--space, 1rem);
   margin: auto;
 }

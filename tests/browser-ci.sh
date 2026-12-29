@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 workflow=.github/workflows/browser.yml
-for requirement in 'pull_request:' 'branches: [main]' 'contents: read' 'runs-on: ubuntu-24.04' \
+for requirement in 'sh tests/pages.sh' 'pull_request:' 'branches: [main]' 'contents: read' 'runs-on: ubuntu-24.04' \
   'persist-credentials: false' 'pnpm install --frozen-lockfile' 'pnpm build' 'sh tests/browser-suite.sh local 3' 'sh tests/browser-suite.sh overview 4' \
   'playwright install --with-deps chromium' 'sh tests/browser-suite.sh smoke 4' \
   'sh tests/browser-suite.sh integration 6' 'sh tests/browser-suite.sh explorer 4' 'sh tests/browser-suite.sh timeline 3' 'if: failure()' 'shell-*.png'; do

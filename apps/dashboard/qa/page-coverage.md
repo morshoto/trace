@@ -1,0 +1,67 @@
+# Reviewing dashboard pages
+
+The `pages` registry in [src/pages/index.ts](../src/pages/index.ts)
+defines the inventory, including fallback and presentation-only routes.
+Import a named component through `./PageName/index.js` and add an explicit
+route property. Keep the shell's typed route mapping and tests in sync.
+Add the route, default story ID and ready selector to
+[page-review.mjs](page-review.mjs) for paired captures.
+
+Inside `src/pages/PageName/` keep these files together.
+
+| File | Evidence |
+| --- | --- |
+| PageName.tsx | Render the page with the production shell and use the imported SCSS Module. |
+| PageName.module.scss | Scope layout and responsive rules to the page. Reuse the shared tokens. |
+| index.ts | Re-export the named component and `type PageNameProps` from the page. |
+| PageName.test.tsx | Import the barrel, render with Testing Library and assert primary actions, keyboard navigation and state changes. |
+| PageName.stories.tsx | Set the title to Pages/PageName, component to the barrel export and route to the registry key. Export a typed Default story and representative states. |
+
+Use deterministic synthetic fixtures and isolated clients. Include loading,
+empty, unavailable, error, partial, very long and Japanese content where
+relevant. Include permission and revocation states for private data. State
+changes in one preview must never authorize another.
+
+## Automated checks
+
+From the root with the pinned Node, pnpm and Chromium, run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @trace-internal/dashboard exec playwright install chromium
+sh tests/pages.sh
+pnpm build
+```
+
+The browser workflow runs on pull requests and main. It checks registry
+imports and all five files, runs the collected page tests with no skips,
+builds the private static catalog and checks each story's component in
+the generated index. Disposable copies exercise missing and empty files,
+missing props or value exports, missing test evidence, unregistered stories, the wrong component and an
+added route without a page. Check the reported route and relative path.
+For local raw diagnostics, run `pnpm exec vitest run apps/dashboard/src/pages`
+or `pnpm --filter @trace-internal/dashboard build-storybook`.
+
+Offline Chromium waits for each story and its play function to finish.
+Every default runs in light and dark at 360, 1280 and 2326 CSS pixels.
+Other stories run at 360 dark and 1280 light. The checks reject page
+errors, missing or hidden page bodies, wrong routes, external requests, horizontal overflow and missing production
+fonts or theme tokens. Upgrading Storybook requires rechecking the
+generated index and the preview channel's storyFinished event.
+
+## Human review
+
+Run `(cd apps/dashboard && node qa/page-review.mjs)` after the builds.
+This opens the application and catalog locally and writes candidate
+images and a manifest to a fresh ignored `apps/dashboard/.trace/page-review/`
+subdirectory. Never publish the catalog or automatically approve or
+replace screenshot baselines.
+
+Inspect each app and story pair at both themes and all three widths.
+Review heading hierarchy, excessive whitespace, chart labels and bars,
+clipping, contrast, visible keyboard focus, long Japanese labels and
+recovery actions. Exercise the primary action and its edge states. Fix
+defects, rebuild and inspect again. In the PR record the tested SHA,
+route, story IDs, behavior cases, browser, viewports, relative screenshot
+references, intentional differences and any unresolved risks. Carry the
+same evidence to the integration gate on merged main.

@@ -7,6 +7,8 @@
       "*.json",
       "*.ts",
       "!!**/dist",
+      "!!**/.trace",
+      "!!**/storybook-static",
       "!!**/node_modules"
     ]
   },

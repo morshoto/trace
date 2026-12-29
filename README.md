@@ -23,6 +23,15 @@ node --version
 pnpm --version
 ```
 
+Use `nvm use` with the checked-in .nvmrc or activate the same Node release
+through your version manager. If pnpm reports ERR_PNPM_UNSUPPORTED_ENGINE,
+check `command -v node`, `node --version`, `command -v pnpm` and
+`pnpm --version` from the workspace and apps/dashboard. For Nix, put
+the profile bin directory ahead of other Node installations for this shell
+with `export PATH="$HOME/.nix-profile/bin:$PATH"` if that profile provides
+the pinned version. Open a fresh shell after changing your version manager.
+The workspace enforces the exact Node pin for installs and package scripts.
+
 Confirm the two versions above, then run the following from the project root.
 
 <!-- checks:start -->
