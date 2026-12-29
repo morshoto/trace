@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { capability } from "../../../contracts/v2/eligibility.mjs";
 import { compare, runBrowser } from "./browser.mjs";
 
 const sources = ["codex", "claude"].map(
@@ -44,19 +43,42 @@ for (const width of [360, 1280])
               true,
             );
             if (row.rejected) {
-              await page.getByText(/Unsupported/).waitFor();
+              assert.equal(row.name, "conflict");
+              await page
+                .getByText(
+                  "Unsupported · Conflicting records. No session opened.",
+                  { exact: true },
+                )
+                .waitFor();
               assert.equal(await panel.count(), 0);
               continue;
             }
             await panel.waitFor();
             const { session, runs } = row.dashboard.review;
-            const policy = capability(session);
+            // The production compiler calls capability(). Keep this oracle independent.
+            const restricted = row.name === "view_only";
+            const eligibility = restricted
+              ? ["view_only", "version"]
+              : ["supported", "reviewed"];
+            const fields = await panel.locator("dd").allInnerTexts();
+            assert.deepEqual(
+              fields.slice(2, 4),
+              eligibility,
+              `Unexpected eligibility for ${row.name}`,
+            );
+            assert.equal(
+              await panel
+                .getByText("View only · This sample cannot be evaluated.", {
+                  exact: true,
+                })
+                .isVisible(),
+              restricted,
+            );
             assert.equal(await panel.locator("h2").innerText(), session.id);
-            assert.deepEqual(await panel.locator("dd").allInnerTexts(), [
+            assert.deepEqual(fields, [
               provider,
               String(session.revision),
-              policy.tier,
-              policy.reason,
+              ...eligibility,
               runs.at(-1)?.status ?? "unevaluated",
               runs.findLast((run) => run.status === "complete")?.id ??
                 "No completed evaluation",
