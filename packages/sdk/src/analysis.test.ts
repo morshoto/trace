@@ -14,6 +14,7 @@ import { expect, test, onTestFinished, vi } from "vitest";
 import * as extractor from "./decisions.js";
 import {
   analyzeSession,
+  type Decision,
   createSessionBrowser,
   resolveExcerpt,
   syncSessions,
@@ -186,4 +187,45 @@ test("reject a well-formed cache envelope referencing another revision", async (
     .digest("hex");
   writeFileSync(entry(), JSON.stringify(saved));
   expect(await analyzeSession(cache, root, key)).toEqual(fresh);
+});
+
+test("cached answer, action and rationale must match replay after resealing", async () => {
+  const { root, cache, entry } = setup();
+  const fresh = await analyzeSession(cache, root, key);
+  const bytes = readFileSync(entry(), "utf8");
+  for (const mutate of [
+    (d: Decision[]) => {
+      d[0].responses[0].selected = 0;
+    },
+    (d: Decision[]) => {
+      d[0].responses[0].status = "ambiguous";
+    },
+    (d: Decision[]) => {
+      d[1].responses[0].selected = 0;
+    },
+    (d: Decision[]) => {
+      d[3].status = "choice";
+    },
+    (d: Decision[]) => {
+      d[0].responses = [];
+    },
+    (d: Decision[]) => {
+      d[0].responses[0] = { ...d[1].responses[0], status: "statement" };
+    },
+    (d: Decision[]) => {
+      d[0].state = "adoption";
+      d[0].action = d[1].responses[0].evidence;
+    },
+    (d: Decision[]) => {
+      d[0].rationale = d[1].responses[0].evidence;
+    },
+  ]) {
+    const saved = JSON.parse(bytes);
+    mutate(saved.evidence.decisions);
+    saved.checksum = createHash("sha256")
+      .update(JSON.stringify([saved.provenance, saved.evidence]))
+      .digest("hex");
+    writeFileSync(entry(), JSON.stringify(saved));
+    expect(await analyzeSession(cache, root, key)).toEqual(fresh);
+  }
 });
