@@ -117,3 +117,22 @@ v2 sample client and its fixture selectors stay separate.
 Run `sh tests/browser-suite.sh explorer 4` after the regular build.
 The QA bundle alone accepts a synthetic search probe for exercising 1,000
 rows, delayed responses, partial reads, failures and stale cursors.
+
+## Session timeline
+
+Open a result to inspect its revision. Use **Event number** and Enter to
+jump by position. Arrow keys move one event, Home and End reach the bounds.
+Read the selected event in full below the scrolling previews. Follow parent,
+child, sibling and tool links when available. Escape or **Back to sessions**
+restores the selected row, page and scroll position.
+
+The SDK supplies the ordered session and corresponding activity. The browser
+checks provider, ID, revision and event order before rendering. Pair tool
+calls and results by agent and call ID within the selected revision. Keep
+unknown dates, speakers and gaps visible. The single session stays in memory
+while open. Only 14 previews plus the selected preview can be mounted.
+
+After building, run `sh tests/browser-suite.sh timeline 3`. The QA bundle
+exercises a synthetic 10,000-event history at both widths and rejects a
+foreign revision. The offline preview uses invented conversations with the
+same event counts and dates as the Overview examples.
