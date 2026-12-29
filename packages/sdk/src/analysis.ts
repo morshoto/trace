@@ -1,3 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
+import {
+  resolveExcerpt,
+  type ReplayV3,
+  type EvidenceSpan,
+} from "./replay-v3.js";
 import { createHash } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { createSessionBrowser } from "./browser.js";
@@ -22,9 +28,75 @@ type Evidence = {
   decisions: Decision[];
   verifications: DecisionVerification[];
 };
+// The digest detects damaged writes. Independently resolve every cached citation
+// against the scoped replay, including the question within a multi-item call.
+function grounded(log: ReplayV3, d: Decision) {
+  const item = (s: EvidenceSpan) =>
+    log.events.find(
+      (e) => e.event === s.event && e.item === s.item && e.agent === null,
+    );
+  const observed = (s: EvidenceSpan, role: string) => {
+    const hit = resolveExcerpt(log, s);
+    return (
+      s.agent === null && hit.role === role && hit.confidence === "observed"
+    );
+  };
+  const q = item(d.proposal);
+  if (
+    !q ||
+    !isDeepStrictEqual(d.key, log.key) ||
+    d.id !== `d_${q.event}_${q.item}` ||
+    !observed(d.proposal, "assistant") ||
+    d.proposal.option !== null ||
+    d.proposal.start !== 0 ||
+    d.proposal.end !== q.text.length
+  )
+    return false;
+  const question = q.kind === "question" ? q : null;
+  if (
+    d.callId !== (question?.callId ?? null) ||
+    d.questionIndex !== (question?.index ?? null) ||
+    d.options.length !== (question?.options.length ?? 0) ||
+    !d.options.every((s, i) =>
+      isDeepStrictEqual(s, {
+        ...d.proposal,
+        option: i,
+        end: question?.options[i].length,
+      }),
+    )
+  )
+    return false;
+  for (const response of d.responses) {
+    const s = response.evidence;
+    const row = item(s);
+    if (
+      !row ||
+      !observed(s, "developer") ||
+      s.option !== null ||
+      s.start !== 0 ||
+      s.end !== row.text.length ||
+      row.order <= q.order
+    )
+      return false;
+    if (
+      response.status !== "statement" &&
+      (!question ||
+        row.kind !== "reply" ||
+        row.callId !== question.callId ||
+        row.index !== question.index ||
+        row.question !== question.text)
+    )
+      return false;
+  }
+  return [d.action, d.rationale].every(
+    (s) => s === null || observed(s, "developer"),
+  );
+}
 function cached(
   bytes: string | undefined,
   provenance: unknown,
+  log: ReplayV3,
+  links: ReadonlyMap<string, VerificationLinks>,
 ): Evidence | undefined {
   if (!bytes) return;
   try {
@@ -32,8 +104,26 @@ function cached(
     if (
       digest(entry.provenance) === digest(provenance) &&
       entry.checksum === digest([provenance, entry.evidence])
-    )
-      return entry.evidence;
+    ) {
+      const { decisions, verifications }: Evidence = entry.evidence;
+      if (
+        Array.isArray(decisions) &&
+        decisions.length === verifications.length &&
+        decisions.every(
+          (d, i) =>
+            grounded(log, d) &&
+            isDeepStrictEqual(
+              verifications[i],
+              verifyDecision(
+                log,
+                d,
+                links.get(d.id) ?? { hypotheses: [], risks: [], checks: [] },
+              ),
+            ),
+        )
+      )
+        return { decisions, verifications };
+    }
   } catch {
     // Truncated local artifacts are misses. Never return partial results.
   }
@@ -80,7 +170,7 @@ export async function analyzeSession(
     if (digest(sources()) !== provenance.source) throw Error("Stale analysis");
   }
   const file = analysisFile(cache, root, digest([provider, id]), guard);
-  const existing = cached(file.read(), provenance);
+  const existing = cached(file.read(), provenance, log, links);
   guard();
   if (existing) return { cache: "hit" as const, provenance, ...existing };
   const decisions = analyzeDecisions(log);
