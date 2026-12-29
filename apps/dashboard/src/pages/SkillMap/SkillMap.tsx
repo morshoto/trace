@@ -1,3 +1,5 @@
+import type { EvaluationClient, HistoryProps } from "../../evaluation.js";
+import { Evaluation } from "./Evaluation.js";
 import type { Key, ReplayV3 } from "@trace-internal/sdk";
 import { defaultProfile } from "@trace-internal/sdk/profile";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -17,6 +19,8 @@ export type SkillMapProps = {
   onEvidence: (citation: Citation) => void;
   back: () => void;
   history?: ReactNode;
+  evaluation?: EvaluationClient;
+  renderHistory?: (props: HistoryProps) => ReactNode;
 };
 const profile = defaultProfile();
 const unscored = profile.metrics.map(({ id, label, weight }) => ({
@@ -40,6 +44,8 @@ function SessionMap({
   onEvidence,
   back,
   history,
+  evaluation,
+  renderHistory,
 }: SkillMapProps) {
   const { m, number } = useLocale();
   const [loaded, setLoaded] = useState<{
@@ -82,7 +88,15 @@ function SessionMap({
           {sessionKey.id} · {m.revision} {number(sessionKey.revision)}
         </span>
       </div>
-      {load && data === undefined ? (
+      {evaluation && !load ? (
+        <Evaluation
+          sessionKey={sessionKey}
+          client={evaluation}
+          renderHistory={renderHistory}
+          onEvidence={onEvidence}
+          log={log}
+        />
+      ) : load && data === undefined ? (
         <output>{m.skillLoading}</output>
       ) : data === null || (data && !validSkills(sessionKey, data, log)) ? (
         <p role="alert">{m.skillUnavailable}</p>
