@@ -1,3 +1,5 @@
+import { defaultProfile } from "@trace-internal/sdk/profile";
+import type { SkillReport } from "../src/skills.js";
 import type {
   Action,
   Choice,
@@ -76,11 +78,130 @@ export function evaluationFixture(mode: "ready" | "failed" | "pending") {
           finish = r;
         });
       if (mode === "failed") return { ok: false, error: "failed" };
-return {ok:true,value:{...view,resultId:previous.id}}
+      return { ok: true, value: { ...view, resultId: previous.id } };
     }
     if (action.type === "progress")
       return { ok: true, value: { ...view, stage: "running" } };
     return { ok: true, value: view };
   };
   return { client, calls, view, finish: () => finish() };
+}
+
+// Mirrors the public normal-session fixture and its deterministic local score.
+export function normalEvaluation(
+  mode: "ready" | "complete" | "failed" | "pending",
+) {
+  const fixture = evaluationFixture("ready");
+  const key = { provider: "codex" as const, id: "codex-normal", revision: 1 };
+  const { choices, reports } = fixture.view;
+  choices[1].profile = {
+    label: "庭のレビュー",
+    id: "garden",
+    version: "1.2.0",
+  };
+  const selected = choices[0];
+  const text = "I chose to test the boundary.";
+  const entry = reports[0];
+  const report: SkillReport = {
+    key,
+    profileId: selected.profile.id,
+    profileLabel: selected.profile.label,
+    profileVersion: selected.profile.version,
+    correctionRevision: 0,
+    status: "complete",
+    observed: 1,
+    total: 50,
+    coverage: 1 / 6,
+    metrics: defaultProfile().metrics.map(({ id, label, weight }) => {
+      const scored = id === "decisions";
+      return {
+        id,
+        label,
+        weight,
+        score: scored ? 50 : null,
+        explanation: scored
+          ? "An explicit choice is recorded. No rationale or validation is inferred."
+          : "No unique match for this local rubric.",
+        evidence: scored
+          ? [
+              {
+                text,
+                evidence: {
+                  ...key,
+                  version: 3,
+                  event: "line3",
+                  agent: null,
+                  item: 0,
+                  start: 0,
+                  end: text.length,
+                  option: null,
+                },
+              },
+            ]
+          : [],
+      };
+    }),
+  };
+  const record: RunRecord = {
+    ...entry,
+    ...selected.expected,
+    key,
+    profile: selected.profile,
+    report,
+    scores: {
+      ...report,
+      metrics: report.metrics.map((m) => ({
+        ...m,
+        evidence: m.evidence.map((c) => c.evidence),
+      })),
+    },
+  };
+  const view: EvaluationView = { key, choices, reports: [record] };
+  const initial = { ...view, reports: mode === "ready" ? [] : [record] };
+  let release: () => void = () => {};
+  const client: EvaluationClient = async (_, action) => {
+    switch (action.type) {
+      case "open":
+        return { ok: true, value: initial };
+      case "progress":
+        return { ok: true, value: { ...view, stage: "running" } };
+      case "run":
+        if (mode === "pending") {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          const cancelled: RunRecord = {
+            ...record,
+            id: "6a246cd2-ca75-4566-8660-000000000003",
+            status: "cancelled",
+            error: "cancelled",
+            scores: null,
+            report: null,
+            evidenceAvailable: false,
+          };
+          return {
+            ok: true,
+            value: {
+              ...view,
+              reports: [cancelled, record],
+              resultId: cancelled.id,
+            },
+          };
+        }
+        if (mode === "failed") return { ok: false, error: "failed" };
+        return { ok: true, value: { ...view, resultId: record.id } };
+      case "cancel":
+        release();
+        return { ok: true, value: view };
+      case "weights": {
+        const redraw = structuredClone(report);
+        for (const m of redraw.metrics) m.weight = action.weights[m.id];
+        redraw.coverage =
+          action.weights.decisions /
+          Object.values(action.weights).reduce((a, b) => a + b, 0);
+        return { ok: true, value: { ...view, redraw } };
+      }
+    }
+  };
+  return { key, client };
 }

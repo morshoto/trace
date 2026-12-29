@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { userEvent, expect, fn } from "storybook/test";
 import { skillsExample } from "../../../qa/skill-example.js";
 import { SkillMap } from "./index.js";
 
@@ -65,3 +65,60 @@ export const Unavailable: Story = {
     },
   },
 };
+import { normalEvaluation } from "../../../qa/evaluation-example.js";
+function evaluationStory(
+  mode: "ready" | "complete" | "failed" | "pending",
+  action?: "confirm" | "weights" | "run",
+): Story {
+  const { key, client } = normalEvaluation(mode);
+  return {
+    args: { sessionKey: key, evaluation: client },
+    play: async ({ canvas }) => {
+      const evaluate = await canvas.findByRole("button", {
+        name: /^Evaluate$|^評価する$/,
+      });
+      if (action === "weights") {
+        const field = canvas.getByRole("spinbutton", {
+          name: /Decision-making/,
+        });
+        await userEvent.clear(field);
+        await userEvent.type(field, "5");
+        await userEvent.click(
+          canvas.getByRole("button", { name: /Apply weights|重みを適用/ }),
+        );
+        await expect(
+          await canvas.findByText("50%", { selector: "dd" }),
+        ).toBeVisible();
+      } else if (action) {
+        if (action === "confirm")
+          await userEvent.selectOptions(
+            canvas.getByRole("combobox", {
+              name: /^Profile$|^評価プロファイル$/,
+            }),
+            "team",
+          );
+        await userEvent.click(evaluate);
+        await expect(canvas.getByRole("dialog")).toBeVisible();
+        if (action === "run") {
+          await userEvent.click(
+            canvas.getByRole("button", { name: /Run evaluation|評価を実行/ }),
+          );
+          if (mode === "failed")
+            await expect(await canvas.findByRole("alert")).toBeVisible();
+          else
+            await expect(
+              await canvas.findByRole("button", {
+                name: /Cancel active evaluation|実行中の評価をキャンセル/,
+              }),
+            ).toBeVisible();
+        }
+      }
+    },
+  };
+}
+export const ProfileSelection = evaluationStory("ready");
+export const ConfirmEvaluation = evaluationStory("ready", "confirm");
+export const AppliedProfile = evaluationStory("complete");
+export const Reweighted = evaluationStory("complete", "weights");
+export const InProgress = evaluationStory("pending", "run");
+export const FailedRerun = evaluationStory("failed", "run");
