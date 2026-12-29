@@ -40,6 +40,8 @@ const stats: LocalClient["stats"] = async (filters) => {
 };
 async function privateDraft(key: Key, edit?: BriefingEdit) {
   const check = await browser.inspect(key);
+  if (!check.ok && edit && check.error === "stale")
+    return { ok: false, error: "conflict" } as const;
   if (!check.ok) return check;
   try {
     const value = edit
