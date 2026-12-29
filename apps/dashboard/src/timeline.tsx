@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import type { Result } from "../../../contracts/v2/client.mjs";
+import { ExportContext } from "./export-context.js";
 import { SkillContext } from "./skills.js";
 import { EvidenceContext } from "./evidence.js";
 import { useLocale } from "./locale.js";
@@ -85,6 +86,7 @@ function ScopedDetail({
 }: DetailProps) {
   const { m } = useLocale();
   const visit = useContext(EvidenceContext);
+  const studio = useContext(ExportContext);
   const skills = useContext(SkillContext);
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
@@ -166,6 +168,19 @@ function ScopedDetail({
           }}
         >
           {m.skills}
+        </button>
+      )}
+      {studio && !visit && typeof state !== "string" && state.log && (
+        <button
+          type="button"
+          className="review-trigger"
+          onClick={(e) => {
+            e.currentTarget.focus({ preventScroll: true });
+            const { provider, id, revision } = sessionKey;
+            studio({ provider, id, revision });
+          }}
+        >
+          {m.openStudio}
         </button>
       )}
       {typeof state !== "string" && state.log ? (

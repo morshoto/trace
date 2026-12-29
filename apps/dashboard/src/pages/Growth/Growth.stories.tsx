@@ -114,3 +114,17 @@ export const Incompatible: Story = {
 export const CoverageMask: Story = {
   args: { load: async () => ({ ok: true, value: separated(["coverage"]) }) },
 };
+
+export const ExportEntry: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /shared/ }),
+    );
+    const trigger = await canvas.findByRole("button", {
+      name: /^Export$|^エクスポート$/,
+    });
+    await expect(trigger).toBeVisible();
+    trigger.focus();
+    await expect(trigger).toHaveFocus();
+  },
+};

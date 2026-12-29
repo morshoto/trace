@@ -8,11 +8,13 @@ import {
 import type { Preview } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { PageFrame } from "../src/shell.js";
+import { ExportContext } from "../src/export-context.js";
 import { SkillContext } from "../src/skills.js";
 import { ThemePicker } from "../src/theme.js";
 import { ReviewContext } from "../src/timeline.js";
 
 const openSkills = fn();
+const openStudio = fn();
 const openReview = fn();
 const preview: Preview = {
   globalTypes: {
@@ -83,7 +85,11 @@ const preview: Preview = {
             <SkillContext.Provider
               value={parameters.local === true ? openSkills : undefined}
             >
-              <Story />
+              <ExportContext.Provider
+                value={parameters.local === true ? openStudio : undefined}
+              >
+                <Story />
+              </ExportContext.Provider>
             </SkillContext.Provider>
           </ReviewContext.Provider>
         </PageFrame>

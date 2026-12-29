@@ -150,3 +150,18 @@ the explicitly selected suggestion and its question in editable fields.
 Compare the selected revision, save state, order controls and separation of
 memo and discussion text. Run `sh tests/browser-suite.sh agenda 2` for
 keyboard cancellation, offline restart, correction conflicts and deletion.
+
+### Session export review
+
+Run `node qa/page-review.mjs --studio` from the dashboard after building
+the catalog and production app. Repeat with `--japanese`. The studio view
+is session-bound and has no direct hash. Compare pages-exportstudio--default,
+--redacted, --mermaid and --approved with the worker-backed session.
+Check the export-entry stories for Overview, SessionExplorer and Growth
+against the same synthetic detail on each route. Confirm that only one Export
+control appears and the private session identifier sits outside the preview.
+
+Run `sh tests/browser-suite.sh studio 3` from the root. Check keyboard focus
+after reviewing and cancelling, rejection after a draft change, and exact
+agreement between the visible fields and a test writer for all four file
+formats. No test writer is installed in the production client.

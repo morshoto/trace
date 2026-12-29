@@ -1,3 +1,4 @@
+import { ExportContext } from "./export-context.js";
 import { SkillContext } from "./skills.js";
 import { EvidenceContext, matchesCitation } from "./evidence.js";
 import type { Citation } from "./review.js";
@@ -75,6 +76,7 @@ export function Shell({
     owner: Route;
     client: LocalClient;
     skillLog?: ReplayV3;
+    studio?: boolean;
   }>();
   const restore = useRef<{ trigger: HTMLElement; top: number } | null>(null);
   const reviewing = review?.owner === current && review.client === local;
@@ -138,14 +140,14 @@ export function Shell({
       origin.current = null;
     }
   }, [reviewing, jump]);
-  function openReview(key: Key, skillLog?: ReplayV3) {
-    if (!local || (!skillLog && !local.review)) return;
+  function openReview(key: Key, skillLog?: ReplayV3, studio = false) {
+    if (!local || (studio ? !local.share : !skillLog && !local.review)) return;
     if (document.activeElement instanceof HTMLElement)
       restore.current = {
         trigger: document.activeElement,
         top: window.scrollY,
       };
-    showReview({ key, owner: current, client: local, skillLog });
+    showReview({ key, owner: current, client: local, skillLog, studio });
   }
   useLayoutEffect(() => {
     if (reviewing) window.scrollTo(0, 0);
@@ -213,8 +215,16 @@ export function Shell({
       ) : editor ? (
         <pages.oneOnOne client={editor} />
       ) : null,
+    studio:
+      reviewing && review.studio && local?.share ? (
+        <pages.studio
+          sessionKey={review.key}
+          share={local.share}
+          back={() => showReview(undefined)}
+        />
+      ) : null,
     review:
-      reviewing && !review.skillLog && local?.review ? (
+      reviewing && !review.studio && !review.skillLog && local?.review ? (
         <pages.review
           sessionKey={review.key}
           load={local.review}
@@ -251,11 +261,13 @@ export function Shell({
       local={!!local}
       reviewing={
         reviewing && !jump
-          ? agenda
-            ? "oneOnOne"
-            : review.skillLog
-              ? "skills"
-              : "review"
+          ? review.studio
+            ? "studio"
+            : agenda
+              ? "oneOnOne"
+              : review.skillLog
+                ? "skills"
+                : "review"
           : undefined
       }
       exitReview={() => showReview(undefined)}
@@ -274,10 +286,19 @@ export function Shell({
                 : undefined
             }
           >
-            <div hidden={reviewing && !jump}>{views[current]}</div>
+            <ExportContext.Provider
+              value={
+                local?.share
+                  ? (key) => openReview(key, undefined, true)
+                  : undefined
+              }
+            >
+              <div hidden={reviewing && !jump}>{views[current]}</div>
+            </ExportContext.Provider>
           </EvidenceContext.Provider>
           {reviewing && agenda && views.oneOnOne}
           <div hidden={!!jump || !!agenda}>
+            {views.studio}
             {views.review}
             {views.skills}
           </div>
@@ -293,7 +314,7 @@ type FrameProps = {
   local?: boolean;
   children: ReactNode;
   previewLocale?: Locale;
-  reviewing?: "review" | "skills" | "oneOnOne";
+  reviewing?: "review" | "skills" | "oneOnOne" | "studio";
   exitReview?: () => void;
 };
 export function PageFrame({ previewLocale, ...props }: FrameProps) {
@@ -323,6 +344,7 @@ function Frame({
       previous.current !== current &&
       (previous.current !== "review" || current === "oneOnOne") &&
       (previous.current !== "oneOnOne" || current !== "review") &&
+      previous.current !== "studio" &&
       previous.current !== "skills"
     )
       heading.current?.focus();

@@ -1,3 +1,4 @@
+import { ExportStudio } from "./ExportStudio/index.js";
 import { OneOnOne } from "./OneOnOne/index.js";
 import { Growth } from "./Growth/index.js";
 import { DecisionReview } from "./DecisionReview/index.js";
@@ -16,5 +17,6 @@ export const pages = {
   review: DecisionReview,
   oneOnOne: OneOnOne,
   skills: SkillMap,
+  studio: ExportStudio,
 } as const;
 export type Route = keyof typeof pages;
