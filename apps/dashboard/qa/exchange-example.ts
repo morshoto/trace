@@ -94,9 +94,21 @@ export function exchange(
     id: e.event,
     order,
     source: { segment: e.source.segment, line: e.source.line },
-    kind: "message",
-    speaker: e.role === "tool" ? "context" : e.role,
-    text: e.text,
+    ...(e.event === "line5" || e.event === "line6"
+      ? {
+          kind: "tool" as const,
+          speaker: "tool" as const,
+          callId: "ask_9",
+          output: "",
+        }
+      : {
+          kind: "message" as const,
+          speaker:
+            e.kind === "reply" || e.role === "tool"
+              ? ("context" as const)
+              : e.role,
+          text: e.kind === "reply" || e.kind === "goal" ? "[omitted]" : e.text,
+        }),
   }));
   const row = {
     ...harbor,
@@ -127,6 +139,13 @@ export function exchange(
         ok: true,
         warnings: [],
         session: { ...harbor, version: 1, providerVersion: "0.169.1", events },
+        details:
+          mode === "goal"
+            ? []
+            : [
+                { id: "line5", tool: { kind: "call", callId: "ask_9" } },
+                { id: "line6", tool: { kind: "result", callId: "ask_9" } },
+              ],
         activity: {
           ...harbor,
           version: 2,
