@@ -497,3 +497,31 @@ test("zero output has no fabricated share", async () => {
   expect(panel.querySelector("svg")).toBeNull();
   expect(panel.textContent).not.toContain("%");
 });
+
+test("the recent session opens its unscored default Skill Map without evaluation", async () => {
+  const previous = location.hash;
+  location.hash = "#overview";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const client = exchange();
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByRole("button", { name: /harbor/ }));
+    await screen.findByRole("list", { name: "Event timeline" });
+    const trigger = screen.getByRole("button", { name: "Skill Map" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Skill Map",
+    );
+    expect(screen.getByText("Trace default")).toBeTruthy();
+    expect(screen.getByText("Not evaluated")).toBeTruthy();
+    expect(screen.getAllByRole("row")).toHaveLength(7);
+    expect(location.hash).toBe("#overview");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
