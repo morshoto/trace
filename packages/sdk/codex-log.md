@@ -1,0 +1,53 @@
+# Reading Codex confirmations
+
+After sync, use the `log` on a successful private SDK inspection, CLI
+`inspect --json` result or worker detail response. Validate the requested
+key with `readReplay` before calling `matchReplies` or `unmatchedReplies`.
+The [v3 contract](../../contracts/v3/replay.md) defines evidence references
+and legacy behavior. A changed reader epoch requires another sync.
+
+## Supported evidence
+
+The Codex adapter projects accepted records after mirror and resume
+deduplication. Physical lines retain their `lineN` IDs. Use the event and
+item together under the session key and actor. Items from one record share
+a timestamp, source location and order. Keep the event order even when
+timestamps are equal or missing. Never add item counts to activity totals.
+
+- A supported main-actor user message yields a prompt. A whole
+  `codex_internal_context` envelope with source `goal` and a single
+  `goal_objective` yields only that objective as context. Instructions,
+  reasoning and omitted records yield neutral gaps. An assistant message
+  needs an explicit `commentary` or `final_answer` phase for a progress or
+  final label. An unphased message stays a message.
+- A `request_user_input_async` function call carries a JSON argument string
+  with a questions array. Preserve question order, headers, labels and
+  aligned descriptions. A bad item leaves a gap at its original index.
+  The tool result acknowledges transport and supplies no answer.
+- A whole `send_user_message_question_reply` user envelope contains an
+  array. Each item has question text, answer text and a `questionItemId`
+  tuple of tool name, call ID and zero-based question index. The tuple
+  may itself be serialized JSON. A transport-only user record or child
+  gives no observed developer evidence. Never scan prose or tool output
+  for a quoted answer.
+- A later reply needs the same scope, actor, call, index and exact question
+  text. Preserve its own event, item and timestamp. One exact option match
+  yields its index. Duplicate labels or multiple candidates are ambiguous.
+  Other nonblank text remains free text. Keep unlinked replies at their
+  recorded positions. Neither a match nor an acknowledgement grants consent.
+
+The existing low-level reader still provides the legacy session for digest
+verification. The indexed path masks provider context and confirmation
+wrappers before returning private detail. Use the typed log to display
+these items. Never publish the log or copy it to a shared projection.
+
+## Reproduce
+
+Run `pnpm build`, `pnpm exec vitest run packages/sdk/src/codex-log.test.ts`
+and `node --test tests/replay/codex-log.test.mjs`. The
+[invented sequence](../../fixtures/synthetic/v3/codex-log.jsonl) and its
+[expected entries](../../fixtures/synthetic/v3/codex-log.golden.json)
+include an acknowledgement, a resume, progress and replies in a different
+order from the questions. The integration test also checks colliding
+sessions, child replies, malformed arguments and unchanged source bytes.
+These checks establish synthetic compatibility only.
