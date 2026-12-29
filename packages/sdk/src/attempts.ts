@@ -225,8 +225,10 @@ export async function runEvaluation(
   options: RunOptions,
 ): Promise<EvaluationAttempt> {
   const { signal, onProgress, force } = options;
+  signal?.throwIfAborted();
   onProgress?.("preparing");
   const request = await prepareEvaluation(cache, root, key, options);
+  signal?.throwIfAborted();
   const initial = history(cache, root, request.key);
   const metadata = identity(request);
   const cached =
@@ -311,15 +313,22 @@ export async function runEvaluation(
       return replaced;
     }
     if (head.status !== "running") throw unavailable();
-    current.replace(
-      [outcome, ...older],
-      outcome.scores
-        ? () => {
-            combined.throwIfAborted();
-            request.guard();
-          }
-        : undefined,
-    );
+    try {
+      current.replace(
+        [outcome, ...older],
+        outcome.scores
+          ? () => {
+              combined.throwIfAborted();
+              request.guard();
+            }
+          : undefined,
+      );
+    } catch {
+      // A one-time storage failure may leave the reservation in place. Seal
+      // it as failed using the same compare-and-swap, never over a newer run.
+      current.replace([stop(pending, "failed"), ...older]);
+      throw unavailable();
+    }
     return outcome;
   } finally {
     combined.removeEventListener("abort", cancel);
