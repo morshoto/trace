@@ -44,6 +44,11 @@ const prompts = {
   ],
 } as const;
 
+export function suggestion(state: Decision["state"], index: number) {
+  const [title, question] = prompts[state];
+  return { topic: `${title} ${index + 1}`, question };
+}
+
 export async function createBriefing(
   cache: string,
   root: string,
@@ -77,11 +82,9 @@ export async function createBriefing(
     draft.items = selection.decisionIds.map((decisionId, index) => {
       const decision = decisions.get(decisionId);
       if (!decision) throw Error("Unavailable briefing decision");
-      const [title, question] = prompts[decision.state];
       return {
         decisionId,
-        topic: `${title} ${index + 1}`,
-        question,
+        ...suggestion(decision.state, index),
         suggestion: decision.state,
         source: decision.proposal,
       };

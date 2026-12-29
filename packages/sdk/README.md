@@ -87,3 +87,39 @@ Records use a private local file, exclusive writer lock, checked generation
 and atomic replacement. The checksum detects accidental damage. Protect
 the local cache because the saved text is unencrypted. A leftover lock or
 damaged record requires inspection before further writes.
+
+### Review a private Share v1 preview
+
+Call `listShareChoices(cache, root, key)` with one exact provider, session ID
+and revision. Start with nothing selected. Each current, nonexcluded decision
+has an opaque local token and a topic and question in source order. Fresh
+saved edits take precedence over general suggestions. After a correction,
+review the draft again to restore its edited suggestions. Memos, transcript
+text and rationale never supply a default.
+
+Pass only the user's chosen tokens, in order, to
+`previewShare(cache, root, key, selection)`. For example, after a user picks
+one choice and revises its question, the selection could look like this.
+
+```ts
+const selection = {
+  format: "html",
+  items: [{ token: chosen.token, question: "What did we learn?" }],
+} satisfies ShareSelection;
+```
+
+For `html`, `markdown`, `png` and `presentation`, the preview contains
+`version: 1` and items with a topic and question. For `mermaid`, omit every
+question override and expect only topics in the items. The SDK checks prose
+against [Share v1](../../contracts/v1/sharing.md). It trims outer whitespace,
+masks likely secrets and paths as `[redacted]`, and masks unsupported saved
+text before listing choices. Unsupported manual prose or additional fields
+fail closed. Review every displayed field, rewrite anything sensitive and
+preview again. Detection can miss ordinary names and sensitive prose.
+
+The token binds the local evidence scope, decision, draft generation and
+correction revision. An empty selection, duplicate token or stale reference
+fails the entire preview. Refresh the choices and ask the user to select again.
+Keep tokens local. A recorded answer, draft, preview or schema check grants no
+permission to render, publish or send content. Previewing writes no receipt
+and requires no cache or contract migration.
