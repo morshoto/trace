@@ -35,3 +35,4 @@ export {
   type CorrectionOverlay,
 } from "./corrections.js";
 export * from "./profile.js";
+export * from "./scoring.js";
