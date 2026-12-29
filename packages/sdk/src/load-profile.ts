@@ -115,6 +115,10 @@ function teamProfile(file: string) {
   });
   if (result.success) return result.data;
   const issue = result.error.issues[0];
+  if (issue.path[0] === "aggregation")
+    throw new ProfileError("Set aggregation to observed-weight.");
+  if (issue.path[0] === "missing")
+    throw new ProfileError("Set missing to exclude.");
   if (issue.message === "Duplicate metric ID")
     throw new ProfileError(
       "Duplicate metric ID. Assign a unique ID to each metric.",

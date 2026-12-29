@@ -79,7 +79,10 @@ test("invalid profiles fail with scoped diagnostics and no input fragments", (t)
   const { run } = example(t);
   for (const [source, expected] of [
     [yaml.replace("id: risk", "id: validation"), /duplicate.*metric/i],
-    [yaml.replace("observed-weight", "OMIT_EXEC()"), /aggregation.*observed-weight/i],
+    [
+      yaml.replace("observed-weight", "OMIT_EXEC()"),
+      /aggregation.*observed-weight/i,
+    ],
     [yaml.replace("max: 100", "max: 0"), /scale/i],
     [yaml + "label: OMIT_DUPLICATE\n", /yaml/i],
     [yaml + "---\nlabel: OMIT_DOCUMENT\n", /yaml/i],
