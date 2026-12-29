@@ -1,0 +1,110 @@
+{
+  "version": 3,
+  "key": {
+    "provider": "codex",
+    "id": "retry",
+    "revision": 4
+  },
+  "decision": {
+    "id": "d_propose_0",
+    "proposal": {
+      "provider": "codex",
+      "id": "retry",
+      "revision": 4,
+      "version": 3,
+      "event": "propose",
+      "agent": null,
+      "item": 0,
+      "option": null,
+      "start": 0,
+      "end": 18
+    }
+  },
+  "hypotheses": [
+    {
+      "evidence": {
+        "provider": "codex",
+        "id": "retry",
+        "revision": 4,
+        "version": 3,
+        "event": "propose",
+        "agent": null,
+        "item": 0,
+        "option": null,
+        "start": 0,
+        "end": 18
+      },
+      "role": "assistant"
+    }
+  ],
+  "risks": [
+    {
+      "evidence": {
+        "provider": "codex",
+        "id": "retry",
+        "revision": 4,
+        "version": 3,
+        "event": "risk",
+        "agent": null,
+        "item": 0,
+        "option": null,
+        "start": 0,
+        "end": 33
+      },
+      "role": "developer"
+    }
+  ],
+  "checks": [
+    {
+      "suggestion": {
+        "evidence": {
+          "provider": "codex",
+          "id": "retry",
+          "revision": 4,
+          "version": 3,
+          "event": "suggest",
+          "agent": null,
+          "item": 0,
+          "option": null,
+          "start": 0,
+          "end": 20
+        },
+        "role": "assistant"
+      },
+      "status": "confirmed",
+      "conflict": true,
+      "reports": [
+        {
+          "evidence": {
+            "provider": "codex",
+            "id": "retry",
+            "revision": 4,
+            "version": 3,
+            "event": "claim",
+            "agent": null,
+            "item": 0,
+            "option": null,
+            "start": 0,
+            "end": 31
+          },
+          "role": "assistant",
+          "outcome": "passed"
+        }
+      ],
+      "observations": [
+        {
+          "execution": "exec_failed",
+          "event": "failed",
+          "exit": 1,
+          "status": "failed"
+        },
+        {
+          "execution": "exec_retry",
+          "event": "retry",
+          "exit": 0,
+          "status": "confirmed"
+        }
+      ]
+    }
+  ]
+}
