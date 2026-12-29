@@ -1,11 +1,42 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { decisionFixture } from "./decision-fixture.mjs";
 
+// Retain the original delayed exchange, but leave only the goal before it.
+// Separate the question and its answer by a folded, repeated progress group.
+function prepare(file) {
+  const rows = readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
+  const [meta, goal, , , ask, accepted, next, progress, reply, end] = rows;
+  const execution = {
+    type: "event_msg",
+    timestamp: 8,
+    payload: {
+      type: "exec_command_end",
+      call_id: "exec",
+      command: ["git"],
+      exit_code: 0,
+    },
+  };
+  const records = [
+    meta,
+    goal,
+    ask,
+    accepted,
+    next,
+    ...Array.from({ length: 120 }, (_, i) => ({
+      ...progress,
+      payload: { ...progress.payload, message: "Step " + i },
+    })),
+    reply,
+    end,
+    execution,
+  ];
+  writeFileSync(file, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
+}
 for (const touch of [false, true]) {
   test(`offline exchange and filter return by ${touch ? "touch" : "keyboard"}`, async (t) => {
-    const { page, run, file } = await decisionFixture(t, { rehearsal: true });
+    const { page, run, file } = await decisionFixture(t, prepare);
     const source = readFileSync(file);
     const client = await page.context().newCDPSession(page);
     await page.setViewportSize({ width: touch ? 360 : 1280, height: 800 });
@@ -41,10 +72,15 @@ for (const touch of [false, true]) {
     const filter = button(/(Remove|解除).*00:00 UTC/);
     await filter.waitFor();
     const row = page.locator("main li button[aria-pressed]");
+    assert.equal(await row.locator("strong").innerText(), "harbor");
     await activate(row);
     const review = button(touch ? "判断の振り返り" : "Decision Review");
     await review.waitFor();
     assert.match(await page.locator("main").innerText(), /Plan a visit/);
+    assert.deepEqual(
+      await page.locator("button[aria-expanded=false]").allInnerTexts(),
+      [touch ? "進捗を表示 · 120" : "Show progress · 120"],
+    );
     await activate(review);
     await activate(button(/Notes\?/));
     const card = page.getByRole("article", { name: "Notes?" });
@@ -64,8 +100,19 @@ for (const touch of [false, true]) {
       decisions.map((d) => d.status),
       ["choice", "ambiguous", "free-text", "pending"],
     );
-    assert.ok(verifications.every((v) => v.state !== "verified"));
+    assert.deepEqual(
+      verifications.map((v) => v.checks),
+      [[], [], [], []],
+    );
     const d = decisions[2];
+    assert.equal(d.proposal.item, 2);
+    assert.equal(d.responses[0].evidence.item, 0);
+    assert.notEqual(d.proposal.event, d.responses[0].evidence.event);
+    assert.equal(await page.locator("a[download]").count(), 0);
+    assert.doesNotMatch(
+      JSON.stringify({ decisions, verifications }),
+      /OMIT|questionItemId|Step 119/,
+    );
     for (const [name, target, text] of [
       [touch ? "元の提案" : "Original proposal", d.proposal, "Notes?"],
       [
@@ -86,7 +133,7 @@ for (const touch of [false, true]) {
       await chip.waitFor();
       assert.ok(await chip.evaluate((e) => e === document.activeElement));
     }
-    await activate(button(touch ? "セッションに戻る" : "Back to session"));
+    await activate(button(touch ? "← セッションに戻る" : "← Back to session"));
     await review.waitFor();
     assert.ok(await review.evaluate((e) => e === document.activeElement));
     await activate(button(touch ? "セッションに戻る" : "Back to sessions"));

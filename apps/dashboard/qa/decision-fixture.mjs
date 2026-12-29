@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { openDashboard } from "../dist/launcher.js";
-export async function decisionFixture(t) {
+export async function decisionFixture(t, prepare) {
   const dir = mkdtempSync(join(tmpdir(), "trace-review-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const root = join(dir, "input"),
@@ -15,6 +15,7 @@ export async function decisionFixture(t) {
     new URL("../../../fixtures/synthetic/v3/codex-log.jsonl", import.meta.url),
     join(root, "codex-log.jsonl"),
   );
+  prepare?.(join(root, "codex-log.jsonl"));
   const run = (command, ...args) =>
     spawnSync(
       process.execPath,
