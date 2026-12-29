@@ -143,3 +143,13 @@ export function separated(
   value.profiles.push(previous.profile);
   return value;
 }
+
+export function flat() {
+  const value = example({ period: "week" });
+  const current = value.series[0].periods[2];
+  current.total = 50;
+  current.points[0].total = 50;
+  current.points[0].metrics[0].score = 50;
+  current.metrics[0].score = 50;
+  return value;
+}

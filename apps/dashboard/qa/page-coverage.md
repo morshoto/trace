@@ -126,3 +126,9 @@ undated sessions and empty and unavailable results. Inspect the date
 columns and the keyboard focus on each session link. Run
 `sh tests/browser-suite.sh growth 1` from the repository root to verify
 persisted runs through the production worker without report substitution.
+
+In the Growth captures, also compare `pages-growth--flat`,
+`pages-growth--coverage-mask` and `pages-growth--incompatible`. Check that the
+flat period shows no change, equal percentages with different scored
+metrics are separate and the disclosure explains incompatible criteria.
+Change groups and verify the exclusion counts follow the selected group.

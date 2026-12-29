@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { example } from "../../../qa/growth-example.js";
+import { example, differences, separated } from "../../../qa/growth-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { Growth } from "./index.js";
 import type { GrowthQuery } from "@trace-internal/sdk";
@@ -121,7 +121,6 @@ test("unavailable historical revisions never redirect to current activity", asyn
   expect(document.activeElement).toBe(stale);
 });
 
-import { differences, separated } from "../../../qa/growth-example.js";
 const reasons = [
   "Profile ID",
   "Profile version",
@@ -215,16 +214,16 @@ test("empty reports explain each counted exclusion even without a series", async
     expect(region.textContent).toContain(label);
 });
 
-test("weight changes can shift coverage without changing the scored metrics",async()=>{
- const value=separated(["weight"]);
- render(<Growth load={async()=>({ok:true,value})} detail={vi.fn()}/>);
- const rows=within(await screen.findByRole("table")).getAllByRole("row");
- expect(rows[1].textContent).toContain("Coverage");
- expect(rows[1].textContent).not.toContain("Scored metrics");
+test("weight changes can shift coverage without changing the scored metrics", async () => {
+  const value = separated(["weight"]);
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  expect(rows[1].textContent).toContain("Coverage");
+  expect(rows[1].textContent).not.toContain("Scored metrics");
 });
-test("tiny changes stay distinct from flat scores",async()=>{
- const value=example({period:"week"});
- value.series[0].periods[1].total=0.00001;
- render(<Growth load={async()=>({ok:true,value})} detail={vi.fn()}/>);
- expect(await screen.findByText("+0.00001")).toBeTruthy();
+test("tiny changes stay distinct from flat scores", async () => {
+  const value = example({ period: "week" });
+  value.series[0].periods[1].total = 0.00001;
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  expect(await screen.findByText("+0.00001")).toBeTruthy();
 });

@@ -38,11 +38,14 @@ test("the local Growth route uses persisted results and preserves the selected p
   for (const language of ["ja", "en"]) {
     await page.locator(".language select").selectOption(language);
     assert.equal(
-      await table.getByRole("rowheader").locator("time").evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getClientRects().length;
-      }),
+      await table
+        .getByRole("rowheader")
+        .locator("time")
+        .evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        }),
       1,
     );
   }

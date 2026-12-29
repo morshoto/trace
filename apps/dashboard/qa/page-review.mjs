@@ -82,6 +82,9 @@ async function review() {
         "failed",
         "monthly",
         "unscored",
+        "flat",
+        "incompatible",
+        "coverage-mask",
       ]) {
         workspaces.push({ state: "growth", page, variant });
       }
@@ -290,10 +293,19 @@ async function review() {
             });
           }
           if (state === "growth") {
-            const { example } = await import("./growth-example.ts");
-            const value = example({
-              period: variant === "monthly" ? "month" : "week",
-            });
+            const { example, separated, flat } = await import(
+              "./growth-example.ts"
+            );
+            const value =
+              variant === "flat"
+                ? flat()
+                : variant === "incompatible"
+                  ? separated()
+                  : variant === "coverage-mask"
+                    ? separated(["coverage"])
+                    : example({
+                        period: variant === "monthly" ? "month" : "week",
+                      });
             if (variant === "single") value.series[0].periods.length = 1;
             if (variant === "undated") value.series[0].periods.length = 0;
             if (variant === "empty") value.series = [];
@@ -308,6 +320,8 @@ async function review() {
             await live.locator('nav a[href="#growth"]').click();
             if (variant === "monthly")
               await live.locator("main select").first().selectOption("month");
+            if (variant === "incompatible")
+              await live.locator("main table summary").click();
             if (variant === "unscored")
               await live
                 .locator("main select:has(option[value=review])")

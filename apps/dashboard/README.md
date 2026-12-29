@@ -313,3 +313,15 @@ Choose a session in the table to open the revision that was evaluated.
 If a newer revision determined the activity date, the link still opens
 the evaluated revision. An unavailable revision stays unavailable.
 Use **Back to Growth** or Escape to restore your place.
+
+The change under each period start compares mean scores with the immediately
+preceding calendar week or month in the same group. **No change** requires two
+equal observed scores. A missing score or a skipped period has no numeric
+change. Expand **Not comparable** to see which criteria differ. Review the
+groups below the table for profile, model, coverage, weights and scored
+metrics. Identical percentages can cover different metrics.
+
+**Excluded attempts** counts evaluations outside the selected dated sample.
+Earlier completed runs, other comparison groups, status, dates and profile
+filters account for exclusions. These are attempt counts. Avoid adding them
+to the session counts in the table.

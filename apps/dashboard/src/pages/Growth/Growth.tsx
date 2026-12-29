@@ -191,7 +191,13 @@ function Results({
   period: GrowthQuery["period"];
   visit: (button: HTMLButtonElement, key: Key) => void;
 }) {
-  const { m, number, date } = useLocale();
+  const { m, number, date, locale } = useLocale();
+  const small = new Intl.NumberFormat(locale, {
+    maximumSignificantDigits: 3,
+    notation: "standard",
+  });
+  const scoreLabel = (n: number) =>
+    n !== 0 && Math.abs(n) < 0.001 ? small.format(n) : number(n);
   const [metric, setMetric] = useState("");
   const score = (p: GrowthPeriod | GrowthPoint) =>
     metric
@@ -199,7 +205,7 @@ function Results({
       : p.total;
   const display = (p: GrowthPeriod | GrowthPoint) => {
     const n = score(p);
-    return n === null ? m.growthUnknown : number(n);
+    return n === null ? m.growthUnknown : scoreLabel(n);
   };
   function session(p: GrowthPoint) {
     return (
@@ -249,10 +255,9 @@ function Results({
     if (previous.value === null) return m.growthUnknown;
     const delta = current.value - previous.value;
     if (!delta) return m.growthFlat;
-    if (Math.abs(delta) < 0.001) return delta > 0 ? "+<0.001" : "−<0.001";
-    return (delta > 0 ? "+" : "") + number(delta);
+    return (delta > 0 ? "+" : "") + scoreLabel(delta);
   }
-  const values = series.periods.map((p, i) => ({
+  const values = series.periods.map((p) => ({
     start: p.start,
     value: score(p),
   }));
@@ -312,7 +317,7 @@ function Results({
             {series.periods.map((p, i) => (
               <tr key={p.start}>
                 <th scope="row">
-                  {date(p.start)}
+                  <time dateTime={p.start}>{date(p.start)}</time>
                   <div className={styles.note}>{change(i)}</div>
                 </th>
                 <td>{number(p.count)}</td>
@@ -431,11 +436,10 @@ function differences(a: GrowthSeries, b: GrowthSeries) {
     growthWeights: a.metrics.some(
       (m) => other.has(m.id) && other.get(m.id)?.weight !== m.weight,
     ),
-    growthObserved:
-      a.coverage !== b.coverage ||
-      a.metrics.some(
-        (m) => other.has(m.id) && other.get(m.id)?.observed !== m.observed,
-      ),
+    growthCoverage: a.coverage !== b.coverage,
+    growthObserved: a.metrics.some(
+      (m) => other.has(m.id) && other.get(m.id)?.observed !== m.observed,
+    ),
   };
   return (Object.keys(changed) as (keyof typeof changed)[]).filter(
     (key) => changed[key],
