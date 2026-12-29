@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { replayExample } from "../../../qa/replay-example.js";
-import { afterEach, expect, test, vi } from "vitest";
+
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { replayExample } from "../../../qa/replay-example.js";
 import { Overview } from "./index.js";
+
 afterEach(cleanup);
 
 test("keyboard selects a day and reaches the Explorer link", async () => {
@@ -133,6 +135,7 @@ test("recent session preserves an uncertain block and returns focus", async () =
     await user.click(
       await screen.findByRole("button", { name: /5 · unknown/ }),
     );
+    await user.click(screen.getByRole("button", { name: "Technical details" }));
     const selected = screen.getByRole("article").textContent;
     expect(selected).toContain("2026-01-02T00:00:00.000Z · result_b2");
     expect(selected).toContain("Line 4 · Block 2");
@@ -143,7 +146,8 @@ test("recent session preserves an uncertain block and returns focus", async () =
   }
 });
 
-import { LocaleProvider, LanguagePicker } from "../../locale.js";
+import { LanguagePicker, LocaleProvider } from "../../locale.js";
+
 test("language changes preserve UTC selection and the chart", async () => {
   const user = userEvent.setup();
   render(
@@ -290,6 +294,7 @@ test("rejects hours attributed outside the supplied directory set", async () => 
 });
 
 import { summaryExample } from "../../../qa/summary-example.js";
+
 test("a recent session breadcrumb opens its opaque project with the active range", async () => {
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const open = vi.fn(),
@@ -321,6 +326,7 @@ test("a recent session breadcrumb opens its opaque project with the active range
 });
 
 import { exchange } from "../../../qa/exchange-example.js";
+
 test("goal-only recent sessions keep context distinct from developer actions", async () => {
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   try {
@@ -348,8 +354,8 @@ test("goal-only recent sessions keep context distinct from developer actions", a
   }
 });
 
-import { Shell } from "../../shell.js";
 import { decisionsExample } from "../../../qa/decision-example.js";
+import { Shell } from "../../shell.js";
 
 test.each([
   true,
@@ -393,8 +399,8 @@ test.each([
   }
 });
 
-import { EvidenceContext } from "../../evidence.js";
 import { replyVisit } from "../../../qa/exchange-example.js";
+import { EvidenceContext } from "../../evidence.js";
 
 test.each([
   false,
@@ -428,9 +434,25 @@ test.each([
       expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
       expect(document.activeElement?.getAttribute("data-item")).toBe("0");
       expect(document.activeElement?.textContent).toContain("午後");
+      const reply = document.activeElement;
+      const toggle = screen.getByRole("button", {
+        name: "Technical details",
+        expanded: false,
+      });
+      expect(screen.queryByText(/Segment 2 · Line 9/)).toBeNull();
+      toggle.focus();
+      await user.keyboard("{Enter}");
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(toggle);
+      expect(screen.getByText(/Segment 2 · Line 9/)).toBeTruthy();
       expect(
         screen.getByRole("heading", { name: /6 · developer · Reply/i }),
       ).toBeTruthy();
+      await user.keyboard(" ");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(toggle);
+      expect(reply?.getAttribute("aria-pressed")).toBe("true");
+      expect(screen.queryByText(/Segment 2 · Line 9/)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
     }
     origin.focus();

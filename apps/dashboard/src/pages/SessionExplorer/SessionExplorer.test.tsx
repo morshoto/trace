@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { replayExample } from "../../../qa/replay-example.js";
-import { afterEach, expect, test, vi } from "vitest";
+
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { replayExample } from "../../../qa/replay-example.js";
 import { demoDetail, demoSearch } from "../../demo-search.js";
 import { SessionExplorer } from "./index.js";
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -70,6 +72,7 @@ test("round trips a tool pair without crediting adjacent blocks", async () => {
   await user.click(
     await screen.findByRole("button", { name: /2 · Tool call/ }),
   );
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
   expect(selected()).toContain("Call ID pair");
   await user.click(button(/Go to result/));
   expect(document.activeElement).toBe(button(/3 · Tool result/));
@@ -84,7 +87,8 @@ test("round trips a tool pair without crediting adjacent blocks", async () => {
   expect(selected()).toContain("5 · unknown");
 });
 
-import { LocaleProvider, LanguagePicker } from "../../locale.js";
+import { LanguagePicker, LocaleProvider } from "../../locale.js";
+
 test("language change keeps a mixed-language query, focus, revision and jump draft", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
@@ -115,6 +119,7 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
   const detail = await screen.findByRole("article", {
     name: "選択したイベント",
   });
+  await user.click(screen.getByRole("button", { name: "技術情報" }));
   const evidence = detail.querySelector(".event-content")?.textContent;
   expect(evidence).toBe(mixed);
   expect(detail.querySelector(".event-content span")).toBeNull();
@@ -128,8 +133,9 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
 });
 
 import { act, fireEvent, within } from "@testing-library/react";
-import type { SessionPage, Key } from "@trace-internal/sdk";
+import type { Key, SessionPage } from "@trace-internal/sdk";
 import { legacyReplay } from "@trace-internal/sdk";
+
 const directories = [
   { key: "dir_" + "a".repeat(64), label: "study · aaaaaaaa" },
   { key: "dir_" + "b".repeat(64), label: "study · bbbbbbbb" },
@@ -246,6 +252,7 @@ test("focused preview uses exact keys, rejects a late response and returns after
   await user.keyboard("{Enter}");
   await user.type(await screen.findByLabelText("Event number"), "3");
   await user.click(screen.getByRole("button", { name: "Jump" }));
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
   expect(screen.getByRole("article").textContent).toContain("event-3");
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(
@@ -313,6 +320,7 @@ test("preview focus can return directly to the same row across pages", async () 
 });
 
 import { summaryExample } from "../../../qa/summary-example.js";
+
 test("ranked commands open a scoped ledger and Escape restores the trigger", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
@@ -374,6 +382,7 @@ test("a new workspace cannot reuse a cursor or preview from its predecessor", as
 });
 
 import { SessionDetail } from "../../timeline.js";
+
 test("replacing the active client drops a dialog even with the same revision key", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const key = { id: "project", provider: "codex", revision: 1 } as const;
@@ -429,7 +438,9 @@ test("review entry only opens the active revision after detail resolves", async 
   );
   expect(screen.queryByRole("button", { name: "Decision Review" })).toBeNull();
 });
+
 import { exchange, harbor } from "../../../qa/exchange-example.js";
+
 test("distinguish goals and choices, preserving delayed replies and repeated options", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
@@ -453,6 +464,7 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   );
   expect(document.activeElement?.getAttribute("data-event")).toBe("line5");
   expect(document.activeElement?.getAttribute("data-item")).toBe("2");
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
   const inspector = screen.getByRole("article", { name: "Selected event" });
   expect(within(inspector).getByRole("heading").textContent).toMatch(
     /3 · assistant · Question/i,
@@ -508,8 +520,8 @@ test("a scoped jump expands progress and reveals the exact long item inertly", a
   expect(onTarget).toHaveBeenLastCalledWith(false);
 });
 
-import { EvidenceContext } from "../../evidence.js";
 import { replyVisit } from "../../../qa/exchange-example.js";
+import { EvidenceContext } from "../../evidence.js";
 
 test.each([
   false,
@@ -536,9 +548,25 @@ test.each([
       expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
       expect(document.activeElement?.getAttribute("data-item")).toBe("0");
       expect(document.activeElement?.textContent).toContain("午後");
+      const reply = document.activeElement;
+      const toggle = screen.getByRole("button", {
+        name: "Technical details",
+        expanded: false,
+      });
+      expect(screen.queryByText(/Segment 2 · Line 9/)).toBeNull();
+      toggle.focus();
+      await user.keyboard("{Enter}");
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(toggle);
+      expect(screen.getByText(/Segment 2 · Line 9/)).toBeTruthy();
       expect(
         screen.getByRole("heading", { name: /6 · developer · Reply/i }),
       ).toBeTruthy();
+      await user.keyboard(" ");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(toggle);
+      expect(reply?.getAttribute("aria-pressed")).toBe("true");
+      expect(screen.queryByText(/Segment 2 · Line 9/)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
     }
     origin.focus();

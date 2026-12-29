@@ -48,6 +48,22 @@ test("every delayed exchange item retains its actor, phase and source", async (t
           await page.locator(key).click();
           const selected = page.locator(`${key}[aria-pressed=true]`);
           await selected.waitFor();
+          const toggle = button(ja ? "技術情報" : "Technical details");
+          assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+          assert.equal(
+            await inspector.locator("h3,.event-content,p").count(),
+            0,
+          );
+          assert.equal(
+            await selected.locator("strong").textContent(),
+            expected,
+          );
+          const offset = () =>
+            page.locator(".timeline .viewport").evaluate((el) => el.scrollTop);
+          const top = await offset();
+          await toggle.click();
+          assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+          assert.equal(await offset(), top);
           if (
             (await selected.locator("strong").textContent()) !== expected ||
             (await inspector.locator("h3").textContent()) !== expected
@@ -64,9 +80,13 @@ test("every delayed exchange item retains its actor, phase and source", async (t
             ),
           );
           if (line === 5 || line === 6) assert.match(coordinates, /ask_9$/);
+          await toggle.click();
+          assert.equal(await offset(), top);
+          assert.equal(await selected.getAttribute("aria-pressed"), "true");
         }
       }
       await page.locator('[data-event="line5"][data-item="3"]').click();
+      await button(ja ? "技術情報" : "Technical details").click();
       await button(ja ? "結果へ" : "Go to result").click();
       await page.locator('[data-event="line6"][aria-pressed=true]').waitFor();
       await button(ja ? "呼び出しへ" : "Go to call").click();

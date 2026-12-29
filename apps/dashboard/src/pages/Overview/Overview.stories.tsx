@@ -1,11 +1,11 @@
-import { replayExample } from "../../../qa/replay-example.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
 import type { SessionStats, StatsFilters } from "@trace-internal/sdk";
-import type { LocalClient } from "../../bridge.js";
-import { fn, expect, within, userEvent } from "storybook/test";
-import { Overview } from "./index.js";
+import { useState } from "react";
+import { expect, fn, userEvent, within } from "storybook/test";
+import { replayExample } from "../../../qa/replay-example.js";
 import { demo } from "../../activity.js";
+import type { LocalClient } from "../../bridge.js";
+import { Overview } from "./index.js";
 
 const meta = {
   title: "Pages/Overview",
@@ -244,6 +244,9 @@ export const RecentReplay: Story = {
       await canvas.findByRole("button", { name: /shared/ }),
     );
     await userEvent.click(
+      canvas.getByRole("button", { name: /Technical details|技術情報/ }),
+    );
+    await userEvent.click(
       await canvas.findByRole("button", { name: /5 · (unknown|不明)/ }),
     );
     await expect(canvas.getByRole("article")).toHaveTextContent(
@@ -366,6 +369,7 @@ export const RecentSummary: Story = {
 };
 
 import { exchange } from "../../../qa/exchange-example.js";
+
 function recentConversation(mode: Parameters<typeof exchange>[0]): Story {
   const client = exchange(mode);
   return {
@@ -415,11 +419,11 @@ export const RecentConversation = recentConversation("normal");
 export const GoalOnly = recentConversation("goal");
 export const PartialGoal = recentConversation("partialGoal");
 
-import { EvidenceContext } from "../../evidence.js";
 import {
   replyVisit,
   requireVisibleReply,
 } from "../../../qa/exchange-example.js";
+import { EvidenceContext } from "../../evidence.js";
 
 function evidence(missing: boolean): Story {
   const client = exchange();
@@ -452,12 +456,25 @@ function evidence(missing: boolean): Story {
         await expect(reply).toHaveAttribute("data-item", "0");
         await expect(reply).toHaveFocus();
         await requireVisibleReply(reply);
+        const toggle = canvas.getByRole("button", {
+          name: /Technical details|技術情報/,
+          expanded: false,
+        });
+        await userEvent.click(toggle);
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
         const inspector = canvas.getByRole("article", {
           name: /Selected event|選択したイベント/,
         });
         await expect(within(inspector).getByRole("heading")).toHaveTextContent(
           /6 · (developer · Reply|開発者 · 回答)/i,
         );
+        await expect(inspector).toHaveTextContent(
+          /Segment 2 · Line 9|区間 2 · 行 9/,
+        );
+        await userEvent.click(toggle);
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        reply.focus();
+        await requireVisibleReply(reply);
       }
     },
   };
