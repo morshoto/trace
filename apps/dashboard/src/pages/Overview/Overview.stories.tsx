@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within, userEvent } from "storybook/test";
+import { useState } from "react";
+import type { SessionStats, StatsFilters } from "@trace-internal/sdk";
+import type { LocalClient } from "../../bridge.js";
+import { fn, expect, within, userEvent } from "storybook/test";
 import { Overview } from "./index.js";
 import { demo } from "../../activity.js";
 
@@ -18,7 +21,11 @@ const meta = {
   },
   tags: ["autodocs"],
   args: { samples: demo, local: false },
-  argTypes: { samples: { control: "object" }, local: { control: "boolean" } },
+  argTypes: {
+    indexed: { control: false },
+    samples: { control: "object" },
+    local: { control: "boolean" },
+  },
 } satisfies Meta<typeof Overview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -27,7 +34,10 @@ export const Empty: Story = { args: { samples: [] } };
 export const UnknownDates: Story = {
   args: { samples: [{ key: demo[0].key, events: [{ time: null }] }] },
 };
-export const Local: Story = { args: { local: true } };
+export const Local: Story = {
+  parameters: { local: true },
+  args: { local: true },
+};
 export const SelectDay: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -39,3 +49,112 @@ export const SelectDay: Story = {
     );
   },
 };
+
+const empty: SessionStats = {
+  sessions: 0,
+  events: 0,
+  unknownDates: 0,
+  tokens: null,
+  observedSessions: 0,
+  recent: [],
+  daily: [],
+};
+const indexed: SessionStats = {
+  sessions: 2,
+  events: 6,
+  unknownDates: 2,
+  tokens: 0,
+  observedSessions: 1,
+  recent: (["claude", "codex"] as const).map((provider) => ({
+    provider,
+    id: provider + "-normal",
+    count: 3,
+    revision: 1,
+    startedAt: 0,
+    lastActivity: 86400000,
+  })),
+  daily: [
+    { date: "1970-01-01", events: 2, tokens: 0 },
+    { date: "1970-01-02", events: 2, tokens: null },
+  ],
+};
+const multi: SessionStats = {
+  ...empty,
+  sessions: 1,
+  events: 10002,
+  unknownDates: 1,
+  recent: [
+    { ...indexed.recent[1], count: 10002, lastActivity: Date.UTC(1970, 1, 1) },
+  ],
+  daily: [
+    { date: "1970-01-01", events: 10000, tokens: null },
+    { date: "1970-02-01", events: 1, tokens: null },
+  ],
+};
+function workspace(stats: LocalClient["stats"]): Story {
+  const open = fn();
+  return {
+    parameters: { local: true },
+    render: function Workspace() {
+      const [filters, change] = useState<StatsFilters>({});
+      return (
+        <Overview
+          local
+          indexed={{
+            stats,
+            change,
+            filters,
+            open,
+            detail: async () => ({ ok: false, error: "missing" }),
+          }}
+        />
+      );
+    },
+  };
+}
+function snapshot(value: SessionStats) {
+  return workspace(async ({ provider, from, to }) => {
+    const recent = value.recent.filter(
+      (row) => !provider || provider === row.provider,
+    );
+    const days = value.daily.filter(
+      (row) => (!from || row.date >= from) && (!to || row.date <= to),
+    );
+    if (!recent.length || !days.length) return { ok: true, value: empty };
+    const observed =
+      recent.some((r) => r.provider === "claude") && days[0].tokens !== null;
+    const daily = days.map((d) => ({
+      ...d,
+      tokens: observed ? d.tokens : null,
+      events: value === multi ? d.events : recent.length,
+    }));
+    const unknownDates = from || to ? 0 : recent.length;
+    return {
+      ok: true,
+      value: {
+        recent,
+        daily,
+        sessions: recent.length,
+        unknownDates,
+        events: daily.reduce((n, d) => n + d.events, unknownDates),
+        tokens: observed ? 0 : null,
+        observedSessions: observed ? 1 : 0,
+      },
+    };
+  });
+}
+export const Indexed: Story = snapshot(indexed);
+export const MultiMonth: Story = snapshot(multi);
+export const IndexedEmpty: Story = snapshot(empty);
+export const IndexedError: Story = workspace(async () => ({
+  ok: false,
+  error: "stale",
+}));
+export const IndexedLoading: Story = workspace(() => new Promise(() => {}));
+export const JapaneseRecent: Story = snapshot({
+  ...indexed,
+  recent: indexed.recent.map((r) => ({
+    ...r,
+    id: "調査を再開する前に記録とセッションの日時を確認する".repeat(4),
+  })),
+});

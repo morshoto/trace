@@ -8,6 +8,29 @@ import { SessionExplorer, type SessionExplorerProps } from "./index.js";
 const longId = "repeated-session-長いセッション名と確認事項の一覧-".repeat(4);
 const search: Record<string, SessionSearch> = {
   Populated: demoSearch,
+  Indexed: async ({ provider, keyword, from, to }) => ({
+    ok: true,
+    value: {
+      cursor: null,
+      partial: false,
+      items:
+        provider === "claude" ||
+        (keyword && !"codex-normal".includes(keyword)) ||
+        (from && from > "1970-01-02") ||
+        (to && to < "1970-01-01")
+          ? []
+          : [
+              {
+                id: "codex-normal",
+                revision: 1,
+                provider: "codex",
+                count: 3,
+                startedAt: 0,
+                lastActivity: 86400000,
+              },
+            ],
+    },
+  }),
   Empty: async () => ({
     ok: true,
     value: { items: [], cursor: null, partial: false },
@@ -83,11 +106,18 @@ const meta = {
     state: { control: "select", options: Object.keys(search) },
   },
   args: { search: demoSearch, state: "Populated" },
-  render: ({ state }) => (
+  render: ({ state, initialFilters }) => (
     <SessionExplorer
-      key={state}
+      key={JSON.stringify([state, initialFilters])}
+      initialFilters={initialFilters}
       search={search[state]}
-      detail={state === "Long" ? history : demoDetail}
+      detail={
+        state === "Long"
+          ? history
+          : state === "Indexed"
+            ? undefined
+            : demoDetail
+      }
     />
   ),
 } satisfies Meta<Args>;
@@ -110,4 +140,25 @@ export const LongTimeline: Story = {
       await canvas.findByRole("heading", { name: "10,000 events" }),
     ).toBeVisible();
   },
+};
+
+const activityDay = {
+  provider: "codex",
+  from: "1970-01-02",
+  to: "1970-01-02",
+  dateMode: "activity",
+} as const;
+export const ActivityDay: Story = {
+  parameters: { local: true },
+  args: { state: "Indexed", initialFilters: activityDay },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("button", { name: /codex-normal/ }),
+    ).toBeVisible();
+    await expect(canvas.getByLabelText("From (UTC)")).toHaveValue("1970-01-02");
+  },
+};
+export const ActivityEmpty: Story = {
+  parameters: { local: true },
+  args: { state: "Empty", initialFilters: activityDay },
 };
