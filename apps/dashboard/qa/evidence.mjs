@@ -27,6 +27,14 @@ test("duplicate proposals, options and delayed replies cross virtual pages by co
       .replaceAll("When?", "Choose")
       .replaceAll("Where?", "Choose")
       .split("\n");
+    const call = JSON.parse(rows[4]);
+    const args = JSON.parse(call.payload.arguments);
+    args.questions[0].options = Array.from({ length: 18 }, (_, n) => ({
+      label: n === 17 ? "Later" : "Choice " + n,
+      description: "Synthetic 確認 detail " + n,
+    }));
+    call.payload.arguments = JSON.stringify(args);
+    rows[4] = JSON.stringify(call);
     rows.splice(
       8,
       0,
@@ -47,6 +55,40 @@ test("duplicate proposals, options and delayed replies cross virtual pages by co
     writeFileSync(file, rows.join("\n"));
   });
   await start(page);
+  const question = page.locator(
+    'button[data-event="line5"][data-item="0"]:focus',
+  );
+  for (const label of ["Original option 18", "Original proposal"]) {
+    const chip = button(page, label);
+    await chip.focus();
+    await page.keyboard.press("Enter");
+    await question.waitFor();
+    const option = label === "Original option 18";
+    const source = option ? question.locator("[data-citation=true]") : question;
+    if (option) assert.match(await source.innerText(), /Later/);
+    const visible = await source.evaluate(async (el) => {
+      await document.fonts.ready;
+      await new Promise((done) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+      );
+      const box = el.closest(".viewport").getBoundingClientRect(),
+        row = el.getBoundingClientRect();
+      const start = Math.max(0, box.top),
+        end = Math.min(innerHeight, box.bottom);
+      return (
+        row.top >= start &&
+        row.top < end &&
+        (row.height > end - start || row.bottom <= end)
+      );
+    });
+    assert.ok(visible, label);
+    await page.keyboard.press("Escape");
+    await chip.waitFor();
+    assert.ok(await chip.evaluate((el) => el === document.activeElement));
+  }
+
   await page
     .getByRole("list", { name: "Decisions" })
     .getByRole("button")
