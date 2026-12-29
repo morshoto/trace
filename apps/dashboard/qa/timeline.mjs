@@ -123,6 +123,10 @@ for (const [width, theme] of [
           e.parentElement.scrollTop = e.parentElement.scrollHeight / 2;
         });
         await page.locator('[data-event="e5000"]').waitFor();
+        assert.equal(
+          await page.evaluate(() => document.activeElement.dataset.event),
+          "e9998",
+        );
         assert.ok((await rows.count()) < 30);
         assert.ok(
           await page.evaluate(

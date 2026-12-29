@@ -4,7 +4,7 @@ workflow=.github/workflows/browser.yml
 for requirement in 'pull_request:' 'branches: [main]' 'contents: read' 'runs-on: ubuntu-24.04' \
   'persist-credentials: false' 'pnpm install --frozen-lockfile' 'pnpm build' \
   'playwright install --with-deps chromium' 'sh tests/browser-suite.sh smoke 4' \
-  'sh tests/browser-suite.sh integration 6' 'sh tests/browser-suite.sh explorer 4' 'if: failure()' 'shell-*.png'; do
+  'sh tests/browser-suite.sh integration 6' 'sh tests/browser-suite.sh explorer 4' 'sh tests/browser-suite.sh timeline 3' 'if: failure()' 'shell-*.png'; do
   grep -Fq "$requirement" "$workflow" || { echo "Missing $requirement"; exit 1; }
 done
 if grep -E 'secrets\.|continue-on-error|: write|TRACE_CANDIDATES|\|\| true' "$workflow"; then exit 1; fi
