@@ -41,6 +41,25 @@ function load(root: string, files: Checkpoint[], keys: Key[]) {
         replayDigest(item) !== file.digest
       )
         throw Error("stale");
+      // Verify the original digest before dropping private provider wrappers.
+      if (provider === "codex" && item.log) {
+        const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
+        for (const e of item.session.events) {
+          const kind = kinds.get(e.id);
+          if (
+            e.kind === "message" &&
+            (e.speaker === "context" ||
+              kind === "reply" ||
+              kind === "goal" ||
+              kind === "gap")
+          ) {
+            e.speaker = "context";
+            e.text = "[omitted]";
+          }
+          if (e.kind === "tool" && (kind === "gap" || kind === "question"))
+            e.output = "";
+        }
+      }
       result.set(identity(file.row), item);
       if (result.size === wanted.size) break;
     }

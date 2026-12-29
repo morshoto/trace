@@ -6,7 +6,7 @@ import { localIndex, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Report, type Provider } from "./ports.js";
 
 // Bump when a reader changes the projection of previously indexed bytes.
-const readerEpoch = "replay-v3.1";
+const readerEpoch = "replay-v3.2";
 export const hash = (provider: Provider, input: Buffer | string) =>
   createHash("sha256")
     .update(readerEpoch)

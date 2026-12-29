@@ -37,7 +37,7 @@ test("the SDK retains omitted measurement anchors without changing v1 counts", (
   expect(log.events.map((e) => [e.event, e.kind, e.time, e.order])).toEqual([
     ["line2", "message", 0, 0],
     ["line3", "gap", 1, 1],
-    ["line4", "message", 2, 2],
+    ["line4", "prompt", 2, 2],
   ]);
   expect(JSON.stringify(result)).not.toContain("HIDDEN");
 });

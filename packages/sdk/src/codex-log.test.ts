@@ -79,7 +79,7 @@ test("quoted, malformed and unsupported wrappers cannot create authored evidence
     "For example " + sample,
     JSON.stringify(sample),
     sample + " more",
-    sample.replace("request_user_input_async", "unknown"),
+    sample.replaceAll("request_user_input_async", "unknown"),
     sample.replace("When?", ""),
     sample.replace("[{", "{"),
     "<codex_internal_context>OMIT_THIS</codex_internal_context>",
