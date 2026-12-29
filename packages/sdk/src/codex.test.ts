@@ -328,3 +328,28 @@ test("semantic messages win over transport mirrors in either order", () => {
     { speaker: "assistant", source: { line: 6 } },
   ]);
 });
+
+test("transport mirrors respect explicit identities in either order", () => {
+  const start = version("0.169.1");
+  const first = {
+    ...transport("user", b.payload.message),
+    id: "first",
+    timestamp: 100,
+  };
+  const second = { ...b, id: "second", timestamp: 500 };
+  for (const rows of [
+    [first, second],
+    [second, first],
+  ]) {
+    const result = run(start, ...rows);
+    expect(result.session.events.map((e) => e.source.providerId)).toEqual(
+      rows.map((r) => r.id),
+    );
+    expect(result.activity.events.map((e) => e.time)).toEqual(
+      rows.map((r) => r.timestamp),
+    );
+    expect(
+      run(start, ...rows.map((row) => ({ ...row, id: "same" }))).session.events,
+    ).toMatchObject([{ speaker: "developer", source: { providerId: "same" } }]);
+  }
+});
