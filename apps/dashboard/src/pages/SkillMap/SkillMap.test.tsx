@@ -280,3 +280,40 @@ test("a pending evaluation cancels and cannot publish into a different session",
   expect(await screen.findByText("Trace default")).toBeTruthy();
   expect(screen.queryByRole("meter")).toBeNull();
 });
+
+import { historyView } from "../../../qa/history-example.js";
+test("reopening restores runs and historical selection with no new evaluation", async () => {
+  const view = historyView("history");
+  const client = vi.fn(async () => ({ ok: true as const, value: view }));
+  const user = userEvent.setup();
+  const app = render(<SkillMap {...base} evaluation={client} />);
+  const history = await screen.findByRole("region", {
+    name: "Evaluation history",
+  });
+  const prior = within(history).getAllByRole("button")[1];
+  await user.click(prior);
+  expect(prior.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("50");
+  app.rerender(<SkillMap {...base} evaluation={client} />);
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("50");
+  expect(client).toHaveBeenCalledExactlyOnceWith(base.sessionKey, {
+    type: "open",
+  });
+});
+test("stale view-only history shows saved scores without evaluation controls or links", async () => {
+  const view = historyView("stale-history");
+  view.choices = [];
+  view.reports = view.reports.slice(-1);
+  view.key = { ...view.key, revision: 3 };
+  render(
+    <SkillMap
+      {...base}
+      sessionKey={view.key}
+      evaluation={async () => ({ ok: true, value: view })}
+    />,
+  );
+  expect((await screen.findByRole("meter")).getAttribute("value")).toBe("50");
+  expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Evaluate" })).toBeNull();
+  expect(within(screen.getByRole("figure")).queryByRole("button")).toBeNull();
+});
