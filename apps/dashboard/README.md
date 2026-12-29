@@ -275,3 +275,27 @@ After building the app and Storybook, run `node qa/page-review.mjs --decisions`
 from apps/dashboard, then add `--japanese`. Compare the Default, Corrected and
 Excluded canvases for Pages/DecisionReview with the running app. No correction
 data is sent to a server.
+
+### Integrated evidence rehearsal
+
+From the repository root, run `pnpm build`, then
+`sh tests/browser-suite.sh rehearsal 2`. The cases use offline Chromium
+with an English keyboard and Japanese emulated touch. They combine the
+synthetic delayed exchange with a missing title, a goal-only start, 120
+folded progress entries and one unrelated successful command.
+
+The hour filter must survive a round trip from Overview through Explorer,
+the session, Decision Review and both original evidence targets. The
+sequence has one choice, one ambiguous answer, one free-text reply and one
+unanswered question. None has a linked verification. Acknowledgment of
+a request and an unrelated command cannot establish developer verification.
+The rehearsal checks the original question and reply coordinates, restored
+focus, source bytes and offline behavior.
+
+Run `sh tests/browser-suite.sh evidence 2` for duplicate and stale targets
+and `sh tests/browser-suite.sh corrections 2` for exclusion, restart and
+undo. Keep the browser checks separate from the final #113 review. Both
+teams must inspect the same merged revision, compare app and Storybook
+captures in both locales and themes at 360, 1280 and 2326 CSS pixels, and
+record any attribution errors by state before deciding GO. These synthetic
+checks do not verify live provider sessions.
