@@ -45,3 +45,6 @@
   white-space: nowrap;
   transform: translateX(-50%);
 }
+.indexed :global(.bar) {
+  min-height: 2px;
+}
