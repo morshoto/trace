@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { audit } from "./disclosure-audit.mjs";
+import { audit } from "./meeting-audit.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { meeting, formats } from "./meeting-kit.mjs";
 import { verifyNote } from "./meeting-note.mjs";

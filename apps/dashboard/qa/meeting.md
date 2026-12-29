@@ -2,7 +2,7 @@
 
 Use the pinned Node and pnpm versions, a frozen install, the workspace build
 and local Playwright Chromium. From the repository root run
-`sh tests/browser-suite.sh meeting 3`. The two provider walkthroughs and
+`sh tests/browser-suite.sh meeting 4`. The two provider walkthroughs, disclosure control and
 timing bookkeeping controls run in CI. The latency matrix runs separately.
 
 The frozen [v2 capability check](../../../contracts/v2/eligibility.mjs)
@@ -20,7 +20,7 @@ unchanged sources and reopens a disposable offline HTML note with the actual
 Markdown text and embedded PNG. Negative controls reject contaminated prose
 and an undecodable image. To inspect only the two synthetic presentation
 windows and notes, run
-`TRACE_MEETING_REVIEW=1 sh tests/browser-suite.sh meeting 3`. Review the four
+`TRACE_MEETING_REVIEW=1 sh tests/browser-suite.sh meeting 4`. Review the four
 PNG captures in `apps/dashboard/.trace/meeting-review/` locally. Keep them
 out of Git and issue attachments.
 

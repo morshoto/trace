@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFileSync } from "node:fs";
-import { audit } from "./disclosure-audit.mjs";
+import { audit } from "./meeting-audit.mjs";
 
 // A disposable local note. Transfer the exported bytes, not the source session.
 export async function verifyNote(
@@ -34,6 +34,7 @@ export async function verifyNote(
     const local = await context.newPage();
     await local.goto(url);
     await local.reload();
+    audit(await local.content());
     assert.equal(await local.locator("pre").textContent(), text);
     assert.ok(
       await local.locator("img").evaluate(async (img, source) => {

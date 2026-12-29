@@ -20,7 +20,7 @@ import {
   syncSessions,
 } from "../../../packages/sdk/dist/index.js";
 import { openDashboard } from "../dist/launcher.js";
-import { audit } from "./disclosure-audit.mjs";
+import { audit } from "./meeting-audit.mjs";
 
 export { formats } from "./meeting-samples.mjs";
 const fixture = (name) =>
