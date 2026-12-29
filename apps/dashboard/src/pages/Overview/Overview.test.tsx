@@ -515,7 +515,7 @@ test("the recent session opens its unscored default Skill Map without evaluation
       "Skill Map",
     );
     expect(screen.getByText("Trace default")).toBeTruthy();
-    expect(screen.getByText("Not evaluated")).toBeTruthy();
+    expect(screen.getByText("Not evaluated",{selector:"dd"})).toBeTruthy();
     expect(screen.getAllByRole("row")).toHaveLength(7);
     expect(location.hash).toBe("#overview");
     await user.keyboard("{Escape}");

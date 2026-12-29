@@ -27,7 +27,7 @@ test.each([
     name: "Scores and evidence",
   });
   const chart = screen.getByRole("figure", { name: "Skill scores" });
-  const rows = within(table).getAllByRole("row");
+  const rows = within(table).getAllByRole("rowgroup");
   expect(rows).toHaveLength(3);
   expect(rows[1].textContent).toContain(data.metrics[0].label);
   expect(rows[1].textContent).toContain("60%");
