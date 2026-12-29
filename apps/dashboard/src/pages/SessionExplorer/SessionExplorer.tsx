@@ -65,9 +65,11 @@ export function SessionExplorer({
               id: selected.id,
               revision: selected.revision,
             }
-          : pendingKey.current,
+          : result === "loading"
+            ? pendingKey.current
+            : undefined,
       };
-  }, [memory, request, selected]);
+  }, [memory, request, selected, result]);
   const [directories, setDirectories] = useState<SessionPage["directories"]>(
     [],
   );

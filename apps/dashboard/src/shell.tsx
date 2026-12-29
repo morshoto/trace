@@ -245,7 +245,7 @@ function Frame({
                 onClick={reviewing ? exitReview : undefined}
                 key={id}
                 href={`#${id}`}
-                aria-current={owner === id ? "page" : undefined}
+                aria-current={current === id ? "page" : undefined}
               >
                 {local && (
                   <svg

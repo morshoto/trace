@@ -438,8 +438,10 @@ function DirectoryActivity({
                     {d.output === null
                       ? m.unknown
                       : number(d.output) +
-                        (output > 0 ? " · " + percentage(d.output) : "") +
-                        (d.coverage === "partial" ? " · " + m.incomplete : "")}
+                        (output > 0 ? " · " + percentage(d.output) : "")}
+                    {d.output !== null && d.coverage === "partial" && (
+                      <small>{m.incomplete}</small>
+                    )}
                   </b>
                 </button>
               ))}
