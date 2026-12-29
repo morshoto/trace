@@ -4,6 +4,9 @@ import { timestamp } from "./replay.js";
 
 const fields = ["input", "cachedInput", "output", "total"] as const;
 type Counts = Partial<Record<(typeof fields)[number], number>>;
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 function counter(value: unknown): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
     ? value
@@ -46,50 +49,48 @@ function bins(samples: LogUsage["samples"]): LogUsage["bins"] {
   });
 }
 
-type Stream = {
-  current: Counts;
-  previous?: { snapshot: boolean; delta: Counts; time: number | null };
-  explicitTurn?: boolean;
-  measured?: boolean;
+type Measurement = {
+  channel: string;
+  turn: string | undefined;
+  time: number | null;
+  delta: Counts;
 };
-function difference(
-  stream: Stream,
-  values: Counts,
-  snapshot: boolean,
-  time: number | null,
-) {
-  const { current, previous } = stream;
-  // A record followed by its cumulative mirror is already in current.
-  // In reverse order compare the delta, never the absolute running total.
+
+// Pair at most one semantic record with its transport observation. A snapshot
+// may provide just the total while its mirror supplies the breakdown.
+function removeMirror(previous: Measurement | undefined, current: Measurement) {
+  if (!previous || previous.channel === current.channel) return false;
+  const scoped =
+    previous.turn !== undefined || current.turn !== undefined
+      ? previous.turn !== undefined && previous.turn === current.turn
+      : previous.time === current.time;
+  if (!scoped) return false;
+  const common = fields.filter(
+    (k) => previous.delta[k] !== undefined && current.delta[k] !== undefined,
+  );
   if (
-    !snapshot &&
-    previous?.snapshot &&
-    previous.time === time &&
-    fields.every((k) => values[k] === previous.delta[k])
-  ) {
-    stream.previous = undefined;
-    return;
-  }
-  const reset =
-    snapshot &&
-    fields.some(
-      (k) => values[k] !== undefined && values[k] < (current[k] ?? 0),
-    );
-  if (reset) stream.current = {};
+    !common.length ||
+    common.some((k) => previous.delta[k] !== current.delta[k])
+  )
+    return false;
+  for (const k of common) delete current.delta[k];
+  return true;
+}
+
+function difference(previous: Counts, values: Counts) {
+  const reset = fields.some(
+    (k) => values[k] !== undefined && values[k] < (previous[k] ?? 0),
+  );
   const delta: Counts = {};
   let changed = false;
   for (const k of fields) {
     const value = values[k];
     if (value === undefined) continue;
-    const prior = stream.current[k];
-    const change = snapshot ? value - (prior ?? 0) : value;
-    if (!snapshot || prior === undefined || change !== 0) changed = true;
-    delta[k] = change;
-    stream.current[k] = (prior ?? 0) + change;
+    const prior = reset ? undefined : previous[k];
+    delta[k] = value - (prior ?? 0);
+    if (prior === undefined || delta[k] !== 0) changed = true;
   }
-  if (!changed) return;
-  stream.previous = { delta, snapshot, time };
-  return delta;
+  return { delta, reset, changed };
 }
 
 function safeModel(name: unknown) {
@@ -104,46 +105,58 @@ export function usage(input: ProjectionInput): LogUsage | null {
   const models: LogUsage["models"] = [],
     samples: LogUsage["samples"] = [];
   const totals: Counts = {};
-  const streams = new Map<string, Stream>();
+  const anchors = new Map<number, string>();
+  if (claude)
+    for (const e of input.session.events) {
+      if (e.source.providerId && !anchors.has(e.source.line))
+        anchors.set(e.source.line, e.id);
+    }
+  let previous: Measurement | undefined;
+  let running: Counts = {};
+  let explicitTurn = false,
+    measured: boolean | undefined;
+  let activeTurn: string | undefined;
   let partial = false;
   for (const { raw: row, line, supported, child } of input.rows) {
     if (!row || !supported || child) continue;
-    const body = claude ? row.message : row.payload;
+    const payload = claude ? row.message : row.payload;
+    const body = object(payload) ? payload : undefined;
     const type =
       row.type === "event_msg" || row.type === "response_item"
         ? body?.type
         : row.type;
-    const event = claude ? row.uuid : "line" + line;
-    const scope = row.agentId ?? body?.agentId ?? "";
-    let stream = streams.get(scope);
-    if (!stream) {
-      stream = { current: {} };
-      streams.set(scope, stream);
-    }
+    const event = claude ? anchors.get(line) : "line" + line;
+    if (!event) continue;
     if (type === "session_meta") {
-      stream.explicitTurn = false;
-      stream.previous = undefined;
+      explicitTurn = false;
+      activeTurn = undefined;
+      previous = undefined;
       continue;
     }
+    const turn = typeof body?.turn_id === "string" ? body.turn_id : undefined;
     const context = !claude && type === "turn_context";
     const assistant = claude
       ? row.type === "assistant"
       : type === "agent_message" ||
         (type === "message" && body?.role === "assistant");
-    if (context || (assistant && !stream.explicitTurn)) {
-      if (stream.measured === false) partial = true;
-      stream.measured = false;
-      stream.explicitTurn = context;
-      stream.previous = undefined;
-      models.push({ event, model: safeModel(body?.model) });
-    }
+    const telemetry =
+      !claude && (type === "token_count" || type === "token_usage_record");
     if (
-      claude
-        ? !assistant
-        : !["token_count", "token_usage_record"].includes(type)
-    )
-      continue;
-    const info = body?.info ?? body;
+      context ||
+      (assistant && !explicitTurn) ||
+      (telemetry && turn && turn !== activeTurn)
+    ) {
+      if (measured === false) partial = true;
+      measured = false;
+      explicitTurn = context || !!turn;
+      activeTurn = turn;
+      previous = undefined;
+      models.push({ event, model: safeModel(body?.model) });
+    } else if (telemetry && turn && models.at(-1)?.model === null) {
+      models[models.length - 1].model = safeModel(body?.model);
+    }
+    if (claude ? !assistant : !telemetry) continue;
+    const info = object(body?.info) ? body.info : body;
     const cumulative = claude ? undefined : info?.total_token_usage;
     const raw = claude
       ? body?.usage
@@ -152,13 +165,41 @@ export function usage(input: ProjectionInput): LogUsage | null {
         body?.usage ??
         body?.token_usage ??
         body);
-    if (!raw || typeof raw !== "object") continue;
+    if (!object(raw)) continue;
     const time = timestamp(row.timestamp);
     const values = counts(raw, claude);
     if (fields.every((k) => values[k] === undefined)) continue;
-    const delta = difference(stream, values, cumulative != null, time);
-    if (!delta) continue;
-    stream.measured = true;
+    const measurement: Measurement = {
+      time,
+      turn,
+      channel: claude
+        ? "assistant"
+        : type === "token_count"
+          ? "token_count"
+          : "token_usage_record",
+      delta: values,
+    };
+    if (cumulative != null) {
+      const snapshot = difference(running, values);
+      if (snapshot.reset) running = {};
+      for (const k of fields)
+        if (values[k] !== undefined) running[k] = values[k];
+      if (!snapshot.changed) {
+        previous = undefined;
+        continue;
+      }
+      measurement.delta = snapshot.delta;
+      previous = measurement;
+    } else {
+      previous = removeMirror(previous, measurement) ? undefined : measurement;
+      for (const k of fields) {
+        const value = measurement.delta[k];
+        if (value !== undefined) running[k] = (running[k] ?? 0) + value;
+      }
+    }
+    const { delta } = measurement;
+    if (fields.every((k) => delta[k] === undefined)) continue;
+    measured = true;
     for (const k of fields) {
       const v = delta[k];
       if (v === undefined) partial = true;
@@ -168,7 +209,20 @@ export function usage(input: ProjectionInput): LogUsage | null {
       samples.push({ event, time, output: delta.output });
   }
   if (!models.length && !Object.keys(totals).length) return null;
-  for (const s of streams.values()) if (s.measured === false) partial = true;
+  if (measured === false) partial = true;
+  // A malformed counter must not make an otherwise valid replay unreadable.
+  if (Object.values(totals).some((v) => !Number.isSafeInteger(v))) {
+    return {
+      input: null,
+      cachedInput: null,
+      output: null,
+      total: null,
+      coverage: "unknown",
+      samples: [],
+      bins: [],
+      models,
+    };
+  }
   const { input: incoming, cachedInput, output, total } = totals;
   const comparable =
     incoming === undefined ||

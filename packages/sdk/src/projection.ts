@@ -8,7 +8,7 @@ import { timestamp } from "./replay.js";
 export type ProjectionRow = {
   line: number;
   segment: number;
-  raw: Record<string, any> | null;
+  raw: Record<string, unknown> | null;
   supported: boolean;
   child: boolean;
 };
