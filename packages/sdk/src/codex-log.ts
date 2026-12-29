@@ -131,27 +131,39 @@ export function logEvents(
       agent: source?.entry.agent ?? null,
       time: timestamp(raw?.timestamp),
     };
-    const payload = raw?.payload;
+    const payload =
+      raw?.payload && typeof raw.payload === "object"
+        ? (raw.payload as Record<string, unknown>)
+        : {};
+    const phase = typeof payload.phase === "string" ? payload.phase : "";
     if (!source || !supported) {
       events.push(source ? { ...source.entry, ...anchor } : gap(anchor));
       continue;
     }
     const { original, entry } = source;
     const normal = { ...entry, ...anchor };
-    const scope = JSON.stringify([anchor.agent, payload?.call_id]);
+    const scope =
+      typeof payload.call_id === "string"
+        ? JSON.stringify([anchor.agent, payload.call_id])
+        : null;
     if (
       raw?.type === "response_item" &&
       payload?.type === "function_call" &&
       payload.name === tool
     ) {
-      asks.add(scope);
-      events.push(
-        ...questions(anchor, payload.call_id, payload.arguments, child),
-      );
+      if (scope) asks.add(scope);
+      for (const e of questions(
+        anchor,
+        payload.call_id,
+        payload.arguments,
+        child,
+      ))
+        events.push(e);
     } else if (
       raw?.type === "response_item" &&
       payload?.type === "function_call_output" &&
-      asks.has(scope)
+      scope &&
+      asks.delete(scope)
     ) {
       events.push(gap(anchor));
     } else if (original.kind === "message") {
@@ -162,13 +174,12 @@ export function logEvents(
       const answer = user && envelope.exec(value);
       const objective = user && goal.exec(value);
       if (answer)
-        events.push(
-          ...replies(
-            anchor,
-            answer[1],
-            !child && original.speaker === "developer",
-          ),
-        );
+        for (const e of replies(
+          anchor,
+          answer[1],
+          !child && original.speaker === "developer",
+        ))
+          events.push(e);
       else if (objective && objective[1].trim() && !reserved.test(objective[1]))
         events.push({
           ...anchor,
@@ -180,18 +191,18 @@ export function logEvents(
       else if (
         reserved.test(value) ||
         (original.speaker === "assistant" &&
-          ["analysis", "reasoning", "hidden"].includes(payload.phase))
+          ["analysis", "reasoning", "hidden"].includes(phase))
       )
         events.push(gap(anchor));
       else if (original.speaker === "developer")
         events.push({ ...normal, kind: "prompt" });
       else if (
         original.speaker === "assistant" &&
-        ["commentary", "final_answer"].includes(payload.phase)
+        ["commentary", "final_answer"].includes(phase)
       )
         events.push({
           ...normal,
-          kind: payload.phase === "commentary" ? "progress" : "final",
+          kind: phase === "commentary" ? "progress" : "final",
         });
       else events.push(normal);
     } else events.push(normal);
