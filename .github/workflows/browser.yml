@@ -49,4 +49,5 @@ jobs:
       - run: sh tests/browser-suite.sh integration 6
       - run: sh tests/browser-suite.sh explorer 4
       - run: sh tests/browser-suite.sh timeline 3
+      - run: sh tests/browser-suite.sh acceptance 2
       - run: git diff --exit-code --quiet HEAD -- contracts fixtures apps/dashboard/qa/baselines

@@ -1,3 +1,4 @@
+import { replayExample } from "../../../qa/replay-example.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import type { SessionStats, StatsFilters } from "@trace-internal/sdk";
@@ -195,3 +196,29 @@ export const JapaneseRecent: Story = snapshot({
     id: "調査を再開する前に記録とセッションの日時を確認する".repeat(4),
   })),
 });
+export const RecentReplay: Story = {
+  parameters: { local: true },
+  render: () => (
+    <Overview
+      local
+      indexed={{
+        ...replayExample,
+        filters: {},
+        change: () => {},
+        open: () => {},
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /shared/ }),
+    );
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /5 · unknown/ }),
+    );
+    await expect(canvas.getByRole("article")).toHaveTextContent(
+      "Line 4 · Block 2",
+    );
+  },
+};
