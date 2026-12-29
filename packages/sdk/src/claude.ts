@@ -44,6 +44,31 @@ function toolText(content: unknown) {
     return content.map((item) => item.text).join("\n");
 }
 
+function attribution(
+  row: Record<string, unknown>,
+  known: boolean,
+  uncertain: boolean,
+): Extract<ReplayEvent, { kind: "message" }>["speaker"] {
+  const flags = [
+    row.isMeta,
+    row.isSidechain,
+    row.isCompactSummary,
+    row.isVisibleInTranscriptOnly,
+  ];
+  if (
+    row.type === "user" &&
+    (row.agentId || row.sourceToolAssistantUUID || flags.some(Boolean))
+  )
+    return "context";
+  if (
+    !known ||
+    flags.some((flag) => flag !== undefined && typeof flag !== "boolean")
+  )
+    return "unknown";
+  if (row.type === "assistant") return "assistant";
+  return uncertain ? "unknown" : "developer";
+}
+
 export const claudeReader = {
   provider: "claude",
   read(raw) {
@@ -151,13 +176,13 @@ export const claudeReader = {
         const known =
           row.version === "2.1.231" ||
           (synthetic && row.version === "synthetic-1");
-        const invalidFlags = [
-          row.isMeta,
-          row.isSidechain,
-          row.isCompactSummary,
-          row.isVisibleInTranscriptOnly,
-        ].some((flag) => flag !== undefined && typeof flag !== "boolean");
         const mixed = blocks.some((block) => block?.type !== "text");
+        const speaker = attribution(
+          row,
+          known,
+          !synthetic && (mixed || missingParent),
+        );
+        const time = timestamp(row.timestamp);
         let usage =
           type === "assistant" && known && typeof message.usage === "object"
             ? observation(message.usage)
@@ -175,7 +200,6 @@ export const claudeReader = {
               ...(blocks.length > 1 ? { block: index } : {}),
             },
           };
-          const time = timestamp(row.timestamp);
           const detail: Detail = { id };
           if (parentUuid === null || validId(parentUuid))
             detail.parentUuid = parentUuid;
@@ -202,22 +226,6 @@ export const claudeReader = {
             typeof block.text === "string" &&
             block.text
           ) {
-            const speaker =
-              type === "user" &&
-              (agent ||
-                row.isMeta ||
-                row.isSidechain ||
-                row.isCompactSummary ||
-                row.isVisibleInTranscriptOnly ||
-                row.sourceToolAssistantUUID)
-                ? "context"
-                : !known || invalidFlags
-                  ? "unknown"
-                  : type === "assistant"
-                    ? "assistant"
-                    : !synthetic && (mixed || missingParent)
-                      ? "unknown"
-                      : "developer";
             append(
               {
                 ...base,
