@@ -293,6 +293,9 @@ test("reopening restores runs and historical selection with no new evaluation", 
   const prior = within(history).getAllByRole("button")[1];
   await user.click(prior);
   expect(prior.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Planning · 計画" }),
+  );
   expect(screen.getByRole("meter").getAttribute("value")).toBe("50");
   app.rerender(<SkillMap {...base} evaluation={client} />);
   expect(screen.getByRole("meter").getAttribute("value")).toBe("50");
@@ -317,14 +320,28 @@ test("stale view-only history shows saved scores without evaluation controls or 
   expect(screen.queryByRole("button", { name: "Evaluate" })).toBeNull();
   expect(within(screen.getByRole("figure")).queryByRole("button")).toBeNull();
 });
-test("a different job completing first never becomes the confirmed result",async()=>{
- const f=evaluationFixture("ready")
- const conflicting={...f.view.reports[0],id:"6a246cd2-ca75-4566-8660-000000000004",profile:{...f.view.reports[0].profile,label:"Foreign winner"}}
- const client:typeof f.client=(key,action)=>action.type==="run"?Promise.resolve({ok:true,value:{...f.view,reports:[conflicting,...f.view.reports],resultId:f.view.reports[0].id}}):f.client(key,action)
- render(<SkillMap {...base} evaluation={client}/>)
- const user=userEvent.setup()
- await user.click(await screen.findByRole("button",{name:"Evaluate"}))
- await user.click(screen.getByRole("button",{name:"Run evaluation"}))
- await screen.findByText("Evaluation complete.")
- expect(screen.queryByText(/Foreign winner/)).toBeNull()
-})
+test("a different job completing first never becomes the confirmed result", async () => {
+  const f = evaluationFixture("ready");
+  const conflicting = {
+    ...f.view.reports[0],
+    id: "6a246cd2-ca75-4566-8660-000000000004",
+    profile: { ...f.view.reports[0].profile, label: "Foreign winner" },
+  };
+  const client: typeof f.client = (key, action) =>
+    action.type === "run"
+      ? Promise.resolve({
+          ok: true,
+          value: {
+            ...f.view,
+            reports: [conflicting, ...f.view.reports],
+            resultId: f.view.reports[0].id,
+          },
+        })
+      : f.client(key, action);
+  render(<SkillMap {...base} evaluation={client} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Evaluate" }));
+  await user.click(screen.getByRole("button", { name: "Run evaluation" }));
+  await screen.findByText("Evaluation complete.");
+  expect(screen.queryByText(/Foreign winner/)).toBeNull();
+});
