@@ -83,3 +83,36 @@ test("round trips a tool pair without crediting adjacent blocks", async () => {
   await user.keyboard("{ArrowDown}");
   expect(selected()).toContain("5 · unknown");
 });
+
+import { LocaleProvider, LanguagePicker } from "../../locale.js";
+test("language change keeps a mixed-language query, focus, revision and jump draft", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const search = vi.fn(async () => demoSearch({ limit: 25 }));
+  render(
+    <LocaleProvider initial="en">
+      <LanguagePicker />
+      <SessionExplorer search={search} detail={demoDetail} />
+    </LocaleProvider>,
+  );
+  const query = screen.getByLabelText("Keyword");
+  await user.type(query, "mixed 日本語");
+  await user.selectOptions(screen.getByLabelText("Language"), "ja");
+  expect(screen.getByDisplayValue("mixed 日本語")).toBe(query);
+  await user.click(await screen.findByRole("button", { name: /demo-0\b/ }));
+  const jump = await screen.findByLabelText("イベント番号");
+  await user.type(jump, "2");
+  await user.click(screen.getByRole("button", { name: "移動" }));
+  const detail = await screen.findByRole("article", {
+    name: "選択したイベント",
+  });
+  const evidence = detail.querySelector(".event-content")?.textContent;
+  expect(evidence).toBe("We can compare both outcomes.");
+  const picker = screen.getByLabelText("言語");
+  await user.selectOptions(picker, "en");
+  expect(document.activeElement).toBe(picker);
+  expect(screen.getByDisplayValue("2")).toBe(jump);
+  expect(screen.getByRole("article", { name: "Selected event" })).toBe(detail);
+  expect(detail.querySelector(".event-content")?.textContent).toBe(evidence);
+  expect(detail.textContent).toContain("event-2");
+});
