@@ -22,11 +22,13 @@ const titles = {
   missing: "Page not found",
 };
 export function Shell({
+  local,
   settings,
   overview,
   session,
   explorer,
 }: {
+  local?: boolean;
   settings?: ReactNode;
   overview?: ReactNode;
   session?: ReactNode;
@@ -56,7 +58,10 @@ export function Shell({
             Trace
           </strong>
           <nav aria-label="Dashboard">
-            {(["overview", "session"] as const).map((id) => (
+            {(local
+              ? (["overview", "explorer"] as const)
+              : (["overview", "session"] as const)
+            ).map((id) => (
               <a
                 key={id}
                 href={`#${id}`}
@@ -70,7 +75,11 @@ export function Shell({
         </div>
       </header>
       <main key={current}>
-        <p className="context">Synthetic workspace · Private</p>
+        <p className="context">
+          {local
+            ? "Local workspace · Private"
+            : "Synthetic workspace · Private"}
+        </p>
         <h1 ref={heading} tabIndex={-1}>
           {titles[current]}
         </h1>
@@ -79,7 +88,11 @@ export function Shell({
         ) : current === "explorer" ? (
           explorer
         ) : current === "session" ? (
-          (session ?? <p>No sample selected.</p>)
+          local ? (
+            <a href="#explorer">Session Explorer</a>
+          ) : (
+            (session ?? <p>No sample selected.</p>)
+          )
         ) : (
           (overview ?? <a href="#session">Open session sample</a>)
         )}

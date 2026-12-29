@@ -33,6 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @trace-internal/dashboard exec playwright install --with-deps chromium
       - run: pnpm build
+      - run: sh tests/browser-suite.sh local 3
       - run: sh tests/browser-suite.sh smoke 4
         env:
           TRACE_SHELL_DIFFS: ${{ runner.temp }}/shell-diffs

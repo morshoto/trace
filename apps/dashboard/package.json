@@ -8,6 +8,7 @@
     "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
     "timeline": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/timeline.mjs",
     "explorer": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/explorer.mjs",
+    "local": "node --test qa/local.mjs",
     "smoke": "node --test qa/smoke.mjs",
     "matrix": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/matrix.mjs",
     "integration": "node --test qa/integration.mjs"

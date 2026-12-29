@@ -1,0 +1,111 @@
+import { expect, test } from "vitest";
+import { createClient, type Key } from "../../../contracts/v2/client.mjs";
+import { readFileSync } from "node:fs";
+import {
+  claudeReader,
+  codexReader,
+  type SessionQuery,
+} from "../../../packages/sdk/src/index.js";
+import { dispatch } from "./bridge.js";
+
+const records = [claudeReader, codexReader].map((reader) => {
+  const replay = reader.read(
+    readFileSync(
+      new URL(
+        `../../../fixtures/synthetic/v1/${reader.provider}-normal.jsonl`,
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  if (!replay.ok) throw Error("fixture");
+  return replay;
+});
+const browser = {
+  async search({ cursor }: SessionQuery) {
+    const {
+      activity: { id, provider, revision, startedAt, lastActivity },
+      session,
+    } = records[cursor ? 1 : 0];
+    return {
+      ok: true as const,
+      value: {
+        items: [
+          {
+            id,
+            provider,
+            revision,
+            startedAt,
+            lastActivity,
+            count: session.events.length,
+          },
+        ],
+        cursor: cursor ? null : "snapshot2",
+        partial: false,
+      },
+    };
+  },
+  async inspect(key: Key) {
+    const match = records.find(
+      ({ session }) =>
+        session.id === key.id && session.provider === key.provider,
+    );
+    if (!match) return { ok: false as const, error: "missing" as const };
+    if (match.session.revision !== key.revision)
+      return { ok: false as const, error: "conflict" as const };
+    return { ok: true as const, value: match };
+  },
+};
+
+test("read-only bridge agrees with both pages and private scopes of the v2 double", async () => {
+  const client = createClient();
+  for (const request of [
+    { op: "list" },
+    { op: "list", cursor: "snapshot2" },
+  ] as const) {
+    const page = await client(request);
+    if (!page.ok) throw Error("double");
+    expect(await dispatch(browser, request)).toEqual(page);
+    const key = page.value.items[0];
+    const detail = await client({ op: "detail", key });
+    if (!detail.ok) throw Error("double");
+    const { activity, capability } = detail.value;
+    expect(await dispatch(browser, { op: "detail", key })).toMatchObject({
+      ok: true,
+      value: { key, activity, capability },
+    });
+    for (const invalid of [
+      { ...key, revision: 2 },
+      { ...key, id: "foreign" },
+    ]) {
+      expect(await dispatch(browser, { op: "detail", key: invalid })).toEqual(
+        await client({ op: "detail", key: invalid }),
+      );
+    }
+  }
+});
+
+test("reject root overrides, unexpected operations, stale results and malformed keys", async () => {
+  const key = { provider: "claude", id: "claude-normal", revision: 1 };
+  for (const request of [
+    null,
+    { op: "export" },
+    { op: "list", root: "other" },
+    { op: "detail", key: { ...key, root: "other" } },
+    { op: "detail", key: { ...key, revision: 0 } },
+    { op: "search", query: { root: "other", limit: 10 } },
+  ]) {
+    expect(await dispatch(browser, request)).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  }
+  const wrong = {
+    ...browser,
+    inspect: async () => ({ ok: true as const, value: records[1] }),
+  };
+  expect(await dispatch(wrong, { op: "detail", key })).toEqual({
+    ok: false,
+    error: "conflict",
+  });
+});

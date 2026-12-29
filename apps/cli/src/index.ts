@@ -1,3 +1,4 @@
+import { dashboard } from "./dashboard.js";
 import { query, printRows } from "./query.js";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,7 +12,7 @@ import {
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | stats\n  sync, sessions, inspect, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect: --provider codex|claude --id ID --revision N\n  stats: [--provider codex|claude] [--from DATE] [--to DATE]";
+  "Usage: trace-mentor help | version | sync | sessions | inspect | stats | dashboard\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect: --provider codex|claude --id ID --revision N\n  stats: [--provider codex|claude] [--from DATE] [--to DATE]";
 
 function sync(cache: string, root: string, json: boolean) {
   const { count, warnings } = syncSessions(cache, root, (code) =>
@@ -27,6 +28,7 @@ function sync(cache: string, root: string, json: boolean) {
 
 async function main(args: string[]): Promise<number> {
   const [command = "help", ...rest] = args;
+  if (command === "dashboard") return dashboard(rest);
   if (!rest.length) {
     if (["help", "--help", "-h"].includes(command)) {
       console.log(usage);
