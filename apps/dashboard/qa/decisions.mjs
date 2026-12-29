@@ -108,3 +108,51 @@ test("from session to exact delayed replies and back without private URLs", asyn
   await back.waitFor();
   assert.ok(await back.evaluate((el) => el === document.activeElement));
 });
+
+test("explicit private topics preserve anchors and never cross sessions", async (t) => {
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { page } = await decisionFixture(t, (root) => {
+    const original = readFileSync(join(root, "codex-log.jsonl"), "utf8");
+    writeFileSync(
+      join(root, "codex-other.jsonl"),
+      original.replaceAll("harbor", "other"),
+    );
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  const button = (name) => page.getByRole("button", { name });
+  const check = page.getByRole("checkbox", { name: "Discuss in 1on1" });
+  async function enter(session) {
+    await button(session).first().click();
+    await button("Decision Review").click();
+    await check.waitFor();
+    assert.equal(await check.isChecked(), false);
+    assert.equal(await button("Open 1on1").count(), 0);
+  }
+  await enter(/harbor/);
+  await button(/Notes\?/).click();
+  await check.focus();
+  await page.keyboard.press("Space");
+  const source = button("Topic source 1");
+  await source.focus();
+  await page.keyboard.press("Enter");
+  await page
+    .locator('button[data-event="line5"][data-item="2"]:focus')
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await source.waitFor();
+  assert.ok(await source.evaluate((el) => document.activeElement === el));
+  assert.ok(await check.isChecked());
+  const open = button("Open 1on1");
+  await open.click();
+  await page.getByRole("heading", { name: "1on1", exact: true }).waitFor();
+  assert.equal(page.url(), "https://trace.invalid/#explorer");
+  await page.keyboard.press("Escape");
+  await open.waitFor();
+  assert.ok(await open.evaluate((el) => document.activeElement === el));
+  assert.ok(await check.isChecked());
+  await page.keyboard.press("Escape");
+  await button("Decision Review").waitFor();
+  await page.keyboard.press("Escape");
+  await enter(/other/);
+});

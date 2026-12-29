@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { decisionsExample } from "../../../qa/decision-example.js";
+import {
+  agendaExample,
+  decisionsExample,
+} from "../../../qa/decision-example.js";
 import { DecisionReview } from "./index.js";
 
 import type { CorrectionOverlay } from "@trace-internal/sdk";
@@ -81,12 +84,22 @@ const meta = {
   args: {
     sessionKey: value.key,
     load: snapshot(0),
+    briefing: async (_, selection) => ({
+      ok: true,
+      value: agendaExample(
+        selection?.decisionIds ?? [],
+        selection?.correctionRevision,
+      ),
+    }),
+    onAgenda: fn(),
     back: fn(),
     onEvidence: fn(),
   },
   argTypes: {
     sessionKey: { control: false },
     load: { control: false },
+    briefing: { control: false },
+    onAgenda: { control: false },
     back: { control: false },
     save: { control: false },
     onEvidence: { control: false },
@@ -190,5 +203,27 @@ export const UndoExclusion: Story = {
       await canvas.findByRole("button", { name: /Edit rationale|理由を編集/ }),
     ).toHaveFocus();
     await expect(canvas.getByText(text)).toBeVisible();
+  },
+};
+
+export const SelectedTopics: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox"));
+    await expect(await canvas.findByText("Open proposal 1")).toBeVisible();
+    (document.activeElement as HTMLElement)?.blur();
+  },
+};
+export const PendingTopics: Story = {
+  args: { briefing: () => new Promise(() => {}) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox"));
+    await expect(await canvas.findByRole("status")).toBeVisible();
+  },
+};
+export const UnavailableTopics: Story = {
+  args: { briefing: async () => ({ ok: false, error: "missing" }) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox"));
+    await expect(await canvas.findByRole("alert")).toBeVisible();
   },
 };

@@ -126,3 +126,12 @@ undated sessions and empty and unavailable results. Inspect the date
 columns and the keyboard focus on each session link. Run
 `sh tests/browser-suite.sh growth 1` from the repository root to verify
 persisted runs through the production worker without report substitution.
+
+### Selected discussion topics
+
+Run `node qa/page-review.mjs --decisions` and repeat with `--japanese`.
+Compare the review route and its selected-topics preview with the private
+oneOnOne route (pages-oneonone--default). Check the suggested question,
+session revision, removal action and return control. Neither the session
+key nor selected IDs appear in a URL. Run `sh tests/browser-suite.sh decisions 6`
+from the root to verify source coordinates, keyboard return and session isolation.
