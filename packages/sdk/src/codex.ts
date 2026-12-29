@@ -19,7 +19,7 @@ export const codexReader: Reader = {
       };
       const times: (number | null)[] = [];
       let child = Boolean(
-        meta.source?.subagent || meta.agentId || header.agentId,
+        meta.source?.subagent !== undefined || meta.agentId || header.agentId,
       );
       for (let i = 1; i < lines.length; i++) {
         const row = record(lines[i]);
@@ -34,7 +34,7 @@ export const codexReader: Reader = {
             return { ok: false, error: "conflict" };
           session.revision = next;
           child ||= Boolean(
-            body.source?.subagent || body.agentId || row.agentId,
+            body.source?.subagent !== undefined || body.agentId || row.agentId,
           );
           if (body.cli_version !== session.providerVersion)
             session.providerVersion = null;
@@ -52,6 +52,16 @@ export const codexReader: Reader = {
           source,
         };
         let event: ReplayEvent;
+        const output = body?.output;
+        const toolText =
+          Array.isArray(output) &&
+          output.length &&
+          output.every(
+            (block) =>
+              block?.type === "input_text" && typeof block.text === "string",
+          )
+            ? output.map((block) => block.text).join("\n")
+            : output;
         if (
           row?.type === "event_msg" &&
           ["user_message", "agent_message"].includes(body?.type) &&
@@ -67,8 +77,10 @@ export const codexReader: Reader = {
           event = { ...base, kind: "message", speaker, text: body.message };
         } else if (
           row?.type === "response_item" &&
-          body?.type === "function_call_output" &&
-          typeof body.output === "string" &&
+          ["function_call_output", "custom_tool_call_output"].includes(
+            body?.type,
+          ) &&
+          typeof toolText === "string" &&
           body.call_id
         ) {
           event = {
@@ -76,7 +88,7 @@ export const codexReader: Reader = {
             kind: "tool",
             speaker: "tool",
             callId: body.call_id,
-            output: body.output,
+            output: toolText,
           };
         } else {
           event = {
