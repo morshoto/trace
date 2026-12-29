@@ -44,7 +44,7 @@ export const en = {
   evalApply: "Apply weights",
   evalWeights: "Adjust weights locally",
   evalWeightHelp:
-    "Changes only this view. No evaluation runs or saved results change.",
+    "Redraw the chart without running another evaluation or changing the saved result.",
   evalWeightError:
     "Use weights from 0 to 100 with at least one positive value.",
   evalRedrawn: "Local weights applied",
