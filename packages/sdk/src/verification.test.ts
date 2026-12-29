@@ -32,7 +32,7 @@ function span(event: string): EvidenceSpan {
   };
 }
 const decision = { id: "d_propose_0", proposal: span("propose") };
-const ref = (event: string) => ({ ...key, execution: "exec_" + event, event });
+const ref = (event: string) => ({ ...key, execution: `exec_${event}`, event });
 const links: VerificationLinks = {
   hypotheses: [span("propose")],
   risks: [span("risk")],
@@ -160,7 +160,8 @@ test("a decision ID cannot move to a neighboring proposal", () => {
 
 test("a report cannot cite a neighboring question even if another item is omitted", () => {
   const mixed = structuredClone(log);
-  const last = mixed.events.at(-1)!;
+  const last = mixed.events.at(-1);
+  if (!last) throw Error("Empty transcript");
   mixed.events.push({
     kind: "gap",
     role: "unknown",
