@@ -70,10 +70,40 @@ async function review() {
     const workspaces = [];
     if (process.argv.includes("--decisions")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
-      const { page } = await decisionFixture({
-        after: (fn) => cleanups.unshift(fn),
-      });
-      workspaces.push({ state: "review", page });
+      for (const variant of ["default", "corrected", "excluded"]) {
+        const { page } = await decisionFixture({
+          after: (fn) => cleanups.unshift(fn),
+        });
+        if (variant !== "default") {
+          const ok = await page.evaluate(async (excluded) => {
+            const key = { provider: "codex", id: "harbor", revision: 2 };
+            const { value } = await window.traceLocal.review(key);
+            const target = {
+              scope: value.overlay.scope,
+              decisionId: value.items[0].id,
+            };
+            const first = await window.traceLocal.save(key, {
+              ...target,
+              expectedRevision: 0,
+              op: "replace",
+              text: "Keep the afternoon free. 午後の予定を確認",
+            });
+            return (
+              first.ok &&
+              (!excluded ||
+                (
+                  await window.traceLocal.save(key, {
+                    ...target,
+                    expectedRevision: 1,
+                    op: "exclude",
+                  })
+                ).ok)
+            );
+          }, variant === "excluded");
+          assert.ok(ok);
+        }
+        workspaces.push({ state: "review", page, variant });
+      }
     }
     if (indexed) {
       const { fixture } = await import("./overview-fixture.mjs");
@@ -170,7 +200,7 @@ async function review() {
           }
           return { proof, png };
         }
-        for (const { state, page: live } of workspaces) {
+        for (const { state, page: live, variant } of workspaces) {
           await live.setViewportSize({ width, height });
           await live.emulateMedia({
             colorScheme: theme,
@@ -223,7 +253,7 @@ async function review() {
               .click();
             await pair(
               "review",
-              "pages-decisionreview--default",
+              "pages-decisionreview--" + variant,
               "main article:visible h2:text-is('When?')",
             );
             continue;

@@ -227,3 +227,19 @@ directory colors, named values and keyboard drill-down at 360, 1280 and 2326
 CSS pixels. Compare the local #overview with Pages/Overview/DirectoryActivity,
 ManyDirectories and Indexed in both themes and locales via the indexed page
 review commands above. Review candidates manually. No baseline is updated.
+
+### Correct an extracted rationale
+
+In a local Decision Review, select a decision and choose Edit rationale. Save
+a replacement or press Escape to cancel. Original evidence stays visible.
+Exclude from selection removes the decision from future analysis selection.
+An excluded item stays in this review so you can undo its last change. Each
+undo restores only the selected decision and advances the session correction
+revision. A stale edit requires reloading the decisions. The local cache holds
+the overlay. The source records and past runs are unchanged.
+
+Use the synthetic restart test with `sh tests/browser-suite.sh corrections 2`.
+After building the app and Storybook, run `node qa/page-review.mjs --decisions`
+from apps/dashboard, then add `--japanese`. Compare the Default, Corrected and
+Excluded canvases for Pages/DecisionReview with the running app. No correction
+data is sent to a server.

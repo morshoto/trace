@@ -3,7 +3,45 @@ import { expect, fn } from "storybook/test";
 import { decisionsExample } from "../../../qa/decision-example.js";
 import { DecisionReview } from "./index.js";
 
+import type { CorrectionOverlay } from "@trace-internal/sdk";
+import type { SaveCorrection } from "../../review.js";
 const value = decisionsExample();
+const text = "Keep the afternoon free. 午後の予定を確認";
+const entry = { decisionId: value.items[0].id, text };
+function changes(revision: number): CorrectionOverlay {
+  return {
+    key: value.key,
+    scope: "a".repeat(64),
+    revision,
+    entries:
+      revision === 0
+        ? []
+        : revision === 1
+          ? [entry]
+          : [{ ...entry, excluded: true }],
+  };
+}
+const snapshot = (revision: number) => async () => ({
+  ok: true as const,
+  value: { ...value, overlay: changes(revision) },
+});
+const save: SaveCorrection = async (key, edit) => {
+  const change =
+    edit.op === "replace"
+      ? { text: edit.text }
+      : edit.op === "exclude"
+        ? { excluded: true }
+        : null;
+  return {
+    ok: true,
+    value: {
+      key,
+      scope: edit.scope,
+      revision: edit.expectedRevision + 1,
+      entries: change ? [{ decisionId: edit.decisionId, ...change }] : [],
+    },
+  };
+};
 const meta = {
   title: "Pages/DecisionReview",
   component: DecisionReview,
@@ -20,13 +58,15 @@ const meta = {
   },
   args: {
     sessionKey: value.key,
-    load: async () => ({ ok: true, value }),
+    load: snapshot(0),
+    save,
     back: fn(),
   },
   argTypes: {
     sessionKey: { control: false },
     load: { control: false },
     back: { control: false },
+    save: { control: false },
   },
 } satisfies Meta<typeof DecisionReview>;
 export default meta;
@@ -63,5 +103,33 @@ export const Japanese: Story = { globals: { locale: "ja" } };
 export const Lifecycle: Story = {
   args: {
     load: async () => ({ ok: true, value: decisionsExample("lifecycle") }),
+  },
+};
+
+export const Corrected: Story = { args: { load: snapshot(1) } };
+export const Excluded: Story = { args: { load: snapshot(2) } };
+export const EditRationale: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Edit rationale|理由を編集/ }),
+    );
+    const textarea = await canvas.findByRole("textbox");
+    await expect(textarea).toHaveFocus();
+    await userEvent.type(textarea, text);
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Save correction|修正を保存/ }),
+    );
+    await expect(await canvas.findByText(text)).toBeVisible();
+  },
+};
+export const StaleCorrection: Story = {
+  args: { save: async () => ({ ok: false, error: "conflict" }) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: /Exclude from selection|選択対象から除外/,
+      }),
+    );
+    await expect(await canvas.findByRole("alert")).toBeVisible();
   },
 };
