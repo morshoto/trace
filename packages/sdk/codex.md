@@ -28,10 +28,15 @@ segment copies including their metadata. Across distinct segments collapse
 a byte-identical, fully timestamped replay of the entire prior history and
 exact repeats of an agent-scoped event ID. A partial overlap without IDs
 cannot prove a replay. Keep separate positions and do not infer chronology
-across files. Identical text alone never identifies an event.
+across files. Identical text alone never identifies a replayed segment.
 
-Only semantic event_msg records supply user or assistant messages.
-Transport-only content, unrecognized rows and malformed lines leave gaps.
+Only semantic event_msg user messages can supply developer attribution.
+Typed assistant output_text is visible. Transport-only user input_text
+has unknown authorship, while system and developer instructions are
+context. Within one segment a semantic message replaces at most one
+matching transport mirror with the same agent, role and text. Without
+provider IDs, identical cross-channel observations may be ambiguous.
+Unrecognized rows and malformed lines leave gaps.
 Compaction leaves a compacted gap. Metadata, child and unfamiliar source
 markers suppress developer attribution. Child status on a segment header
 persists across later resumes. A source label cannot authenticate a user.

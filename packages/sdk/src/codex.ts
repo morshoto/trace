@@ -181,6 +181,16 @@ export const codexReader: Reader = {
           source,
         };
         let event: ReplayEvent;
+        const value =
+          row?.type === "response_item" &&
+          body?.type === "message" &&
+          ["user", "assistant", "system", "developer"].includes(body.role) &&
+          Array.isArray(body.content)
+            ? text(
+                body.content,
+                body.role === "assistant" ? "output_text" : "input_text",
+              )
+            : undefined;
         const callId = body?.call_id;
         const call = ["function_call", "custom_tool_call"].includes(body?.type);
         const result = [
@@ -224,21 +234,7 @@ export const codexReader: Reader = {
                 ? "context"
                 : "developer";
           event = { ...base, kind: "message", speaker, text: body.message };
-        } else if (
-          supported &&
-          row?.type === "response_item" &&
-          body?.type === "message" &&
-          ["user", "assistant", "system", "developer"].includes(body.role) &&
-          Array.isArray(body.content) &&
-          text(
-            body.content,
-            body.role === "assistant" ? "output_text" : "input_text",
-          )
-        ) {
-          const value = text(
-            body.content,
-            body.role === "assistant" ? "output_text" : "input_text",
-          ) as string;
+        } else if (supported && value) {
           const key = mirrorKey(row, body.role, value);
           const remaining = mirrors.get(key) ?? 0;
           if (remaining > 0) {
