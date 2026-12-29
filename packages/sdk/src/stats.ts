@@ -1,8 +1,19 @@
+import {
+  directoryLabels,
+  preview,
+  workspace,
+  type PreviewRow,
+} from "./facets.js";
 import { isDeepStrictEqual } from "node:util";
 import { validQuery, type Inspection } from "./browser.js";
-import type { SessionRow, Provider, Usage } from "./ports.js";
+import type { Provider, Usage } from "./ports.js";
 
-export type StatsFilters = { provider?: Provider; from?: string; to?: string };
+export type StatsFilters = {
+  facets?: boolean;
+  provider?: Provider;
+  from?: string;
+  to?: string;
+};
 type Day = { date: string; events: number; tokens: number | null };
 export type SessionStats = {
   sessions: number;
@@ -11,7 +22,9 @@ export type SessionStats = {
   tokens: number | null;
   observedSessions: number;
   daily: Day[];
-  recent: SessionRow[];
+  recent: PreviewRow[];
+  workspace?: import("./replay-v3.js").WorkspaceV3;
+  executionCoverage?: "unknown" | "partial" | "complete";
 };
 
 export function validStatsFilters(filters: unknown): filters is StatsFilters {
@@ -19,7 +32,9 @@ export function validStatsFilters(filters: unknown): filters is StatsFilters {
     !!filters &&
     typeof filters === "object" &&
     !Array.isArray(filters) &&
-    Object.keys(filters).every((k) => ["provider", "from", "to"].includes(k)) &&
+    Object.keys(filters).every((k) =>
+      ["provider", "from", "to", "facets"].includes(k),
+    ) &&
     validQuery({ ...filters, limit: 1 })
   );
 }
@@ -65,12 +80,15 @@ export function sessionStats(
   if (!validStatsFilters(filters)) throw Error("invalid filters");
   const { provider, from, to } = filters;
   const days = new Map<string, Day>();
-  const recent: SessionRow[] = [];
+  const recent: PreviewRow[] = [];
+  const items = [...latest(inputs)];
+  const dirs = directoryLabels(items);
   let tokens: number | null = null,
     events = 0,
     unknownDates = 0,
     observedSessions = 0;
-  for (const { session, activity, details } of latest(inputs)) {
+  for (const item of items) {
+    const { session, activity, details } = item;
     if (provider && session.provider !== provider) continue;
     const toolUsage = new Map(details?.map((d) => [d.id, d.usage]));
     const count = counter();
@@ -103,6 +121,7 @@ export function sessionStats(
     if (!matched) continue;
     if (observed) observedSessions++;
     recent.push({
+      ...(filters.facets ? preview(item, dirs) : {}),
       provider: session.provider,
       id: session.id,
       revision: session.revision,
@@ -118,6 +137,7 @@ export function sessionStats(
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
   return {
+    ...(filters.facets ? workspace(items, filters, dirs) : {}),
     sessions: recent.length,
     events,
     unknownDates,

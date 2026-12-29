@@ -12,7 +12,7 @@ import {
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | dashboard\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--provider codex|claude] [--from DATE] [--to DATE]";
+  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | dashboard\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]";
 
 function sync(cache: string, root: string, json: boolean) {
   const { count, warnings } = syncSessions(cache, root, (code) =>
@@ -58,6 +58,9 @@ async function main(args: string[]): Promise<number> {
       tokens: true,
       options: {
         provider: { type: "string" },
+        facets: { type: "boolean" },
+        directory: { type: "string" },
+        hour: { type: "string" },
         keyword: { type: "string" },
         from: { type: "string" },
         to: { type: "string" },

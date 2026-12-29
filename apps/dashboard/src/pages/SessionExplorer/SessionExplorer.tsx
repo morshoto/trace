@@ -1,10 +1,10 @@
 import { useLocale } from "../../locale.js";
-import { SessionDetail, type Detail } from "../../timeline.js";
+import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
   SessionQuery,
   SessionSearch,
   SessionPage,
-  SessionRow,
+  Key,
 } from "@trace-internal/sdk";
 import {
   useCallback,
@@ -15,11 +15,13 @@ import {
 } from "react";
 import styles from "./SessionExplorer.module.scss";
 
+type Row = SessionPage["items"][number];
 type Filters = Omit<SessionQuery, "cursor" | "limit">;
 type Request = { filters: Filters; pages: (string | undefined)[] };
 const initial: Request = { filters: {}, pages: [undefined] };
 const names = { claude: "Claude Code", codex: "Codex" };
 export type SessionExplorerProps = {
+  facets?: boolean;
   search: SessionSearch;
   detail?: Detail;
   initialFilters?: Filters;
@@ -28,8 +30,9 @@ export function SessionExplorer({
   search,
   detail,
   initialFilters,
+  facets = false,
 }: SessionExplorerProps) {
-  const { m, date: formatDate, eventLabel, pageCount } = useLocale();
+  const { m, date: formatDate, eventLabel, pageCount, number } = useLocale();
   function date(time: number | null) {
     return time === null
       ? m.unknownDate
@@ -44,17 +47,65 @@ export function SessionExplorer({
   const [result, show] = useState<SessionPage | "loading" | "failed" | "stale">(
     "loading",
   );
-  const [selected, select] = useState<SessionRow>();
+  const [selected, select] = useState<Row>();
+  const [directories, setDirectories] = useState<SessionPage["directories"]>(
+    [],
+  );
+  const preview = useRef<HTMLElement>(null);
+  const openPreview = useRef<HTMLButtonElement>(null);
+  const focusPreview = useRef(false);
+  function directory(row: Row) {
+    return row.directory
+      ? row.directory.key === "unknown"
+        ? m.unknown
+        : row.directory.label
+      : m.missingDirectory;
+  }
+  function title(row: Row) {
+    return row.label &&
+      (row.labelSource === "recorded" || row.labelSource === "derived")
+      ? row.label
+      : row.id;
+  }
+  function highlight(row: Row) {
+    if (facets && !preview.current?.contains(document.activeElement))
+      select(row);
+  }
+  function inspect(row: Row, index: number, fromPreview = false) {
+    select(row);
+    if (detail) {
+      restore.current = { index, top: window.scrollY, fromPreview };
+      open(true);
+    }
+  }
+  function focus(row: Row) {
+    if (selected === row) openPreview.current?.focus();
+    else {
+      focusPreview.current = true;
+      select(row);
+    }
+  }
+  useLayoutEffect(() => {
+    if (selected && focusPreview.current) {
+      focusPreview.current = false;
+      openPreview.current?.focus();
+    }
+  }, [selected]);
+
   const [opened, open] = useState(false);
-  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
+  const restore = useRef<
+    { index: number; top: number; fromPreview: boolean } | undefined
+  >(undefined);
   const close = useCallback(() => open(false), []);
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (!opened && restore.current) {
-      const { index, top } = restore.current;
-      section.current
-        ?.querySelectorAll<HTMLButtonElement>("li button")
-        [index]?.focus({ preventScroll: true });
+      const { index, top, fromPreview } = restore.current;
+      if (fromPreview) openPreview.current?.focus({ preventScroll: true });
+      else
+        section.current
+          ?.querySelectorAll<HTMLButtonElement>("li button:first-child")
+          [index]?.focus({ preventScroll: true });
       window.scrollTo(0, top);
       restore.current = undefined;
     }
@@ -76,12 +127,34 @@ export function SessionExplorer({
     );
     change({ filters, pages: [undefined] });
   }
+  // Discard the previous page before querying a replacement workspace. A
+  // passive effect would briefly send its opaque cursor to the new client.
+  const [scope, bind] = useState({ search, detail, facets });
+  if (
+    scope.search !== search ||
+    scope.detail !== detail ||
+    scope.facets !== facets
+  ) {
+    bind({ search, detail, facets });
+    setRequest({ ...initial, filters: initialFilters ?? {} });
+    select(undefined);
+    setDirectories([]);
+    show("loading");
+    open(false);
+  }
   useEffect(() => {
     if (invalid) return;
     let active = true;
     const cursor = request.pages.at(-1);
-    search({ ...request.filters, limit: 25, ...(cursor ? { cursor } : {}) })
+    search({
+      ...request.filters,
+      ...(facets ? { facets: true } : {}),
+      limit: 25,
+      ...(cursor ? { cursor } : {}),
+    })
       .then((response) => {
+        if (active && response.ok)
+          setDirectories(response.value.directories ?? []);
         if (active)
           show(
             response.ok
@@ -97,7 +170,7 @@ export function SessionExplorer({
     return () => {
       active = false;
     };
-  }, [request, invalid, search]);
+  }, [request, invalid, search, facets]);
   useEffect(() => {
     if (focusPage.current && typeof result !== "string") {
       first.current?.focus();
@@ -107,25 +180,364 @@ export function SessionExplorer({
 
   if (opened && selected && detail)
     return (
-      <SessionDetail sessionKey={selected} detail={detail} close={close} />
+      <SessionDetail
+        onDirectory={
+          facets
+            ? (directory) => {
+                restore.current = undefined;
+                close();
+                change(
+                  { filters: { ...filters, directory }, pages: [undefined] },
+                  true,
+                );
+              }
+            : undefined
+        }
+        sessionKey={selected}
+        detail={detail}
+        close={close}
+      />
     );
   return (
     <section ref={section} className={styles.explorer} aria-label={m.search}>
+      <Toolbar
+        facets={facets}
+        filters={filters}
+        filter={filter}
+        directories={directories ?? []}
+      />
+      {invalid ? (
+        <p role="alert">{m.invalidRange}</p>
+      ) : result === "loading" ? (
+        <output>{m.searching}</output>
+      ) : result === "failed" ? (
+        <p role="alert">
+          {m.failedSearch}{" "}
+          <button type="button" onClick={() => change({ ...request })}>
+            {m.retry}
+          </button>
+        </p>
+      ) : result === "stale" ? (
+        <p role="alert">
+          {m.changed}{" "}
+          <button type="button" onClick={() => filter(filters)}>
+            {m.restart}
+          </button>
+        </p>
+      ) : (
+        <>
+          {result.partial && (
+            <p className={styles.partial} role="alert">
+              {m.partial}{" "}
+              <button type="button" onClick={() => filter(filters)}>
+                {m.refresh}
+              </button>
+            </p>
+          )}
+          {!result.items.length && !result.partial && (
+            <>
+              <output>{m.noMatches}</output>
+              <button type="button" onClick={() => filter({})}>
+                {m.clear}
+              </button>
+            </>
+          )}
+          {!!result.items.length && (
+            <>
+              <output>{pageCount(result.items.length)}</output>
+              <div className={facets ? styles.results : undefined}>
+                <ul aria-label={m.sessions}>
+                  {result.items.map((row, i) => (
+                    <li
+                      key={JSON.stringify([row.provider, row.id, row.revision])}
+                    >
+                      <button
+                        ref={i === 0 ? first : undefined}
+                        type="button"
+                        aria-pressed={selected === row}
+                        aria-keyshortcuts={
+                          facets && detail ? "ArrowRight" : undefined
+                        }
+                        onFocus={() => highlight(row)}
+                        onKeyDown={(e) => {
+                          if (facets && detail && e.key === "ArrowRight") {
+                            e.preventDefault();
+                            focus(row);
+                          }
+                        }}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType === "mouse") highlight(row);
+                        }}
+                        onClick={() => inspect(row, i)}
+                      >
+                        <strong>{title(row)}</strong>
+                        {facets && row.labelSource === "derived" && (
+                          <span className={styles.derived}>{m.derived}</span>
+                        )}
+                        {facets && <span>{directory(row)}</span>}
+                        <span>{names[row.provider]}</span>
+                        <span>{date(row.startedAt)}</span>
+                        <span>{eventLabel(row.count)}</span>
+                        {facets && (
+                          <span>
+                            {row.executionCount == null
+                              ? m.executions + " · " + m.unknown
+                              : m.executionLabel(row.executionCount)}
+                          </span>
+                        )}
+                      </button>
+                      {facets && detail && (
+                        <button
+                          type="button"
+                          className={styles.peek}
+                          aria-label={m.previewRow + " " + (i + 1)}
+                          onFocus={() => highlight(row)}
+                          onClick={() => focus(row)}
+                        >
+                          {m.preview}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {facets && (
+                  <aside
+                    className={styles.preview}
+                    aria-label={m.previewTitle}
+                    ref={preview}
+                  >
+                    <p>{m.previewTitle}</p>
+                    {selected ? (
+                      <>
+                        <h2>{title(selected)}</h2>
+                        {selected.labelSource === "derived" && (
+                          <p>{m.derived}</p>
+                        )}
+                        {title(selected) !== selected.id && (
+                          <code>{selected.id}</code>
+                        )}
+                        <p>
+                          {names[selected.provider]} · {m.revision}{" "}
+                          {selected.revision}
+                        </p>
+                        <dl>
+                          {[
+                            [m.directory, directory(selected)],
+                            [m.started, date(selected.startedAt)],
+                            [m.latest, date(selected.lastActivity)],
+                            [
+                              m.executions,
+                              selected.executionCount == null
+                                ? m.unknown
+                                : number(selected.executionCount),
+                            ],
+                          ].map(([k, v]) => (
+                            <div key={k}>
+                              <dt>{k}</dt>
+                              <dd>{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        {detail && (
+                          <>
+                            <button
+                              ref={openPreview}
+                              onKeyDown={(e) => {
+                                if (
+                                  e.key === "Escape" ||
+                                  e.key === "ArrowLeft"
+                                ) {
+                                  e.preventDefault();
+                                  section.current
+                                    ?.querySelector<HTMLButtonElement>(
+                                      "li button[aria-pressed=true]",
+                                    )
+                                    ?.focus();
+                                }
+                              }}
+                              type="button"
+                              onClick={() =>
+                                inspect(
+                                  selected,
+                                  result.items.indexOf(selected),
+                                  true,
+                                )
+                              }
+                            >
+                              {m.openSession}
+                            </button>
+                            <Excerpt
+                              key={JSON.stringify([
+                                selected.provider,
+                                selected.id,
+                                selected.revision,
+                              ])}
+                              row={selected}
+                              detail={detail}
+                            />
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <p>{m.previewHint}</p>
+                    )}
+                  </aside>
+                )}
+              </div>
+            </>
+          )}
+          {(pages.length > 1 || result.cursor !== null) && (
+            <nav aria-label={m.pages}>
+              <button
+                type="button"
+                disabled={pages.length === 1}
+                onClick={() =>
+                  change({ filters, pages: pages.slice(0, -1) }, true)
+                }
+              >
+                {m.previous}
+              </button>
+              <span>
+                {m.page} {pages.length}
+              </span>
+              <button
+                type="button"
+                disabled={result.cursor === null}
+                onClick={() => {
+                  if (result.cursor !== null)
+                    change({ filters, pages: [...pages, result.cursor] }, true);
+                }}
+              >
+                {m.next}
+              </button>
+            </nav>
+          )}
+          {!facets && selected && (
+            <output>
+              {m.selected} {names[selected.provider]} · {selected.id} ·{" "}
+              {m.revision} {selected.revision} · {m.latest}{" "}
+              {date(selected.lastActivity)}
+            </output>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
+  const { m } = useLocale();
+  const [result, set] = useState<{ text?: string } | "loading" | "failed">(
+    "loading",
+  );
+  useEffect(() => {
+    let active = true;
+    const { id, revision, provider } = row;
+    const key = { id, revision, provider };
+    detail(key)
+      .then((r) => {
+        if (!active) return;
+        if (!r.ok || !matches(key, r.value)) {
+          set("failed");
+          return;
+        }
+        const event = r.value.log?.events.find(
+          (e) =>
+            e.agent === null &&
+            e.confidence === "observed" &&
+            (e.kind === "prompt" ||
+              e.kind === "question" ||
+              e.kind === "reply"),
+        );
+        set({ text: event?.text });
+      })
+      .catch(() => {
+        if (active) set("failed");
+      });
+    return () => {
+      active = false;
+    };
+  }, [row, detail]);
+  if (result === "loading") return <p>{m.loadingEvents}</p>;
+  if (result === "failed") return <p>{m.previewUnavailable}</p>;
+  return result.text ? (
+    <>
+      <h3>{m.excerpt}</h3>
+      <blockquote>{result.text}</blockquote>
+    </>
+  ) : (
+    <p>{m.noExcerpt}</p>
+  );
+}
+
+function Toolbar({
+  facets,
+  filters,
+  filter,
+  directories,
+}: {
+  facets: boolean;
+  filters: Filters;
+  filter: (v: Filters) => void;
+  directories: NonNullable<SessionPage["directories"]>;
+}) {
+  const { m } = useLocale();
+  const directoryInput = useRef<HTMLSelectElement>(null);
+  const [draft, setDraft] = useState<string>();
+  const composing = useRef(false);
+  return (
+    <>
       {filters.dateMode === "activity" && (
         <p className="context">{m.anyEvent}</p>
       )}
-      <div className={styles.filters}>
+      <div className={facets ? styles.toolbar : styles.filters}>
         <label>
           {m.keyword}
           <input
             type="search"
             placeholder={m.search}
-            value={filters.keyword ?? ""}
-            onChange={(e) =>
-              filter({ ...filters, keyword: e.target.value || undefined })
-            }
+            value={draft ?? filters.keyword ?? ""}
+            onCompositionStart={(e) => {
+              composing.current = true;
+              setDraft(e.currentTarget.value);
+            }}
+            onCompositionEnd={(e) => {
+              composing.current = false;
+              setDraft(undefined);
+              filter({
+                ...filters,
+                keyword: e.currentTarget.value || undefined,
+              });
+            }}
+            onChange={(e) => {
+              if (composing.current) setDraft(e.target.value);
+              else filter({ ...filters, keyword: e.target.value || undefined });
+            }}
           />
         </label>
+        {facets && (
+          <label>
+            {m.directory}
+            <select
+              ref={directoryInput}
+              value={filters.directory ?? ""}
+              onChange={(e) =>
+                filter({ ...filters, directory: e.target.value || undefined })
+              }
+            >
+              <option value="">{m.allDirectories}</option>
+              {filters.directory &&
+                !directories?.some((d) => d.key === filters.directory) && (
+                  <option value={filters.directory}>{m.unknown}</option>
+                )}
+              {directories?.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.key === "unknown" ? m.unknown : d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           {m.provider}
           <select
@@ -163,107 +575,37 @@ export function SessionExplorer({
           />
         </label>
       </div>
-      {invalid ? (
-        <p role="alert">{m.invalidRange}</p>
-      ) : result === "loading" ? (
-        <output>{m.searching}</output>
-      ) : result === "failed" ? (
-        <p role="alert">
-          {m.failedSearch}{" "}
-          <button type="button" onClick={() => change({ ...request })}>
-            {m.retry}
-          </button>
-        </p>
-      ) : result === "stale" ? (
-        <p role="alert">
-          {m.changed}{" "}
-          <button type="button" onClick={() => filter(filters)}>
-            {m.restart}
-          </button>
-        </p>
-      ) : (
-        <>
-          {result.partial && (
-            <p role="alert">
-              {m.partial}{" "}
-              <button type="button" onClick={() => filter(filters)}>
-                {m.refresh}
-              </button>
-            </p>
+      {(filters.directory || filters.hour !== undefined) && (
+        <div className={styles.removable}>
+          {filters.directory && (
+            <button
+              type="button"
+              onClick={() => {
+                filter({ ...filters, directory: undefined });
+                directoryInput.current?.focus();
+              }}
+            >
+              {m.remove} ·{" "}
+              {filters.directory === "unknown"
+                ? m.unknown
+                : (directories.find((d) => d.key === filters.directory)
+                    ?.label ?? m.missingDirectory)}{" "}
+              ×
+            </button>
           )}
-          {!result.items.length && !result.partial && (
-            <>
-              <output>{m.noMatches}</output>
-              <button type="button" onClick={() => filter({})}>
-                {m.clear}
-              </button>
-            </>
+          {filters.hour !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                filter({ ...filters, hour: undefined });
+                directoryInput.current?.focus();
+              }}
+            >
+              {m.remove} · {String(filters.hour).padStart(2, "0")}:00 UTC ×
+            </button>
           )}
-          {!!result.items.length && (
-            <>
-              <output>{pageCount(result.items.length)}</output>
-              <ul aria-label={m.sessions}>
-                {result.items.map((row, i) => (
-                  <li
-                    key={JSON.stringify([row.provider, row.id, row.revision])}
-                  >
-                    <button
-                      ref={i === 0 ? first : undefined}
-                      type="button"
-                      aria-pressed={selected === row}
-                      onClick={() => {
-                        select(row);
-                        if (detail) {
-                          restore.current = { index: i, top: window.scrollY };
-                          open(true);
-                        }
-                      }}
-                    >
-                      <strong>{row.id}</strong>
-                      <span>{names[row.provider]}</span>
-                      <span>{date(row.startedAt)}</span>
-                      <span>{eventLabel(row.count)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {(pages.length > 1 || result.cursor !== null) && (
-            <nav aria-label={m.pages}>
-              <button
-                type="button"
-                disabled={pages.length === 1}
-                onClick={() =>
-                  change({ filters, pages: pages.slice(0, -1) }, true)
-                }
-              >
-                {m.previous}
-              </button>
-              <span>
-                {m.page} {pages.length}
-              </span>
-              <button
-                type="button"
-                disabled={result.cursor === null}
-                onClick={() => {
-                  if (result.cursor !== null)
-                    change({ filters, pages: [...pages, result.cursor] }, true);
-                }}
-              >
-                {m.next}
-              </button>
-            </nav>
-          )}
-          {selected && (
-            <output>
-              {m.selected} {names[selected.provider]} · {selected.id} ·{" "}
-              {m.revision} {selected.revision} · {m.latest}{" "}
-              {date(selected.lastActivity)}
-            </output>
-          )}
-        </>
+        </div>
       )}
-    </section>
+    </>
   );
 }

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+const summary = process.argv.includes("--summary");
 const language = process.argv.includes("--japanese") ? "ja" : "en";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -14,13 +16,17 @@ const sha = execFileSync("git", ["rev-parse", "HEAD"], {
 }).trim();
 const base = resolve(".trace/page-review");
 await mkdir(base, { recursive: true });
-const dir = await mkdtemp(resolve(base, sha.slice(0, 8) + "-replay-"));
+const dir = await mkdtemp(
+  resolve(base, sha.slice(0, 8) + (summary ? "-summary-" : "-replay-")),
+);
 const root = resolve(dir, "input"),
   cache = resolve(dir, ".trace");
 await mkdir(root);
 await writeFile(
-  resolve(root, "claude-b.jsonl"),
-  claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
+  resolve(root, summary ? "codex-project.jsonl" : "claude-b.jsonl"),
+  summary
+    ? readFileSync("../../fixtures/synthetic/v3/codex-facets.jsonl", "utf8")
+    : claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
 );
 const sync = spawnSync(
   process.execPath,
@@ -78,13 +84,22 @@ try {
       await live.locator(".theme select").selectOption(theme);
       await live.locator(".language select").selectOption(language);
       await live.evaluate(() => window.scrollTo(0, 0));
-      for (const [route, id, event] of [
-        ["explorer", "pages-sessionexplorer--tool-result", "result"],
-        ["overview", "pages-overview--recent-replay", "result_b2"],
-      ]) {
+      for (const [route, id, event] of summary
+        ? [
+            ["explorer", "pages-sessionexplorer--session-summary", null],
+            ["overview", "pages-overview--recent-summary", null],
+          ]
+        : [
+            ["explorer", "pages-sessionexplorer--tool-result", "result"],
+            ["overview", "pages-overview--recent-replay", "result_b2"],
+          ]) {
         await live.locator('nav a[href="#' + route + '"]').click();
-        await live.getByRole("button", { name: /shared/ }).click();
-        if (route === "overview")
+        await live
+          .getByRole("button", { name: summary ? /調査|project/ : /shared/ })
+          .click();
+        if (summary) {
+          await live.getByRole("button", { name: "team" }).waitFor();
+        } else if (route === "overview")
           await live.locator('[data-event="result_b2"]').click();
         else {
           await live.locator('[data-event="use"]').click();
@@ -96,7 +111,11 @@ try {
         }
         // Match the keyboard focus visible after the catalog play function.
         await live.mouse.move(0, 0);
-        await live.keyboard.press("Enter");
+        if (!summary) await live.keyboard.press("Enter");
+        else {
+          await live.keyboard.press("Tab");
+          await live.keyboard.press("Shift+Tab");
+        }
         await story.goto(
           origin +
             "/iframe.html?id=" +
@@ -122,10 +141,11 @@ try {
           ["app", live],
           ["story", story],
         ]) {
-          assert.equal(
-            await page.evaluate(() => document.activeElement.dataset.event),
-            event,
-          );
+          if (!summary)
+            assert.equal(
+              await page.evaluate(() => document.activeElement.dataset.event),
+              event,
+            );
           await page.evaluate(() => window.scrollTo(0, 0));
           screenshots.push(
             await page.screenshot({
@@ -147,7 +167,9 @@ try {
           identical: screenshots[0].equals(screenshots[1]),
         });
         await live.keyboard.press("Escape");
-        await live.getByRole("button", { name: /shared/ }).waitFor();
+        await live
+          .getByRole("button", { name: summary ? /調査|project/ : /shared/ })
+          .waitFor();
       }
     }
   }

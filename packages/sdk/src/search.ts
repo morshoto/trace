@@ -1,9 +1,12 @@
 import type { Result } from "../../../contracts/v2/client.mjs";
-import type { Provider, SessionRow } from "./ports.js";
+import type { Provider } from "./ports.js";
 
 // Inclusive UTC start dates. Omit absent filters and the initial cursor.
 export type SessionQuery = {
   provider?: Provider;
+  directory?: string;
+  hour?: number;
+  facets?: boolean;
   keyword?: string;
   from?: string;
   dateMode?: "activity";
@@ -12,7 +15,8 @@ export type SessionQuery = {
   limit: number;
 };
 export type SessionPage = {
-  items: SessionRow[];
+  items: import("./facets.js").PreviewRow[];
+  directories?: import("./facets.js").Directory[];
   cursor: string | null;
   partial: boolean;
 };
