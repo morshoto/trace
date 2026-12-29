@@ -241,3 +241,20 @@ test("empty preview contains no completed or undated attempts", async () => {
   ).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
 });
+
+test("one and three sessions scoring 61.2 remain flat for totals and metrics", async () => {
+  const user = userEvent.setup();
+  const value = example({ period: "week" });
+  const [first, second] = value.series[0].periods;
+  const scores = [61.2, 61.2, 61.2];
+  second.count = scores.length;
+  first.metrics[0].score = first.total = scores[0];
+  second.metrics[0].score = second.total =
+    scores.reduce((sum, n) => sum + n, 0) / scores.length;
+  expect(second.total).not.toBe(first.total);
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  expect(rows[2].textContent).toContain("No change");
+  await user.selectOptions(screen.getByLabelText("Metric"), "design");
+  expect(rows[2].textContent).toContain("No change");
+});
