@@ -19,6 +19,7 @@ test("route registry resolves every page barrel, including fallback", async () =
     "missing",
     "oneOnOne",
     "overview",
+    "presentation",
     "review",
     "session",
     "skills",

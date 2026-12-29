@@ -21,7 +21,7 @@ import { dispatch, type Request, type LocalClient } from "./bridge.js";
 const port = parentPort;
 if (!port) throw Error("Worker only");
 const browser = createSessionBrowser(workerData.cache, workerData.root);
-const { share } = shareWorker(
+const { share, gate } = shareWorker(
   workerData.cache,
   workerData.root,
   browser.inspect,
@@ -61,7 +61,13 @@ async function privateDraft(key: Key, edit?: BriefingEdit) {
     } as const;
   }
 }
-port.on("message", async ({ id, input }: { id: number; input: Request }) => {
+type Incoming = { id: number; input: Request } | { revoke: true };
+port.on("message", async (message: Incoming) => {
+  if ("revoke" in message) {
+    gate.revoke();
+    return;
+  }
+  const { id, input } = message;
   port.postMessage({
     id,
     result: await dispatch(

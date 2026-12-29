@@ -215,11 +215,13 @@ export function Shell({
       ) : editor ? (
         <pages.oneOnOne client={editor} />
       ) : null,
+    presentation: null,
     studio:
       reviewing && review.studio && local?.share ? (
         <pages.studio
           sessionKey={review.key}
           share={local.share}
+          present={local.present}
           back={() => showReview(undefined)}
         />
       ) : null,

@@ -22,11 +22,30 @@ if (!root) throw new Error("Dashboard root missing");
 document.documentElement.dataset.theme = readPreference();
 const host = window as Window & {
   traceRequest?: Send;
+  tracePresent?: (
+    key: import("@trace-internal/sdk").Key,
+    receipt: import("@trace-internal/sdk").ShareReceipt,
+    theme: string,
+    language: string,
+  ) => ReturnType<NonNullable<LocalClient["present"]>>;
   traceLocal?: LocalClient;
 };
 const send = host.traceRequest;
 if (send)
   host.traceLocal = {
+    present:
+      host.tracePresent &&
+      ((key, receipt) =>
+        host.tracePresent!(
+          key,
+          receipt,
+          getComputedStyle(document.documentElement).colorScheme === "dark" ||
+            (readPreference() === "system" &&
+              matchMedia("(prefers-color-scheme: dark)").matches)
+            ? "dark"
+            : "light",
+          document.documentElement.lang,
+        )),
     share: (key, action) => send({ op: "share", key, action }),
     evaluation: (key, action) => send({ op: "evaluation", key, action }),
     readBriefing: (key) => send({ op: "read-briefing", key }),
