@@ -272,6 +272,19 @@ function displayRows(replay: Replay) {
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
 };
+function revealCitation(button: HTMLButtonElement) {
+  const focus =
+    button.querySelector<HTMLElement>('[data-citation="true"]') ?? button;
+  const viewport = button.closest(".viewport");
+  const oversized =
+    focus.offsetHeight > (viewport?.clientHeight ?? window.innerHeight);
+  focus.scrollIntoView?.({
+    block: oversized ? "start" : "center",
+    inline: "nearest",
+  });
+  if (oversized)
+    viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
 function Timeline({ replay, target, onTarget }: TimelineProps) {
   const { m, number, value } = useLocale();
   const {
@@ -311,8 +324,13 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   );
   const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
+  const alignment = useRef<HTMLButtonElement | null>(null);
+  function releaseAlignment() {
+    alignment.current = null;
+  }
   const pending = useRef<{ index: number; item: number } | null>(null);
   const [sizes, resize] = useState(new Map<number, number>());
+  const measured = useRef(sizes);
   const layout = useMemo(() => {
     const offsets: number[] = [],
       shown: number[] = [];
@@ -443,8 +461,14 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
         )
           box.scrollTop = Math.max(0, y - 12);
         button.focus({ preventScroll: true });
-        if (target)
-          button.scrollIntoView?.({ block: "center", inline: "nearest" });
+        if (
+          target &&
+          button.dataset.event === target.event &&
+          button.dataset.item === String(target.item)
+        ) {
+          alignment.current = button;
+          revealCitation(button);
+        }
         setTop(box.scrollTop);
       }
     }
@@ -471,6 +495,18 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
     for (const node of box.querySelectorAll("[data-position]"))
       observer.observe(node);
     return () => observer.disconnect();
+  });
+  // The first jump can be clamped by the estimated list height. Reposition
+  // after measured offsets are committed, until the user takes control.
+  useLayoutEffect(() => {
+    if (measured.current === sizes && target) return;
+    measured.current = sizes;
+    const button = alignment.current;
+    if (!target || !button || document.activeElement !== button) {
+      releaseAlignment();
+      return;
+    }
+    revealCitation(button);
   });
   function toggle(group: number) {
     const next = new Set(folded);
@@ -559,6 +595,10 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       <div
         className={"viewport " + styles.reading}
         ref={viewport}
+        onWheelCapture={releaseAlignment}
+        onPointerDownCapture={releaseAlignment}
+        onKeyDownCapture={releaseAlignment}
+        onTouchMoveCapture={releaseAlignment}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       >
         <ol aria-label={m.timeline} style={{ height: total }}>
