@@ -101,9 +101,9 @@ test("UTC week and month reduce reruns before averaging in activity order", () =
   for (const query of [week, month]) {
     expect(
       growthReport(
-        data
-          .toReversed()
-          .map((r) => ({ ...r, attempts: r.attempts.toReversed() })),
+        [...data]
+          .reverse()
+          .map((r) => ({ ...r, attempts: [...r.attempts].reverse() })),
         query,
       ),
     ).toEqual(growthReport(data, query));
@@ -183,7 +183,7 @@ test("profile, version, prompt, config, model, weights and observed mask split s
     ),
   ).toBe(true);
   expect(
-    growthReport([row(A, "2026-02-02", ...runs.toReversed())], week),
+    growthReport([row(A, "2026-02-02", ...[...runs].reverse())], week),
   ).toEqual(result);
   const filtered = growthReport(data, {
     ...week,
