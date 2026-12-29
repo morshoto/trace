@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -60,6 +60,11 @@ test("CLI, persisted history and offline Skill Map agree after a cancelled and a
   const evaluate = (key, ...args) =>
     cli("evaluate", key, "--evaluator", localRubric.model, ...args);
   evaluate(other);
+  const historyFiles = () =>
+    readdirSync(cache).filter((name) => name.startsWith("evaluations-"));
+  assert.equal(historyFiles().length, 1);
+  const bFile = join(cache, historyFiles()[0]);
+  const bBytes = readFileSync(bFile);
   const untouched = cli("history", other);
   const baseline = evaluate(normal);
   const team = evaluate(normal, "--profile", profile);
@@ -111,6 +116,19 @@ test("CLI, persisted history and offline Skill Map agree after a cancelled and a
     assert.deepEqual(readEvaluations(cache, root, normal), attempts);
     assert.deepEqual(cli("history", normal).attempts, attempts);
     assert.deepEqual(cli("history", other), untouched);
+    assert.deepEqual(readFileSync(bFile), bBytes);
+    assert.equal(historyFiles().length, 2);
+    for (const name of historyFiles()) {
+      const data = readFileSync(join(cache, name), "utf8");
+      for (const omitted of [
+        dir,
+        "OMIT_LOCAL_DIAGNOSTIC",
+        "I chose to test the boundary.",
+        "We could test the boundary.",
+        readFileSync(join(dir, "rubric.md"), "utf8").trim(),
+      ])
+        assert.ok(!data.includes(omitted));
+    }
     assert.deepEqual(sources(), original);
   };
   verify();
