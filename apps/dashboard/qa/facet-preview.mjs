@@ -48,6 +48,8 @@ test("touch preview is independent of opening detail", async (t) => {
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
   assert.ok(box.height >= 44);
+  const title = await page.locator("li strong").first().boundingBox();
+  assert.ok(title.width >= 280, "phone titles use the full row");
   await client.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
