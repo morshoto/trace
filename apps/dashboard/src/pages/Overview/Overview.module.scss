@@ -188,3 +188,8 @@
  min-width:0;
  overflow-wrap:anywhere;
 }
+
+.recentDetail :global(.jump) {
+  min-width: 0;
+  align-items: center;
+}

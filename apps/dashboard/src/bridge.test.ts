@@ -159,3 +159,34 @@ test("derived command counts come from the scoped execution ledger", async () =>
     },
   });
 });
+test("match only supported confirmations before sending scoped evidence", async () => {
+  const record = codexReader.read(
+    readFileSync(
+      new URL(
+        "../../../fixtures/synthetic/v3/codex-log.jsonl",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  if (!record.ok) throw Error("fixture");
+  const result = await dispatch(
+    { ...browser, inspect: async () => ({ ok: true, value: record }) },
+    { op: "detail", key: { provider: "codex", id: "harbor", revision: 2 } },
+  );
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      answers: [
+        {
+          selected: 1,
+          status: "choice",
+          reply: { event: "line9", item: 1, time: 6 },
+        },
+        { status: "ambiguous", selected: null },
+        { status: "free-text", selected: null },
+        { status: "pending", reply: null },
+      ],
+    },
+  });
+});

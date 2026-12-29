@@ -1,5 +1,5 @@
 import { sameKey, type LoadReview } from "./review.js";
-import { commandCounts, readReplay } from "@trace-internal/sdk";
+import { commandCounts, matchReplies, readReplay } from "@trace-internal/sdk";
 import type {
   Key,
   Reader,
@@ -12,6 +12,7 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { privateDetail } from "../../../contracts/v2/detail.mjs";
 
 type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
+  answers?: ReturnType<typeof matchReplies>;
   commandCounts?: ReturnType<typeof commandCounts>;
 };
 type SessionBrowser = {
@@ -121,7 +122,10 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
       value: {
         ...metadata,
         ...(metadata.log
-          ? { commandCounts: commandCounts(metadata.log.executions) }
+          ? {
+              answers: matchReplies(metadata.log),
+              commandCounts: commandCounts(metadata.log.executions),
+            }
           : {}),
         session,
         activity,
