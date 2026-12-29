@@ -207,3 +207,50 @@ test("integrated Codex replay keeps call items, options and delayed reply anchor
     decisions[1].options.map((o) => sdk.resolveExcerpt(result.log, o).text),
   ).toEqual(["Desk", "Desk"]);
 });
+
+test("unrelated, conditional and reported statements cannot adopt a proposal", () => {
+  for (const text of [
+    "I accept the proposed schedule.",
+    "I accept the other idea.",
+    "I accept the proposed length check because I would if it worked.",
+    "I accept this proposal because maybe?",
+    "I accept this proposal because I have doubts. Instead, use a queue.",
+  ]) {
+    const [d] = sdk.analyzeDecisions(log(proposal, prompt(text)));
+    expect(d.action, text).toBeNull();
+  }
+});
+test("an intervening speaker or a multi-answer event prevents guessing a correction target", () => {
+  const correction = prompt("Instead, use a bounded queue.");
+  const second = { ...ask, callId: "second" };
+  const data = log(
+    ask,
+    second,
+    reply,
+    { ...reply, callId: "second" },
+    correction,
+  );
+  data.events[3] = {
+    ...data.events[3],
+    event: "e2",
+    item: 1,
+    order: 2,
+    source: data.events[2].source,
+  };
+  const out = sdk.analyzeDecisions(data);
+  expect(out.map((d) => d.state)).toEqual(["adoption", "adoption"]);
+  expect(out.map((d) => d.responses.length)).toEqual([1, 1]);
+  const repeated = log(ask, ask, reply);
+  expect(
+    sdk
+      .analyzeDecisions(repeated)
+      .every((d) => d.status === "ambiguous" && d.responses.length === 0),
+  ).toBe(true);
+});
+test("an explanation in an option is offered wording, never developer-authored rationale", () => {
+  const label = "Apply because memory is limited.";
+  const data = log({ ...ask, options: [label] }, { ...reply, text: label });
+  const [d] = sdk.analyzeDecisions(data);
+  expect(d.responses[0].selected).toBe(0);
+  expect(d.rationale).toBeNull();
+});
