@@ -7,6 +7,7 @@ for (const width of [360, 1280, 2326]) {
     const page = await facetFixture(t, 3, true);
     await page.setViewportSize({ width, height: 800 });
     await page.getByRole("link", { name: "Overview" }).click();
+    await page.getByRole("region", { name: "Indexed activity" }).waitFor();
     const day = "2026-11-01";
     await page.getByLabel("Provider").selectOption("codex");
     await page.getByLabel("From").fill(day);
