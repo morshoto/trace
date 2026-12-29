@@ -107,8 +107,12 @@ test("directory drill-down keys are unique and scoped to a revision", () => {
     (s: sdk.WorkspaceV3) => s.hours[0].sessions[0].revision++,
     (s: sdk.WorkspaceV3) =>
       s.directories[0].sessions.push(s.directories[0].sessions[0]),
-    (s: sdk.WorkspaceV3) => (s.directories[0].coverage = "unknown" as const),
-    (s: sdk.WorkspaceV3) => (s.hours[0].count = 0),
+    (s: sdk.WorkspaceV3) => {
+      s.directories[0].coverage = "unknown" as const;
+    },
+    (s: sdk.WorkspaceV3) => {
+      s.hours[0].count = 0;
+    },
   ]) {
     const workspace = sample("workspace");
     mutate(workspace);
