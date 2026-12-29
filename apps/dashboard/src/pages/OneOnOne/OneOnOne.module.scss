@@ -88,3 +88,11 @@
   border-color: var(--accent);
   font-weight: 600;
 }
+
+.editor:has(ol:empty) {
+  grid-template-columns: minmax(0, 48rem);
+  gap: 1rem;
+  ol { display: none; }
+  > div:first-child { gap: 0.5rem; }
+  p { color: var(--muted); }
+}
