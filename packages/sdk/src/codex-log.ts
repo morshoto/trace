@@ -6,20 +6,13 @@ import { timestamp } from "./replay.js";
 const tool = "request_user_input_async";
 const id = z.string().regex(/^[A-Za-z0-9_-]+$/);
 const nonblank = z.string().refine((s) => s.trim().length > 0);
-const request = z.object({
-  questions: z
-    .array(
-      z.object({
-        question: nonblank,
-        header: z.string().optional(),
-        options: z
-          .array(
-            z.object({ label: nonblank, description: z.string().optional() }),
-          )
-          .optional(),
-      }),
-    )
-    .min(1),
+const request = z.object({ questions: z.array(z.unknown()).min(1) });
+const question = z.object({
+  question: nonblank,
+  header: z.string().optional(),
+  options: z
+    .array(z.object({ label: nonblank, description: z.string().optional() }))
+    .optional(),
 });
 const response = z.strictObject({
   questionItemId: z.union([z.string(), z.array(z.unknown())]),
@@ -28,11 +21,11 @@ const response = z.strictObject({
 });
 const identity = z.tuple([z.literal(tool), id, z.int().nonnegative()]);
 const envelope =
-  /^<send_user_message_question_reply>\s*([\s\S]*?)\s*<\/send_user_message_question_reply>$/;
+  /^<send_user_message_question_reply>([\s\S]*)<\/send_user_message_question_reply>$/;
 const goal =
   /^<codex_internal_context source="goal">\s*<goal_objective>([\s\S]*?)<\/goal_objective>[\s\S]*<\/codex_internal_context>$/;
 const reserved =
-  /<\/?(?:send_user_message_question_reply|codex_internal_context|goal_objective)\b/;
+  /<\/?(?:send_user_message_question_reply|codex_internal_context|goal_objective|environment_context|developer_instructions|permissions|collaboration_mode|skills_instructions|turn_aborted)\b/;
 function json(value: unknown): unknown {
   if (typeof value !== "string") return undefined;
   try {
@@ -63,7 +56,10 @@ function questions(
   const parsed = request.safeParse(json(args));
   const key = id.safeParse(call);
   if (!parsed.success || !key.success) return [gap(anchor, "partial")];
-  return parsed.data.questions.map((q, index) => {
+  return parsed.data.questions.map((value, index) => {
+    const part = question.safeParse(value);
+    if (!part.success) return gap({ ...anchor, item: index }, "partial");
+    const q = part.data;
     const options = q.options ?? [];
     return {
       ...anchor,
@@ -181,7 +177,12 @@ export function logEvents(
           confidence: "observed",
           text: objective[1],
         });
-      else if (reserved.test(value)) events.push(gap(anchor));
+      else if (
+        reserved.test(value) ||
+        (original.speaker === "assistant" &&
+          ["analysis", "reasoning", "hidden"].includes(payload.phase))
+      )
+        events.push(gap(anchor));
       else if (original.speaker === "developer")
         events.push({ ...normal, kind: "prompt" });
       else if (
