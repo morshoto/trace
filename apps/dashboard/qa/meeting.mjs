@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { meeting, formats } from "./meeting-kit.mjs";
 import { verifyNote } from "./meeting-note.mjs";
-import { report } from "./meeting-samples.mjs";
+import { report, schedule, summarize } from "./meeting-samples.mjs";
 
 for (const provider of ["codex", "claude"]) {
   test(`${provider} approval, withdrawal and offline transfer from one private agenda`, async (t) => {
@@ -41,6 +41,30 @@ for (const provider of ["codex", "claude"]) {
 }
 
 test("twenty serial rounds preserve misses and reject incomplete or failed timing samples", () => {
+  const plan = schedule();
+  assert.equal(plan.length, 80);
+  for (const format of formats) {
+    for (let slot = 0; slot < 4; slot++)
+      assert.equal(
+        plan.filter((f, i) => f === format && i % 4 === slot).length,
+        5,
+      );
+  }
+  const all = plan.map((format, i) => ({
+    format,
+    cli: 10 + i,
+    confirm: 5 + i,
+    gui: 3 + i,
+    saveMs: 1 + i,
+    bytes: 100,
+  }));
+  const results = summarize(all);
+  for (const f of formats) assert.equal(results[f].gui.n, 20);
+  assert.throws(() => summarize(all.slice(1)));
+  assert.throws(() =>
+    summarize([{ ...all[0], format: "png" }, ...all.slice(1)]),
+  );
+  assert.throws(() => summarize([{ ...all[0], bytes: 0 }, ...all.slice(1)]));
   const rows = Array.from({ length: 20 }, (_, i) => i + 1);
   rows[18] = 1001;
   rows[19] = 1500;
