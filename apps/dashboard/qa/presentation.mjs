@@ -100,3 +100,28 @@ test("stale sources clear a live presentation without another private click", as
   await closed;
   assert.equal(page.isClosed(), false);
 });
+test("a private window reload retires the worker receipt", async (t) => {
+  const { page } = await prepare(t);
+  let captured;
+  await page.exposeBinding("recordGrant", (_, key, receipt) => {
+    captured = { key, receipt };
+  });
+  await page.evaluate(() => {
+    const open = window.tracePresent;
+    window.tracePresent = async (key, receipt, ...args) => {
+      await window.recordGrant(key, receipt);
+      return open(key, receipt, ...args);
+    };
+  });
+  const shared = await show(page);
+  const closed = shared.waitForEvent("close");
+  await page.reload();
+  await closed;
+  assert.ok(captured);
+  const response = await page.evaluate(
+    ({ key, receipt }) =>
+      window.traceLocal.share(key, { type: "present", receipt }),
+    captured,
+  );
+  assert.equal(response.ok, false);
+});
