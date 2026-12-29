@@ -205,3 +205,37 @@ test("identical evidence in another workspace does not accept the edit", async (
   ).rejects.toThrow();
   expect((await second.read()).revision).toBe(0);
 });
+
+test("only explicit undo can restore an excluded decision", async () => {
+  const { cache, root, read, analyze } = fixture();
+  const before = await analyze();
+  const { scope } = await read();
+  const target = { decisionId, scope };
+  const excluded = await writeCorrection(cache, root, key, {
+    ...target,
+    op: "exclude",
+    expectedRevision: 0,
+  });
+  for (const change of [
+    { op: "replace", text: "This is not an undo" },
+    { op: "exclude" },
+  ] as const) {
+    await expect(
+      writeCorrection(cache, root, key, {
+        ...target,
+        ...change,
+        expectedRevision: 1,
+      }),
+    ).rejects.toThrow();
+    expect(await read()).toEqual(excluded);
+    const selected = await analyze();
+    expect(selected.decisions).toEqual(before.decisions.slice(1));
+    expect(selected.verifications).toEqual(before.verifications.slice(1));
+  }
+  await writeCorrection(cache, root, key, {
+    ...target,
+    op: "undo",
+    expectedRevision: 1,
+  });
+  expect((await analyze()).decisions).toEqual(before.decisions);
+});

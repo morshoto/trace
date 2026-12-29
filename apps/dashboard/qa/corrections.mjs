@@ -38,6 +38,18 @@ test("correction and exclusion persist, undo restores CLI selection and keeps in
     .getByText("Excluded from future selection", { exact: true })
     .waitFor();
   assert.deepEqual(cli().decisions, before.decisions.slice(1));
+  const blocked = await page.evaluate(async (key) => {
+    const { value } = await window.traceLocal.review(key);
+    return window.traceLocal.save(key, {
+      scope: value.overlay.scope,
+      expectedRevision: value.overlay.revision,
+      decisionId: value.items[0].id,
+      op: "replace",
+      text: "No implicit undo",
+    });
+  }, key);
+  assert.equal(blocked.ok, false);
+  assert.deepEqual(cli().decisions, before.decisions.slice(1));
   await close();
   const view = await openDashboard(cache, root, true);
   t.after(view.close);
