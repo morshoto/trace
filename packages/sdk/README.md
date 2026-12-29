@@ -24,3 +24,6 @@ listing. No cache directory is automatically removed.
 
 See the [evaluation profile](profile.md) for the built-in criteria, strict
 schema and synthetic calibration controls.
+
+See [scoring one session](scoring.md) for evidence eligibility, correction
+handling, observed-weight totals and local weight changes.

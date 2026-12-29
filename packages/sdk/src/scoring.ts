@@ -155,14 +155,21 @@ const observations = z
 function summarize(metrics: SkillMetric[]) {
   let used = 0,
     configured = 0,
-    weighted = 0,
+    average = 0,
     observed = 0;
   for (const { weight, score } of metrics) {
     configured += weight;
     if (score !== null) {
       observed++;
-      used += weight;
-      weighted += weight * score;
+      if (weight === 0) continue;
+      // Interpolate from the heavier side. The fraction cannot exceed 1/2.
+      // Equal ratings stay exact even for subnormal weights.
+      const next = used + weight;
+      average =
+        weight > used
+          ? score + (average - score) * (used / next)
+          : average + (score - average) * (weight / next);
+      used = next;
     }
   }
   if (!configured) throw Error("Missing positive weight");
@@ -170,7 +177,7 @@ function summarize(metrics: SkillMetric[]) {
     metrics,
     observed,
     coverage: used / configured,
-    total: used ? weighted / used : null,
+    total: used ? average : null,
     status: used ? ("complete" as const) : ("insufficient" as const),
   };
 }
