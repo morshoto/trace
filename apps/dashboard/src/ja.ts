@@ -143,7 +143,7 @@ export const ja = {
     rerun: "再実行",
     conflict: "競合",
   },
-  timelineCount: "件のイベント",
+  timelineCount: () => "件のイベント",
   eventLabel: (n: number, total = false) =>
     `${total ? "合計 " : ""}${number(n)} 件`,
   coverage: (observed: number, count: number) =>
