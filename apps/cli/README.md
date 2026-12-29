@@ -136,7 +136,7 @@ The first proposal in this example resolves to "When?" with options "Soon"
 and "Later" and the recorded reply "Later". Resolve spans against the
 same inspected v3 replay via `resolveExcerpt`. The session key, event, item
 and option identify the original evidence. An empty list means no supported
-proposal was found. Neither command executes tools or sends evidence.
+proposal remains after exclusions. Neither command executes tools or sends evidence.
 
 The SDK's `analyzeSession(cache, root, key, options)` can receive explicit
 [verification links](../../packages/sdk/verification.md) in a map keyed by
@@ -147,9 +147,8 @@ no assertion about nearby shell commands, responses or test outcomes.
 Each provider and session ID has one local analysis file. Its provenance
 binds the requested key to source and replay digests, extractor version,
 correction revision and explicit link digest. Bump the extractor version
-when the extraction rules change. SDK callers pass the current nonnegative
-`correctionRevision` when an overlay changes. The CLI uses 0 until a
-correction store is available. Corrected text and exclusions belong to #112.
+when the extraction rules change. The SDK and CLI read the local
+correction revision automatically. A new overlay begins at revision zero.
 A hit reopens the indexed evidence, checks citations and verification links
 and skips decision extraction. Keep this derived data private. Checksums
 detect damage and do not authenticate an untrusted cache.
@@ -159,3 +158,32 @@ unsafe paths fail with exit 1. Interrupt the CLI with Ctrl-C or supply
 an SDK AbortSignal. Results publish by atomic rename after a final scope
 check. Cancellation before publication preserves the previous entry.
 After a forced process exit an unused temporary file may remain.
+
+## Correct an extracted rationale
+
+In Decision Review, replace the inferred rationale, exclude a decision or
+undo the last change for that decision. An edit never modifies the original
+evidence or a completed run. Each edit and undo increments the revision.
+Reopen the same workspace and cache to recover the overlay.
+
+Run the commands above again after saving an edit. The first analysis
+refreshes, then subsequent reads hit the updated cache. The JSON field
+`correctedRationale` holds reviewer text separately from the original
+`rationale` citation. Both commands omit excluded decisions and their
+verification entries. Only the private review client requests
+`includeExcluded: true` so that it can offer undo.
+
+The SDK exposes `readCorrections(cache, root, key)` and
+`writeCorrection(cache, root, key, edit)`. Use the returned `scope` and
+`revision` as the edit's `scope` and `expectedRevision` alongside
+`decisionId`. Use `op` equal to `replace` with nonblank `text` up to 4,000
+UTF-16 code units, or `exclude` or `undo` without text. Reload before
+retrying a stale edit. The scope binds workspace, cache, session revision,
+source and replay digests and extractor version. A changed source gets a
+separate overlay even if its session ID and revision remain identical.
+
+The private cache includes correction history, including earlier text
+after undo. Removing the cache also removes that history. A process killed
+during publication may leave a lock beside the correction file. If this
+happens, close all clients for that cache and remove only the abandoned
+`corrections-*.json.lock` file before resuming. Never edit the source logs.
