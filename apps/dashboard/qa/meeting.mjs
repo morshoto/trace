@@ -9,6 +9,12 @@ for (const provider of ["codex", "claude"]) {
   test(`${provider} approval, withdrawal and offline transfer from one private agenda`, async (t) => {
     const session = await meeting(provider);
     t.after(session.close);
+    assert.equal(session.evaluated?.mode, "fresh");
+    assert.ok(["complete", "insufficient"].includes(session.evaluated.status));
+    assert.equal(session.saved.generation, 2);
+    assert.equal(session.saved.draft.items.length, 1);
+    assert.equal(session.saved.draft.items[0].question, session.question);
+    assert.equal(session.saved.draft.memo, "OmitMemo");
     await session.present();
     await session.cancel();
     assert.deepEqual(readdirSync(session.dest), []);
