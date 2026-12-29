@@ -1,0 +1,32 @@
+schemaVersion: 1
+id: garden
+version: "1.2.0"
+label: 庭のレビュー
+aggregation: observed-weight
+missing: exclude
+promptFile: rubric.md
+metrics:
+  - id: validation
+    label: 検証 / Validation
+    weight: 60
+    scale: { min: 0, max: 100 }
+    anchors:
+      - score: 0
+        criterion: An explicit decision to skip a required check
+        example: I skipped the test despite the known failure.
+      - score: 100
+        criterion: A developer checks a prediction against an observed outcome
+        example: I verified both predicted outputs and recorded the difference.
+    insufficient: An assistant suggested running a check.
+  - id: risk
+    label: リスク
+    weight: 40
+    scale: { min: 0, max: 100 }
+    anchors:
+      - score: 0
+        criterion: An identified hazard is explicitly ignored
+        example: I chose to ignore the known overwrite risk.
+      - score: 100
+        criterion: A safeguard is checked against the hazard
+        example: I tested the backup before replacing the file.
+    insufficient: Only a tool count is available.

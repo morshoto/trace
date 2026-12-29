@@ -27,6 +27,7 @@ export {
 } from "./verification.js";
 export { analyzeDecisions, readDecisions, type Decision } from "./decisions.js";
 export { analyzeSession } from "./analysis.js";
+export * from "./scoring.js";
 export { replayDigest } from "./sync.js";
 export {
   readCorrections,
@@ -35,3 +36,4 @@ export {
   type CorrectionOverlay,
 } from "./corrections.js";
 export * from "./profile.js";
+export { loadProfile, ProfileError } from "./load-profile.js";

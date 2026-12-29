@@ -187,3 +187,35 @@ after undo. Removing the cache also removes that history. A process killed
 during publication may leave a lock beside the correction file. If this
 happens, close all clients for that cache and remove only the abandoned
 `corrections-*.json.lock` file before resuming. Never edit the source logs.
+
+## Validate a profile offline
+
+Run these from the workspace root after building.
+
+```sh
+node apps/cli/dist/index.js profile --json
+node apps/cli/dist/index.js profile --profile fixtures/synthetic/profiles/team.yaml --json
+```
+
+The first command uses the bundled profile. The second checks a bilingual
+[team profile](../../fixtures/synthetic/profiles/team.yaml) and its Markdown
+rubric. Neither command opens a session or calls an evaluator. Exit 1
+indicates a profile error and exit 2 indicates invalid arguments.
+
+Use one UTF-8 YAML mapping up to 1 MiB with unique keys and no tags, anchors
+or aliases. Set schemaVersion to 1 and quote the version string. Use stable
+metric IDs, labels, weights from 0 to 100 with at least one positive weight,
+and increasing anchors spanning 0 to 100. Include an insufficient-evidence
+example for each metric. Use observed-weight aggregation and exclude missing
+scores. Scripts and additional keys are rejected.
+
+Set promptFile to a relative Markdown file such as `prompts/review.md`
+under the YAML directory. Use ordinary files without links and forward
+slashes without dot segments. The UTF-8 prompt is limited to 128 KiB and
+32,768 UTF-16 code units. The SDK treats Markdown as text without rendering
+or following links. The CLI prints a summary without the prompt or examples.
+
+The JSON summary includes separate SHA-256 identities for the decoded
+prompt and validated configuration. Formatting and prompt filenames do
+not affect the configuration hash. Metric order, labels, weights and
+examples do. A prompt edit changes the prompt hash independently.
