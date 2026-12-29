@@ -128,14 +128,12 @@ test("approved UTF-8 prose opens from disk with no active content or secondary r
     page.on(event, () => errors.push(event));
   await page.goto(url);
   assert.deepEqual(
-    await page
-      .locator("li")
-      .evaluateAll((nodes) =>
-        nodes.map((li) => ({
-          topic: li.querySelector("h2").textContent,
-          question: li.querySelector("p").textContent,
-        })),
-      ),
+    await page.locator("li").evaluateAll((nodes) =>
+      nodes.map((li) => ({
+        topic: li.querySelector("h2").textContent,
+        question: li.querySelector("p").textContent,
+      })),
+    ),
     fields,
   );
   assert.equal(
