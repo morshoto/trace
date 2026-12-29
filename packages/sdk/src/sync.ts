@@ -3,10 +3,19 @@ import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
 import { sources } from "./discovery.js";
 import { localIndex, type Checkpoint } from "./local.js";
-import { snapshot, type Report, type Provider } from "./ports.js";
+import { snapshot, type Reader, type Report, type Provider } from "./ports.js";
 
-const hash = (provider: Provider, input: Buffer | string) =>
+export const hash = (provider: Provider, input: Buffer | string) =>
   createHash("sha256").update(provider).update(input).digest("hex");
+
+export function replayDigest(
+  item: Extract<ReturnType<Reader["read"]>, { ok: true }>,
+) {
+  return hash(
+    item.session.provider,
+    JSON.stringify([item.session, item.activity, item.details ?? null]),
+  );
+}
 
 // Check the final record separately. A valid JSON record needs no trailing LF.
 function completeOffset(bytes: Buffer) {
@@ -71,14 +80,7 @@ function checkpoint(
         complete,
         offset,
         row,
-        digest: hash(
-          provider,
-          JSON.stringify([
-            session,
-            activity,
-            "details" in result ? result.details : null,
-          ]),
-        ),
+        digest: replayDigest(result),
         partial: result.warnings.includes("partial"),
       };
     }
