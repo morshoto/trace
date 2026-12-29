@@ -92,6 +92,47 @@ function Workspace({
   const [selected, select] = useState<Key | undefined>(draft?.key);
   const [dirty, mark] = useState(false);
   useEffect(() => {
+    if (!dirty) return;
+    const href = location.href;
+    const allow = () => window.confirm(m.meetingLeave);
+    function leave(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    function navigate(e: MouseEvent) {
+      if (
+        e.target instanceof Element &&
+        e.target.closest("nav a") &&
+        !allow()
+      ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }
+    function historyChange(e: HashChangeEvent) {
+      if (location.href !== href && !allow()) {
+        history.replaceState(history.state, "", href);
+        e.stopImmediatePropagation();
+      }
+    }
+    function escape(e: KeyboardEvent) {
+      if (back && e.key === "Escape" && !allow()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }
+    window.addEventListener("click", navigate, true);
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("hashchange", historyChange, true);
+    window.addEventListener("keydown", escape, true);
+    return () => {
+      window.removeEventListener("click", navigate, true);
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("hashchange", historyChange, true);
+      window.removeEventListener("keydown", escape, true);
+    };
+  }, [dirty, m.meetingLeave, back]);
+  useEffect(() => {
     if (!dirty) block(false);
   }, [dirty]);
   const [switching, block] = useState(false);
@@ -126,7 +167,12 @@ function Workspace({
       <header>
         {draft && back ? (
           <>
-            <button type="button" onClick={back}>
+            <button
+              type="button"
+              onClick={() => {
+                if (!dirty || window.confirm(m.meetingLeave)) back();
+              }}
+            >
               ← {m.toDecision}
             </button>
             <span>{label(draft.key)}</span>
@@ -199,6 +245,7 @@ function Editor({
   const { m, number } = useLocale();
   const [state, snapshot] = useState<BriefingState>();
   const [draft, change] = useState<PrivateBriefing>();
+  const [initialDraft, baseline] = useState<PrivateBriefing>();
   const [pending, busy] = useState(false);
   const [error, fail] = useState<"conflict" | "failed">();
   const [confirm, ask] = useState(false);
@@ -206,8 +253,8 @@ function Editor({
 
   const dirty = !!draft && draft !== state?.draft;
   useEffect(() => {
-    mark(dirty || pending);
-  }, [dirty, pending, mark]);
+    mark((dirty && draft !== initialDraft) || pending);
+  }, [dirty, draft, initialDraft, pending, mark]);
   useEffect(() => {
     let live = true;
     snapshot(undefined);
@@ -229,19 +276,19 @@ function Editor({
           return fail("failed");
 
         snapshot(current);
-        change(
-          selected
-            ? {
-                ...current.draft,
-                items: selected.items.map(
-                  (item) =>
-                    current.draft.items.find(
-                      (saved) => saved.decisionId === item.decisionId,
-                    ) ?? item,
-                ),
-              }
-            : current.draft,
-        );
+        const start = selected
+          ? {
+              ...current.draft,
+              items: selected.items.map(
+                (item) =>
+                  current.draft.items.find(
+                    (saved) => saved.decisionId === item.decisionId,
+                  ) ?? item,
+              ),
+            }
+          : current.draft;
+        baseline(start);
+        change(start);
       })
       .catch(() => {
         if (live) fail("failed");

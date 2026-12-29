@@ -32,6 +32,7 @@ import "./shell.css";
 
 export function route(hash: string): Route {
   if (!hash || hash === "#" || hash === "#overview") return "overview";
+  if (hash === "#oneOnOne") return "oneOnOne";
   if (hash === "#explorer") return "explorer";
   return hash === "#session" ? "session" : "missing";
 }
@@ -51,7 +52,21 @@ export function Shell({
   explorer: () => SessionExplorerProps;
 }) {
   const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
-  const current = local && routeKey === "session" ? "missing" : routeKey;
+  const editor = useMemo(
+    () =>
+      local?.readBriefing && local.editBriefing
+        ? {
+            search: local.search,
+            readBriefing: local.readBriefing,
+            editBriefing: local.editBriefing,
+          }
+        : undefined,
+    [local],
+  );
+  const current =
+    (local && routeKey === "session") || (!editor && routeKey === "oneOnOne")
+      ? "missing"
+      : routeKey;
   const [review, showReview] = useState<{
     key: Key;
     owner: Route;
@@ -184,7 +199,13 @@ export function Shell({
     missing: <pages.missing />,
     oneOnOne:
       reviewing && agenda ? (
-        <pages.oneOnOne draft={agenda.draft} back={closeAgenda} />
+        <pages.oneOnOne
+          client={editor}
+          draft={agenda.draft}
+          back={closeAgenda}
+        />
+      ) : editor ? (
+        <pages.oneOnOne client={editor} />
       ) : null,
     review:
       reviewing && !review.skillLog && local?.review ? (
@@ -248,7 +269,7 @@ export function Shell({
           >
             <div hidden={reviewing && !jump}>{views[current]}</div>
           </EvidenceContext.Provider>
-          {views.oneOnOne}
+          {reviewing && agenda && views.oneOnOne}
           <div hidden={!!jump || !!agenda}>
             {views.review}
             {views.skills}
@@ -294,7 +315,7 @@ function Frame({
     if (
       previous.current !== current &&
       (previous.current !== "review" || current === "oneOnOne") &&
-      previous.current !== "oneOnOne" &&
+      (previous.current !== "oneOnOne" || current !== "review") &&
       previous.current !== "skills"
     )
       heading.current?.focus();
@@ -317,7 +338,7 @@ function Frame({
           </strong>
           <nav aria-label={m.dashboard}>
             {(local
-              ? (["overview", "explorer"] as const)
+              ? (["overview", "explorer", "oneOnOne"] as const)
               : (["overview", "session"] as const)
             ).map((id) => (
               <a
@@ -342,7 +363,9 @@ function Frame({
                       d={
                         id === "overview"
                           ? "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"
-                          : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
+                          : id === "oneOnOne"
+                            ? "M4 4h16v12H9l-5 4V4zM8 8h8M8 12h5"
+                            : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
                       }
                     />
                   </svg>
