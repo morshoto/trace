@@ -150,7 +150,8 @@ function ScopedDetail({
         </button>
       )}
       {skills && typeof state !== "string" && state.log && (
-        <button hidden={!!visit}
+        <button
+          hidden={!!visit}
           type="button"
           className="review-trigger"
           onClick={(e) => {

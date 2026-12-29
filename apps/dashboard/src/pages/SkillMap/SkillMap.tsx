@@ -62,14 +62,14 @@ function SessionMap({
     };
   }, [load, sessionKey]);
   useEffect(() => {
-    function escape(event: KeyboardEvent) {
+    function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
         event.stopImmediatePropagation();
         back();
       }
     }
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
   }, [back]);
   const data = loaded?.source === load ? loaded?.value : undefined;
   return (
@@ -156,7 +156,10 @@ export function SkillChart({
                   type="button"
                   className={styles.axisLink}
                   aria-label={metric.label + " · " + m.skillOriginal}
-                  onClick={() => onEvidence(metric.evidence[0])}
+                  onClick={(e) => {
+                    e.currentTarget.focus({ preventScroll: true });
+                    onEvidence(metric.evidence[0]);
+                  }}
                 >
                   {metric.label} <span aria-hidden="true">↗</span>
                 </button>
@@ -167,16 +170,14 @@ export function SkillChart({
                 <span className={styles.empty}>{missing}</span>
               ) : (
                 <>
-                  <div
+                  <meter
                     className={styles.track}
-                    role="meter"
+                    min={0}
+                    max={100}
+                    value={metric.score}
                     aria-label={metric.label}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
                     aria-valuenow={metric.score}
-                  >
-                    <i style={{ width: metric.score + "%" }} />
-                  </div>
+                  />
                   <b>{number(metric.score)}</b>
                 </>
               )}
@@ -196,10 +197,27 @@ export function SkillChart({
         </thead>
         {metrics.map((metric) => (
           <tbody key={metric.id}>
+            {metric.label.length > 32 && (
+              <tr>
+                <th colSpan={3} scope="rowgroup">
+                  {metric.label}
+                </th>
+              </tr>
+            )}
             <tr>
-              <th scope="row">{metric.label}</th>
+              {metric.label.length > 32 ? (
+                <td />
+              ) : (
+                <th scope="row">{metric.label}</th>
+              )}
               <td>{percentage(metric.weight / all)}</td>
-              <td>{metric.score === null ? missing : number(metric.score)}</td>
+              <td>
+                {!report
+                  ? "—"
+                  : metric.score === null
+                    ? missing
+                    : number(metric.score)}
+              </td>
             </tr>
             {(metric.explanation || metric.evidence.length > 0) && (
               <tr>

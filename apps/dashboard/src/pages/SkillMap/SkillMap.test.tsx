@@ -84,19 +84,29 @@ test("late loaders cannot replace a new session", async () => {
   expect(await screen.findByText("Trace default")).toBeTruthy();
   expect(screen.queryByText(report.profileLabel)).toBeNull();
 });
-test("a scored axis opens its first citation from the keyboard",async()=>{
- const onEvidence=vi.fn()
- render(<SkillMap {...base} onEvidence={onEvidence} load={async()=>({ok:true,value:report})}/>)
- const chart=await screen.findByRole("figure")
- const axis=within(chart).getByRole("button",{name:/日程の明示/})
- axis.focus()
- await userEvent.keyboard("{Enter}")
- expect(onEvidence).toHaveBeenCalledExactlyOnceWith(report.metrics[0].evidence[0])
-})
-test("long rubric labels span the table rather than a narrow score column",async()=>{
- const value=skillsExample("long")
- render(<SkillMap {...base} load={async()=>({ok:true,value})}/>)
- const table=await screen.findByRole("table")
- const header=within(table).getByRole("rowheader",{name:value.metrics[0].label})
- expect(header.getAttribute("colspan")).toBe("3")
-})
+test("a scored axis opens its first citation from the keyboard", async () => {
+  const onEvidence = vi.fn();
+  render(
+    <SkillMap
+      {...base}
+      onEvidence={onEvidence}
+      load={async () => ({ ok: true, value: report })}
+    />,
+  );
+  const chart = await screen.findByRole("figure");
+  const axis = within(chart).getByRole("button", { name: /日程の明示/ });
+  axis.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onEvidence).toHaveBeenCalledExactlyOnceWith(
+    report.metrics[0].evidence[0],
+  );
+});
+test("long rubric labels span the table rather than a narrow score column", async () => {
+  const value = skillsExample("long");
+  render(<SkillMap {...base} load={async () => ({ ok: true, value })} />);
+  const table = await screen.findByRole("table");
+  const header = within(table).getByRole("rowheader", {
+    name: value.metrics[0].label,
+  });
+  expect(header.getAttribute("colspan")).toBe("3");
+});

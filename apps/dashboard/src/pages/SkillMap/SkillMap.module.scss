@@ -26,11 +26,11 @@
     vertical-align:top;
     padding:.85rem 1rem;
   }
-  th:first-child {width:42%;}
-  tr:first-child td, th:not(:first-child) {text-align:right;}
+  thead th:first-child {width:42%;}
+  tr td:not([colspan]), th:not(:first-child) {text-align:right;}
   td[colspan] {
     color:var(--muted);padding-top:0;
-    button {margin:.5rem .5rem 0 0;}
+    button {margin:.5rem .5rem 0 0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;}
   }
 }
 .actions,.heading {
@@ -74,7 +74,10 @@
 .map .axisLink {overflow-wrap:anywhere;white-space:normal;justify-self:start;}
 .track {
   height:.8rem;background:var(--line);border-radius:.3rem;
-  i {background:var(--chart);display:block;border-radius:inherit;height:100%;}
+  appearance:none; border:0;width:100%;min-width:0;
+  &::-webkit-meter-bar {background:var(--line);border:0;height:100%;}
+  &::-webkit-meter-optimum-value {background:var(--chart);}
+  &::-moz-meter-bar {background:var(--chart);}
   &[aria-valuenow="0"] {border-inline-start:3px solid var(--accent);}
 }
 .empty {grid-column:2/-1;color:var(--muted);font-size:.9rem;}
@@ -85,6 +88,6 @@
  .ticks{margin-inline:0 3.75rem;}
  .map {
    th,td{font-size:.875rem;padding:.6rem .4rem;}
-   th:first-child {width:39%;}
+   thead th:first-child {width:39%;}
  }
 }

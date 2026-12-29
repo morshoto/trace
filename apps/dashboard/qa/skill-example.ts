@@ -20,7 +20,7 @@ export function skillsExample(
   return {
     key,
     profileId: "practice",
-    profileVersion: "2.1",
+    profileVersion: mode === "zero" ? "3.0" : "2.1",
     profileLabel: "Planning · 計画",
     correctionRevision: 0,
     status: score === null ? ("insufficient" as const) : ("complete" as const),
@@ -35,7 +35,11 @@ export function skillsExample(
         score,
         evidence: score === null ? [] : [reply],
         explanation:
-          score === null ? "" : "The response specifies a time of day.",
+          score === null
+            ? ""
+            : mode === "zero"
+              ? "No exact clock time was specified."
+              : "The response specifies a time of day.",
       },
       {
         id: "risk",
