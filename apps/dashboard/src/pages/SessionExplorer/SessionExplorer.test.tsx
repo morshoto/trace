@@ -364,3 +364,26 @@ test("a new workspace cannot reuse a cursor or preview from its predecessor", as
   expect(next).toHaveBeenCalledExactlyOnceWith({ limit: 25, facets: true });
   expect(screen.queryByText(/demo-0 <img>/)).toBeNull();
 });
+
+import { SessionDetail } from "../../timeline.js";
+test("replacing the active client drops a dialog even with the same revision key", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const key = { id: "project", provider: "codex", revision: 1 } as const;
+  const close = vi.fn(),
+    user = userEvent.setup();
+  const first = summaryExample("mixed");
+  const app = render(
+    <SessionDetail sessionKey={key} detail={first.detail} close={close} />,
+  );
+  await user.click(await screen.findByRole("button", { name: /example-b/ }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  app.rerender(
+    <SessionDetail
+      sessionKey={key}
+      detail={() => new Promise(() => {})}
+      close={close}
+    />,
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(/example-b/)).toBeNull();
+});
