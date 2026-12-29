@@ -1,7 +1,7 @@
 {
-  "contracts/v1/session.mjs": "4e831e1d021381fe0c36407e8fd1ab2d51e00b7e1aaa467ba66e5e03635549de",
-  "contracts/v1/evaluation.mjs": "1c534fea5e2606cc10f2b9815c4bc9b04cb77dd79d9d7958399fc1abcbd92654",
-  "contracts/v1/sharing.mjs": "32dacc3837e670b9a3e265140e8cd312a7cab0a696f855e5f05270a771cb402d",
+  "contracts/v1/session.mjs": "a260cd32e1cab3f5d1fb86ba41bde646ceb8fce6d0da38ec9e2a17d931173490",
+  "contracts/v1/evaluation.mjs": "2ad43bf58821df948030d1c0c4a2525985bb4c173fe646af886d786d85da632f",
+  "contracts/v1/sharing.mjs": "161dd431fa0af82a19e052e4348cc49f1c2d6b66e06f3673d536a2bcf332a2d2",
   "contracts/v1/golden.mjs": "5b4818625fa0524c6dcfcdbbf0e314c889e58712ee6fc09c13345b72adacc472",
   "contracts/v1/replay.mjs": "cf8f5dfc185ba0d44b59bc1ae80b65fa7557bc52d8890f4fe12e3948a495abe9",
   "fixtures/synthetic/v1/claude-agents.jsonl": "2a9f4382ce1eaf5ad2fb6b51976054d033970bd49e9a2c18c7bd3131e01f8ab2",
