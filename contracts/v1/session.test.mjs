@@ -46,3 +46,27 @@ test("identical replay collapses, conflicting identity fails", () => {
   s.events.at(-1).text = "conflict";
   assert.throws(() => normalize(s), /conflict/);
 });
+
+for (const example of [codex,claude]){
+ test(example.provider+" keeps child messages outside developer evidence",()=>{
+ const input=structuredClone(example)
+ const message=input.events[1]
+ message.source.agent="child"
+ assert.deepEqual(Session.safeParse(input).error.issues[0].path,["events",1,"speaker"])
+ for (const role of ["context","assistant"]) {
+ message.speaker=role
+ assert.doesNotThrow(()=>Session.parse(input))
+ }
+ })
+}
+test("provider identity includes agent and block, not normalized alias",()=>{
+ const input=structuredClone(claude)
+ const alias={...structuredClone(input.events[0]),id:"alias",order:4}
+ input.events.push(alias)
+ assert.throws(()=>Session.parse(input))
+ alias.source.block=1
+ assert.doesNotThrow(()=>Session.parse(input))
+ alias.source.block=0
+ alias.source.agent="other"
+ assert.doesNotThrow(()=>Session.parse(input))
+})
