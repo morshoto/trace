@@ -122,16 +122,14 @@ test("the injected writer receives exactly the approved preview in all file form
     await button(page, "Review preview").click();
     const panel = page.getByRole("region", { name: "Export preview" });
     await panel.locator("li").waitFor();
-    const visible = await panel
-      .locator("li")
-      .evaluateAll((items) =>
-        items.map((li) => ({
-          topic: li.querySelector("b").textContent,
-          ...(li.querySelector("p")
-            ? { question: li.querySelector("p").textContent }
-            : {}),
-        })),
-      );
+    const visible = await panel.locator("li").evaluateAll((items) =>
+      items.map((li) => ({
+        topic: li.querySelector("b").textContent,
+        ...(li.querySelector("p")
+          ? { question: li.querySelector("p").textContent }
+          : {}),
+      })),
+    );
     assert.deepEqual(visible, [
       {
         topic: "確認。",

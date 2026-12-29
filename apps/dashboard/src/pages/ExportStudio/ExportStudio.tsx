@@ -1,4 +1,10 @@
-import { useLayoutEffect, useState, useRef } from "react";
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
 import type {
   Key,
   ShareChoice,
@@ -61,16 +67,16 @@ function Studio({
     mermaid: "Mermaid",
     presentation: m.sharePresent,
   };
-  function revoke() {
+  const revoke = useCallback(() => {
     ticket.current++;
     void share(key, { type: "revoke" }).catch(() => {});
-  }
-  function reset() {
+  }, [key, share]);
+  const reset = useCallback(() => {
     revoke();
     show(undefined);
     approve(undefined);
     setStatus("ready");
-  }
+  }, [revoke]);
   async function request(action: ShareAction) {
     const id = ++ticket.current;
     setStatus("pending");
@@ -81,9 +87,28 @@ function Studio({
       const value = result.value;
       if (value.type === "options")
         setChoices(value.choices.map((c) => ({ ...c, checked: false })));
-      else if (value.type === "preview" && value.preview.format === format)
+      else if (value.type === "preview" && value.preview.format === format) {
+        // Mirror the checked prose in the editor too. The private source stays unchanged.
+        const { items } = value.preview.projection;
+        if (
+          items.length !== selected.length ||
+          items.some((item) => "question" in item === diagram)
+        )
+          throw Error();
+        let index = 0;
+        setChoices(
+          choices.map((choice) => {
+            if (!choice.checked) return choice;
+            const item = items[index++];
+            return {
+              ...choice,
+              topic: item.topic,
+              question: "question" in item ? item.question : choice.question,
+            };
+          }),
+        );
         show(value.preview);
-      else if (value.type === "approve" && value.receipt.format === format)
+      } else if (value.type === "approve" && value.receipt.format === format)
         approve(value.receipt);
       else throw Error();
       setStatus("ready");
@@ -100,25 +125,26 @@ function Studio({
     setChoices([]);
     void request({ type: "options" });
   }
+  const initialLoad = useEffectEvent(reload);
   useLayoutEffect(() => {
-    reload();
+    initialLoad();
     return revoke;
-  }, [share]);
+  }, [revoke]);
   useLayoutEffect(() => {
     if (previous.current !== locale) {
       previous.current = locale;
       if (choices.length) reset();
     }
-  }, [locale]);
+  }, [locale, choices.length, reset]);
   useLayoutEffect(() => {
-    function escape(event: KeyboardEvent) {
+    function cancelStudio(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
       back();
     }
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    window.addEventListener("keydown", cancelStudio, true);
+    return () => window.removeEventListener("keydown", cancelStudio, true);
   }, [back]);
   function change(i: number, patch: Partial<Choice>) {
     reset();
