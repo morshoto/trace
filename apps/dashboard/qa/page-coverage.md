@@ -107,3 +107,12 @@ delay and failure, retaining the real prior result. Check the modal focus
 ring, previous profile, unchanged evidence labels and weighted coverage.
 Use `sh tests/browser-suite.sh evaluation 3` from the repository root to
 verify changed prompt refusal, recovery, late results and cancellation.
+
+### Selected discussion topics
+
+Run `node qa/page-review.mjs --decisions` and repeat with `--japanese`.
+Compare the review route and its selected-topics preview with the private
+oneOnOne route (pages-oneonone--default). Check the suggested question,
+session revision, removal action and return control. Neither the session
+key nor selected IDs appear in a URL. Run `sh tests/browser-suite.sh decisions 6`
+from the root to verify source coordinates, keyboard return and session isolation.
