@@ -13,7 +13,9 @@ const bytes = sources.map((file) => readFileSync(file, "utf8"));
 async function checkContent(page, result) {
   const text = await page.locator("main").evaluate((main) => {
     const copy = main.cloneNode(true);
-    for (const option of copy.querySelectorAll(".selectors select option"))
+    for (const option of copy.querySelectorAll(
+      '[aria-label="Synthetic sample"] select option',
+    ))
       option.remove();
     return copy.textContent;
   });

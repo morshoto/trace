@@ -1,7 +1,5 @@
 import type { LocalClient, Send } from "./bridge.js";
-import { Explorer } from "./explorer.js";
 import { demoSearch, demoDetail } from "./demo-search.js";
-import { Checkpoint } from "./checkpoint.js";
 import type { Scenario } from "./scenarios.js";
 declare const __SYNTHETIC_CASES__: Scenario[];
 declare const __QA__: boolean;
@@ -15,7 +13,6 @@ function waitForProbe() {
     else resolve();
   });
 }
-import { Activity, demo } from "./activity.js";
 import { createRoot } from "react-dom/client";
 import { ThemePicker, readPreference } from "./theme.js";
 
@@ -35,47 +32,27 @@ if (send)
   };
 const local = host.traceLocal;
 createRoot(root).render(
-  local ? (
-    <Shell
+  <Shell
+    local={!!local}
+    settings={<ThemePicker />}
+    explorer={() => local ?? demoClient()}
+    session={
       local
-      settings={<ThemePicker />}
-      explorer={<Explorer {...local} />}
-      overview={<a href="#explorer">Session Explorer</a>}
-    />
-  ) : (
-    <Shell
-      explorer={<DemoExplorer />}
-      session={
-        <Checkpoint
-          wait={__QA__ ? waitForProbe : undefined}
-          rows={__SYNTHETIC_CASES__}
-        />
-      }
-      overview={
-        <>
-          <Activity samples={demo} />
-          <a href="#explorer">Session Explorer</a> ·{" "}
-          <a href="#session">Open session sample</a>
-        </>
-      }
-      settings={<ThemePicker />}
-    />
-  ),
+        ? undefined
+        : { rows: __SYNTHETIC_CASES__, wait: __QA__ ? waitForProbe : undefined }
+    }
+  />,
 );
-
-function DemoExplorer() {
+function demoClient() {
   const probe = window as Window & {
     searchProbe?: typeof demoSearch;
     detailProbe?: typeof demoDetail;
   };
-  return (
-    <Explorer
-      search={(__QA__ && probe.searchProbe) || demoSearch}
-      detail={
-        __QA__ && probe.searchProbe
-          ? probe.detailProbe
-          : (__QA__ && probe.detailProbe) || demoDetail
-      }
-    />
-  );
+  return {
+    search: (__QA__ && probe.searchProbe) || demoSearch,
+    detail:
+      __QA__ && probe.searchProbe
+        ? probe.detailProbe
+        : (__QA__ && probe.detailProbe) || demoDetail,
+  };
 }

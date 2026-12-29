@@ -1,4 +1,4 @@
-import { SessionDetail, type Detail } from "./timeline.js";
+import { SessionDetail, type Detail } from "../../timeline.js";
 import type {
   SessionQuery,
   SessionSearch,
@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import "./explorer.css";
+import styles from "./SessionExplorer.module.scss";
 
 type Filters = Omit<SessionQuery, "cursor" | "limit">;
 type Request = { filters: Filters; pages: (string | undefined)[] };
@@ -24,13 +24,8 @@ function date(time: number | null) {
     : new Date(time).toISOString().slice(0, 10);
 }
 
-export function Explorer({
-  search,
-  detail,
-}: {
-  search: SessionSearch;
-  detail?: Detail;
-}) {
+export type SessionExplorerProps = { search: SessionSearch; detail?: Detail };
+export function SessionExplorer({ search, detail }: SessionExplorerProps) {
   const [request, setRequest] = useState(initial);
   const { filters, pages } = request;
   const [result, show] = useState<SessionPage | "loading" | "failed" | "stale">(
@@ -102,8 +97,12 @@ export function Explorer({
       <SessionDetail sessionKey={selected} detail={detail} close={close} />
     );
   return (
-    <section ref={section} className="explorer" aria-label="Search sessions">
-      <div className="filters">
+    <section
+      ref={section}
+      className={styles.explorer}
+      aria-label="Search sessions"
+    >
+      <div className={styles.filters}>
         <label>
           Keyword
           <input
