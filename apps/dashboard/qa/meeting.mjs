@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { meeting, formats } from "./meeting-kit.mjs";
+import { verifyNote } from "./meeting-note.mjs";
+import { report } from "./meeting-samples.mjs";
+
+for (const provider of ["codex", "claude"]) {
+  test(`${provider} approval, withdrawal and offline transfer from one private agenda`, async (t) => {
+    const session = await meeting(provider);
+    t.after(session.close);
+    await session.present();
+    await session.cancel();
+    assert.deepEqual(readdirSync(session.dest), []);
+    const files = {};
+    for (const format of formats) {
+      const { file } = await session.run(format);
+      files[format] = readFileSync(file);
+    }
+    const { topic, question } = session;
+    assert.equal(files.markdown.toString(), `## ${topic}\n\n${question}\n`);
+    assert.equal(files.mermaid.toString(), `flowchart TD\n  n1["${topic}"]\n`);
+    assert.ok(files.html.includes(topic) && files.html.includes(question));
+    await verifyNote(session, files);
+    await assert.rejects(
+      verifyNote(session, {
+        ...files,
+        markdown: Buffer.concat([files.markdown, Buffer.from("OMIT_MEMO")]),
+      }),
+    );
+    await assert.rejects(
+      verifyNote(session, { ...files, png: Buffer.from("invalid") }),
+    );
+  });
+}
+
+test("twenty serial rounds preserve misses and reject incomplete or failed timing samples", () => {
+  const rows = Array.from({ length: 20 }, (_, i) => i + 1);
+  rows[18] = 1001;
+  rows[19] = 1500;
+  const r = report(rows.reverse());
+  assert.equal(r.median, 10.5);
+  assert.equal(r.p95, 1001);
+  assert.equal(r.misses, 2);
+  for (const values of [
+    rows.slice(1),
+    [...rows, 0],
+    [...rows.slice(1), NaN],
+    [...rows.slice(1), -1],
+  ])
+    assert.throws(() => report(values));
+});
