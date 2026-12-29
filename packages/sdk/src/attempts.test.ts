@@ -256,3 +256,42 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 const { renameSync: originalRename } =
   await vi.importActual<typeof import("node:fs")>("node:fs");
+
+test("confirmation pins all seven inputs before cache lookup or reservation", async () => {
+  const { run, evaluator, history } = setup();
+  const first = await run();
+  const {
+    configHash,
+    promptHash,
+    source,
+    replay,
+    correctionScope,
+    correctionRevision,
+    model,
+  } = first;
+  const expected = {
+    configHash,
+    promptHash,
+    source,
+    replay,
+    correctionScope,
+    correctionRevision,
+    model,
+  };
+  for (const field of Object.keys(expected)) {
+    const value =
+      field === "correctionRevision"
+        ? 1
+        : field === "model"
+          ? "other"
+          : "0".repeat(64);
+    for (const force of [true, false]) {
+      await expect(
+        run({ force, expected: { ...expected, [field]: value } }),
+      ).rejects.toThrow("Stale evaluation confirmation");
+    }
+  }
+  expect(history()).toEqual([first]);
+  expect((await run({ expected })).mode).toBe("cache");
+  expect(evaluator.evaluate).toHaveBeenCalledTimes(1);
+});
