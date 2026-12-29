@@ -5,7 +5,7 @@ import { sources } from "./discovery.js";
 import { localIndex, type Checkpoint } from "./local.js";
 import { snapshot, type Report, type Provider } from "./ports.js";
 
-const hash = (provider: Provider, input: Buffer | string) =>
+export const hash = (provider: Provider, input: Buffer | string) =>
   createHash("sha256").update(provider).update(input).digest("hex");
 
 // Check the final record separately. A valid JSON record needs no trailing LF.

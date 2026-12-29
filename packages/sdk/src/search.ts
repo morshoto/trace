@@ -6,6 +6,7 @@ export type SessionQuery = {
   provider?: Provider;
   keyword?: string;
   from?: string;
+  dateMode?: "activity";
   to?: string;
   cursor?: string;
   limit: number;
