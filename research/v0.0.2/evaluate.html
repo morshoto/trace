@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Trace · Evaluate rehearsal</title>
+<style>
+body{max-width:42rem;margin:10vh auto;font:18px system-ui;color:#172b42}
+button,select{padding:.6rem;font:inherit}
+output{display:block;background:#eff7f4;padding:1rem}
+</style>
+<h1>Session A</h1>
+<label>Scenario <select>
+<option>cold</option><option>warm</option><option>cache</option>
+<option>weights</option><option>full</option><option>cancel</option><option>failure</option>
+</select></label>
+<button id="evaluate">Evaluate</button>
+<button id="cancel" disabled>Cancel</button>
+<p id="state" role="status">Ready</p>
+<h2>Last successful result</h2>
+<output>No result</output>
+<script>
+const run=document.querySelector('#evaluate'), stop=document.querySelector('#cancel')
+const state=document.querySelector('#state'), output=document.querySelector('output')
+let count=0
+stop.onclick=()=>window.abortRun()
+run.onclick=async()=>{
+  const start=performance.now()
+  run.disabled=true
+  stop.disabled=false
+  state.dataset.status='running'
+  state.textContent='Evaluating…'
+  const timer=setTimeout(()=>state.textContent='Still evaluating. Cancel to keep the previous result.',5000)
+  try {
+    const result=await window.invoke(document.querySelector('select').value)
+    if(result.status){
+      state.textContent=result.status==='cancel'?'Cancelled':'Failed'
+      state.dataset.status=result.status
+      return
+    }
+    output.textContent='Run '+(++count)+' · '+result.path+' · Score '+result.total+' · '+result.links.length+' evidence links'
+    state.textContent='Complete'
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    Object.assign(output.dataset,{run:count,path:result.path,sentinel:result.sentinel,ms:performance.now()-start})
+  } finally {
+    clearTimeout(timer)
+    run.disabled=false
+    stop.disabled=true
+  }
+}
+</script>
