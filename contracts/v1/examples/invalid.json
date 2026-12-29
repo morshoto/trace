@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "A",
+  "revision": 2,
+  "provider": "codex",
+  "providerVersion": "synthetic-1",
+  "events": [
+    {
+      "id": "e0",
+      "order": 0,
+      "source": {
+        "segment": 1,
+        "line": 1
+      },
+      "kind": "message",
+      "speaker": "assistant",
+      "text": "Test the boundary."
+    },
+    {
+      "id": "e1",
+      "order": 1,
+      "source": {
+        "segment": 2,
+        "line": 1
+      },
+      "kind": "message",
+      "speaker": "developer",
+      "text": "I chose a bounded queue.",
+      "parent": "foreign"
+    },
+    {
+      "id": "e2",
+      "order": 2,
+      "source": {
+        "segment": 2,
+        "line": 2
+      },
+      "kind": "tool",
+      "speaker": "tool",
+      "callId": "check",
+      "output": "ok"
+    },
+    {
+      "id": "e3",
+      "order": 3,
+      "source": {
+        "segment": 2,
+        "line": 3
+      },
+      "kind": "gap",
+      "reason": "partial"
+    }
+  ]
+}
