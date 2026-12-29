@@ -1,4 +1,5 @@
 import type {
+  GrowthExcluded,
   GrowthPeriod,
   GrowthPoint,
   GrowthQuery,
@@ -143,7 +144,10 @@ export function Growth({ load, detail }: GrowthProps) {
             </button>
           </p>
         ) : !current ? (
-          <output>{m.growthEmpty}</output>
+          <>
+            <output>{m.growthEmpty}</output>
+            <Exclusions counts={result.excluded} />
+          </>
         ) : (
           <>
             {series.length > 1 && (
@@ -164,6 +168,7 @@ export function Growth({ load, detail }: GrowthProps) {
             )}
             <Results
               key={current.id}
+              groups={series}
               series={current}
               period={query.period}
               visit={visit}
@@ -177,10 +182,12 @@ export function Growth({ load, detail }: GrowthProps) {
 
 function Results({
   series,
+  groups,
   period,
   visit,
 }: {
   series: GrowthSeries;
+  groups: GrowthSeries[];
   period: GrowthQuery["period"];
   visit: (button: HTMLButtonElement, key: Key) => void;
 }) {
@@ -211,7 +218,41 @@ function Results({
       </button>
     );
   }
-  const values = series.periods.map((p) => ({
+  const other = groups
+    .filter((g) => g.id !== series.id)
+    .map((g) => ({ group: g, criteria: differences(series, g) }));
+  const incompatible = new Map<number, Set<Criterion>>();
+  for (const { group, criteria } of other) {
+    for (const p of group.periods) {
+      const i = periodIndex(p.start, period);
+      const reasons = incompatible.get(i) ?? new Set<Criterion>();
+      for (const key of criteria) reasons.add(key);
+      incompatible.set(i, reasons);
+    }
+  }
+  function change(i: number) {
+    const current = values[i],
+      previous = values[i - 1];
+    if (current.value === null) return null;
+    const before = periodIndex(current.start, period) - 1;
+    if (!previous || periodIndex(previous.start, period) !== before) {
+      const reasons = incompatible.get(before);
+      return reasons?.size ? (
+        <details>
+          <summary>{m.runDifferent}</summary>
+          {[...reasons].map((key) => m[key]).join(" · ")}
+        </details>
+      ) : (
+        m.growthGap
+      );
+    }
+    if (previous.value === null) return m.growthUnknown;
+    const delta = current.value - previous.value;
+    if (!delta) return m.growthFlat;
+    if (Math.abs(delta) < 0.001) return delta > 0 ? "+<0.001" : "−<0.001";
+    return (delta > 0 ? "+" : "") + number(delta);
+  }
+  const values = series.periods.map((p, i) => ({
     start: p.start,
     value: score(p),
   }));
@@ -250,19 +291,30 @@ function Results({
       </section>
       {series.periods.length > 0 && (
         <table>
-          <caption>{m.growthTable}</caption>
+          <caption>
+            {m.growthTable}
+            <span className={styles.note}>
+              {period === "week" ? m.growthChangeWeek : m.growthChangeMonth}
+            </span>
+          </caption>
           <thead>
             <tr>
-              <th scope="col">{m.growthStart}</th>
+              <th scope="col">
+                {m.growthStart}{" "}
+                <span className={styles.note}>{m.growthChange}</span>
+              </th>
               <th scope="col">{m.growthSamples}</th>
               <th scope="col">{m.growthMean}</th>
               <th scope="col">{m.sessions}</th>
             </tr>
           </thead>
           <tbody>
-            {series.periods.map((p) => (
+            {series.periods.map((p, i) => (
               <tr key={p.start}>
-                <th scope="row">{date(p.start)}</th>
+                <th scope="row">
+                  {date(p.start)}
+                  <div className={styles.note}>{change(i)}</div>
+                </th>
                 <td>{number(p.count)}</td>
                 <td>{display(p)}</td>
                 <td>
@@ -273,6 +325,49 @@ function Results({
           </tbody>
         </table>
       )}
+      {other.length > 0 && (
+        <section className={styles.card} aria-label={m.growthGroups}>
+          <h2>{m.growthGroups}</h2>
+          <div className={styles.policies}>
+            {groups.map((g, i) => {
+              const reasons = other.find((x) => x.group === g)?.criteria;
+              return (
+                <div key={g.id}>
+                  <strong>
+                    {number(i + 1)} · {g.profile.label} ({g.profile.id}) ·{" "}
+                    {g.profile.version}
+                  </strong>
+                  <p>
+                    {g.model} · {m.growthCoverage} {number(g.coverage * 100)}%
+                  </p>
+                  <p>
+                    {m.growthObserved} ·{" "}
+                    {g.metrics
+                      .filter((a) => a.observed)
+                      .map((a) => a.label)
+                      .join(", ")}
+                  </p>
+                  <p>
+                    {m.growthWeights} ·{" "}
+                    {g.metrics
+                      .map((a) => a.label + " " + number(a.weight))
+                      .join(", ")}
+                  </p>
+                  {reasons ? (
+                    <p>
+                      {m.growthChanged} ·{" "}
+                      {reasons.map((key) => m[key]).join(" · ")}
+                    </p>
+                  ) : (
+                    <strong>{m.selected}</strong>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <Exclusions counts={series.excluded} />
       {series.undated.length > 0 && (
         <section className={styles.card}>
           <h2>
@@ -292,6 +387,68 @@ function Results({
   );
 }
 
+function Exclusions({ counts }: { counts: GrowthExcluded }) {
+  const { m, number } = useLocale();
+  const labels: Record<keyof GrowthExcluded, string> = {
+    ...m.runState,
+    profile: m.growthOtherProfiles,
+    undated: m.growthUndatedRuns,
+    outsideRange: m.growthOutside,
+    rerun: m.growthRerun,
+    incompatible: m.growthIncompatible,
+  };
+  const entries = (Object.keys(counts) as (keyof GrowthExcluded)[]).filter(
+    (key) => counts[key] > 0,
+  );
+  if (!entries.length) return null;
+  return (
+    <section className={styles.card} aria-label={m.growthExcluded}>
+      <h2>{m.growthExcluded}</h2>
+      <p>{m.growthExcludedNote}</p>
+      <dl className={styles.exclusions}>
+        {entries.map((key) => (
+          <div key={key}>
+            <dt>{labels[key]}</dt>
+            <dd>{number(counts[key])}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function differences(a: GrowthSeries, b: GrowthSeries) {
+  const other = new Map(b.metrics.map((metric) => [metric.id, metric]));
+  const changed = {
+    growthProfileId: a.profile.id !== b.profile.id,
+    growthVersion: a.profile.version !== b.profile.version,
+    runModel: a.model !== b.model,
+    growthPrompt: a.promptHash !== b.promptHash,
+    growthConfig: a.configHash !== b.configHash,
+    growthMetrics:
+      a.metrics.length !== b.metrics.length ||
+      a.metrics.some((m) => !other.has(m.id)),
+    growthWeights: a.metrics.some(
+      (m) => other.has(m.id) && other.get(m.id)?.weight !== m.weight,
+    ),
+    growthObserved:
+      a.coverage !== b.coverage ||
+      a.metrics.some(
+        (m) => other.has(m.id) && other.get(m.id)?.observed !== m.observed,
+      ),
+  };
+  return (Object.keys(changed) as (keyof typeof changed)[]).filter(
+    (key) => changed[key],
+  );
+}
+type Criterion = ReturnType<typeof differences>[number];
+function periodIndex(iso: string, period: GrowthQuery["period"]) {
+  const d = new Date(iso);
+  return period === "week"
+    ? Math.floor(d.valueOf() / 604800000)
+    : d.getUTCFullYear() * 12 + d.getUTCMonth();
+}
+
 function Chart({
   values,
   period,
@@ -300,12 +457,7 @@ function Chart({
   period: GrowthQuery["period"];
 }) {
   const { m, date } = useLocale();
-  function index(iso: string) {
-    const d = new Date(iso);
-    return period === "week"
-      ? d.valueOf() / 604800000
-      : d.getUTCFullYear() * 12 + d.getUTCMonth();
-  }
+  const index = (iso: string) => periodIndex(iso, period);
   const first = values[0].start,
     last = values[values.length - 1].start;
   const x = (start: string) =>
