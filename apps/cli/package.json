@@ -1,5 +1,6 @@
 {
-  "name": "@trace-internal/cli",
+  "name": "trace-mentor",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
