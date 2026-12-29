@@ -280,6 +280,7 @@ function Timeline({ replay }: { replay: Replay }) {
         </p>
         <p>
           Segment {event.source.segment} · Line {event.source.line}
+          {event.source.block !== undefined && ` · Block ${event.source.block}`}
           {event.kind === "tool" && ` · Call ID ${event.callId}`}
           {event.source.agent && ` · Agent ${event.source.agent}`}
           {parentUuid && ` · Parent ${parentUuid}`}
