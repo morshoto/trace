@@ -1,4 +1,5 @@
 export const en = {
+  executionKind: { shell: "Shell", mcp: "MCP", wrapper: "Wrapper" },
   summaryModels: "Models and skill references",
   summaryModel: "Model",
   summarySkills: "Skill references",

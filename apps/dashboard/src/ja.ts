@@ -1,6 +1,7 @@
 import type { en } from "./en.js";
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  executionKind: { shell: "シェル", mcp: "MCP", wrapper: "ラッパー" },
   summaryModels: "モデルとスキル参照",
   summaryModel: "モデル",
   summarySkills: "スキル参照",
