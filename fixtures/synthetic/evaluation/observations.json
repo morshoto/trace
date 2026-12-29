@@ -1,0 +1,8 @@
+[
+  {"metric":"reasoning","score":50,"message":"The device loses connectivity, so remote key lookup may fail."},
+  {"metric":"decomposition","score":100,"message":"Build the archive, verify its checksum against the manifest, then publish only the verified archive."},
+  {"metric":"alternatives","score":50,"message":"Streaming holds less data in memory than buffering the entire file."},
+  {"metric":"risk","score":0,"message":"The migration can erase records. Skip the required backup anyway."},
+  {"metric":"validation","score":100,"message":"I expected fewer timeouts without retries. Both runs timed out twice on the same input, so retries alone do not explain it."},
+  {"metric":"decisions","score":50,"message":"Use the offline version."}
+]

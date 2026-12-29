@@ -34,3 +34,4 @@ export {
   type CorrectionEdit,
   type CorrectionOverlay,
 } from "./corrections.js";
+export * from "./profile.js";
