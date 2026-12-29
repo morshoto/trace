@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import {
   example,
   differences,
+  flat,
   separated,
   emptyExample,
 } from "../../../qa/growth-example.js";
@@ -244,13 +245,10 @@ test("empty preview contains no completed or undated attempts", async () => {
 
 test("one and three sessions scoring 61.2 remain flat for totals and metrics", async () => {
   const user = userEvent.setup();
-  const value = example({ period: "week" });
+  const value = flat();
   const [first, second] = value.series[0].periods;
-  const scores = [61.2, 61.2, 61.2];
-  second.count = scores.length;
-  first.metrics[0].score = first.total = scores[0];
-  second.metrics[0].score = second.total =
-    scores.reduce((sum, n) => sum + n, 0) / scores.length;
+  expect(first.count).toBe(1);
+  expect(second.count).toBe(3);
   expect(second.total).not.toBe(first.total);
   render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
   const rows = within(await screen.findByRole("table")).getAllByRole("row");

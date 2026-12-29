@@ -254,7 +254,13 @@ function Results({
     }
     if (previous.value === null) return m.growthUnknown;
     const delta = current.value - previous.value;
-    if (!delta) return m.growthFlat;
+    // Period means sum nonnegative scores before division. Allow for the
+    // rounding accumulated by each sum without imposing a display threshold.
+    const noise =
+      Number.EPSILON *
+      (Math.abs(current.value) * series.periods[i].count +
+        Math.abs(previous.value) * series.periods[i - 1].count);
+    if (Math.abs(delta) <= noise) return m.growthFlat;
     return (delta > 0 ? "+" : "") + scoreLabel(delta);
   }
   const values = series.periods.map((p) => ({

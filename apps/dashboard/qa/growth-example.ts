@@ -146,11 +146,17 @@ export function separated(
 
 export function flat() {
   const value = example({ period: "week" });
-  const current = value.series[0].periods[2];
-  current.total = 50;
-  current.points[0].total = 50;
-  current.points[0].metrics[0].score = 50;
-  current.metrics[0].score = 50;
+  const [first, second] = value.series[0].periods;
+  second.points.push(point("cedar", 61.2, second.start));
+  for (const row of [first, second]) {
+    for (const p of row.points) {
+      p.total = 61.2;
+      p.metrics[0].score = 61.2;
+    }
+    row.count = row.points.length;
+    row.total = row.points.reduce((sum, p) => sum + p.total, 0) / row.count;
+    row.metrics[0].score = row.total;
+  }
   return value;
 }
 
