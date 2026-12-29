@@ -1,27 +1,108 @@
 .page {
-  .bar {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem;color:var(--muted);font-size:.9rem}
-  .grid {display:grid;grid-template-columns:minmax(15rem,1fr) minmax(0,2fr);gap:var(--space)}
-  h2 span {color:var(--muted);font-weight:400;padding-inline-start:.4rem}
-  ol {list-style:none;padding:0;margin:0}
-  .list {margin-top:.8rem;display:grid;gap:.5rem}
-  .list button {text-align:start;display:grid;width:100%;gap:.35rem;padding:.85rem 1rem}
-  .list strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-  .list button[aria-current] {box-shadow:inset 3px 0 var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
-  .list span,small {color:var(--muted);font-size:.85rem}
-  article {border:var(--border);border-radius:1rem;background:var(--surface)}
-  article>div {padding:clamp(1rem,2vw,1.5rem)}
-  article>div+div {border-top:var(--border)}
-  h3 {color:var(--muted);font-size:.85rem;margin:0 0 .45rem}
-  p,h2,.options span {white-space:pre-wrap}
-  article p+div, article div+div h3 {margin-top:.75rem}
-  .options {display:grid;gap:.45rem;margin-top:1rem}
-  .options li {padding:.55rem .8rem;border:var(--border);border-radius:.55rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-  .options strong {font-size:.85rem;color:var(--accent)}
-  .options li:has(strong) {border-color:var(--accent)}
-  @media(max-width:42rem){
-    .grid {grid-template-columns:minmax(0,1fr)}
-    .list {display:flex;overflow-x:auto;padding:.45rem;margin:.25rem -.45rem}
-    .list li {flex:0 0 10rem}
-    .list button {height:100%}
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+    gap: var(--space);
+  }
+  h2 span {
+    color: var(--muted);
+    font-weight: 400;
+    padding-inline-start: 0.4rem;
+  }
+  ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .list {
+    margin-top: 0.8rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .list button {
+    text-align: start;
+    display: grid;
+    width: 100%;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+  }
+  .list strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .list b {
+    color: var(--muted);
+    margin-inline-end: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  .list button[aria-current] {
+    box-shadow: inset 3px 0 var(--accent);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
+  .list span, small {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  article {
+    border: var(--border);
+    border-radius: 1rem;
+    background: var(--surface);
+  }
+  article > div {
+    padding: clamp(1rem, 2vw, 1.5rem);
+  }
+  article > div + div { border-top: var(--border); }
+  h3 {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0 0 0.45rem;
+  }
+  p, h2, .options span { white-space: pre-wrap; }
+  article p + div, article div + div h3 { margin-top: 0.75rem; }
+  .options {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 1rem;
+  }
+  .options li {
+    padding: 0.55rem 0.8rem;
+    border: var(--border);
+    border-radius: 0.55rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .options strong {
+    font-size: 0.85rem;
+    color: var(--accent);
+  }
+  .options li:has(strong) { border-color: var(--accent); }
+  @media (max-width: 42rem) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .list {
+      display: flex;
+      overflow-x: auto;
+      padding: 0.45rem;
+      margin: 0.25rem -0.45rem;
+      scroll-snap-type: x proximity;
+    }
+    .list li { flex: 0 0 11.5rem; scroll-snap-align: center; }
+    .list button { height: 100%; }
   }
 }

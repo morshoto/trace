@@ -114,6 +114,7 @@ function ScopedDetail({
       </button>
       {open && typeof state !== "string" && (
         <button
+          className="review-trigger"
           type="button"
           onClick={() => {
             const { provider, id, revision } = sessionKey;

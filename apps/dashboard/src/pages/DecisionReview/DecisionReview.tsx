@@ -88,7 +88,9 @@ function Review({ sessionKey, load, back }: DecisionReviewProps) {
                     aria-current={i === selection ? "true" : undefined}
                     onClick={() => select(i)}
                   >
-                    <strong>{item.proposal.text}</strong>
+                    <strong>
+                      <b>{number(i + 1)}</b> {item.proposal.text}
+                    </strong>
                     <span>{m.replyState[item.status]}</span>
                   </button>
                 </li>
