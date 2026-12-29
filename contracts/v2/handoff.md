@@ -15,3 +15,9 @@ Both consumers call capability(session). Reject unsupported malformed, conflicti
 ## Growth v2
 
 Use growth from v2 with {review, activity} copies. Retain v1 growth for historical reads only. Group by profile and version, prompt, configuration, model and sorted weighted coverage mask. Within each series choose the greatest complete run by time, revision then lexical run ID per provider and session. Place it at the latest session revision's last activity, then provider and ID in code unit order. Keep undated points outside ranges. Never use evaluation time as activity.
+
+## Client v2
+
+See client.d.mts for the transport-independent request and result types. createClient returns a deterministic async double for two fixed normal sessions. No server, file discovery or transport. sync returns snapshot size. list returns one key per page, Claude then Codex. Only the returned snapshot2 cursor is valid, repeatable for this fixed snapshot. Restart pagination on invalid input. detail returns activity, capability, progress, last success and consent state. review lists decision IDs. growth uses the v2 series policy.
+
+Scope by provider, ID and revision. Refresh detail on conflict or missing identity. Evaluate uses a unique job per session and exposes running until completion. Poll detail for progress. Later starts supersede earlier work. Cancel by matching job. Discard stale replies. Retry failure with a fresh ID. Failure and cancellation preserve the prior success. A successful evaluation clears selection and advances generation. Preview the fixed decision with an optional edited question. Approve, revoke or export only at the current generation. Never retry disclosure automatically. Denied means no permission. Invalid means malformed request or transition. Errors contain codes alone.

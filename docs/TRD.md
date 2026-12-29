@@ -63,3 +63,7 @@ Use the [PRD budgets](PRD.md). On specified hardware record event count, bytes, 
 For v0.0.4, obtain consent for one disposable local session per provider and record installed versions privately. Disable network inference. Team A records source hashes, syncs twice, checks one list entry per identity, then appends through the provider and resyncs. Verify unchanged originals during each read, no duplicate events, explicit gaps and isolated cache deletion. Team B opens the same session offline when the adapter is available and compares visible ordering and speaker labels against the approved source. Until then use the paired synthetic dashboard for the UI demonstration.
 
 Stop on source mutation, unexpected traffic, disclosure or attribution mismatch. Keep private evidence local. Publish only synthetic reproductions and aggregate pass/fail counts. Recheck AC1 at v0.0.5 and perform the consented AC6 meeting rehearsal before release. See the [delivery sequence](ROADMAP.md).
+
+## Local client v2
+
+Use the [typed client](../contracts/v2/client.d.mts) and [operation semantics](../contracts/v2/handoff.md) for synthetic integration. The SDK owns source decoding. Dashboard code consumes validated projections and scoped results. The double has no persistent endpoint.
