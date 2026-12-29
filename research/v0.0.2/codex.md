@@ -31,3 +31,7 @@ Run `node --test research/v0.0.2/codex*.test.mjs` and `node research/v0.0.2/code
 | One appended file among 1,000 | 1,750 | 20,001 | 20 | 0.031 | 0.038 |
 
 Each repetition creates files, starts an empty Map, populates the remaining 900 entries outside timing and rereads the single known changed file. Times cover read, decode and Map replacement. Nearest-rank p95. OS caches were warm. Discovery, change detection, persistence and process startup are excluded. Both medians fit the provisional budgets for this narrow workload. Validate real versions, larger files and end-to-end indexing before claiming product performance.
+
+## Installed protocol cross-check
+
+With codex-cli 0.180.0, run `codex app-server generate-json-schema --out .trace/schema` and inspect v2/ThreadReadResponse.json. Thread requires id, sessionId, source, cliVersion, modelProvider and turns. Model and parentThreadId are optional. Turn exposes ordered items. ThreadItem distinguishes userMessage, hookPrompt, agentMessage, functionCallOutput and subAgentActivity. This is an alternate protocol for future validation. Its field names and guarantees cannot be projected onto raw JSONL. No live thread was requested.
