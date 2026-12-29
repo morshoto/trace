@@ -138,7 +138,9 @@ export const LongTimeline: Story = {
       await canvas.findByRole("button", { name: /repeated-session/ }),
     );
     await expect(
-      await canvas.findByRole("heading", { name: "10,000 events" }),
+      await canvas.findByRole("heading", {
+        name: /10,000 (events|件のイベント)/,
+      }),
     ).toBeVisible();
   },
 };
@@ -156,7 +158,9 @@ export const ActivityDay: Story = {
     await expect(
       await canvas.findByRole("button", { name: /codex-normal/ }),
     ).toBeVisible();
-    await expect(canvas.getByLabelText("From (UTC)")).toHaveValue("1970-01-02");
+    await expect(
+      canvas.getByLabelText(/From \(UTC\)|開始日（UTC）/),
+    ).toHaveValue("1970-01-02");
   },
 };
 export const ActivityEmpty: Story = {
@@ -172,14 +176,18 @@ export const ToolResult: Story = {
       await canvas.findByRole("button", { name: /shared/ }),
     );
     await userEvent.click(
-      await canvas.findByRole("button", { name: /2 · Tool call/ }),
+      await canvas.findByRole("button", {
+        name: /2 · (Tool call|ツール呼び出し)/,
+      }),
     );
-    await userEvent.click(canvas.getByRole("button", { name: "Go to result" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Go to result|結果へ/ }),
+    );
     await expect(
-      canvas.getByRole("button", { name: /3 · Tool result/ }),
+      canvas.getByRole("button", { name: /3 · (Tool result|ツール結果)/ }),
     ).toHaveFocus();
     await expect(canvas.getByRole("article")).toHaveTextContent(
-      "Block 0 · Call ID pair",
+      /Block 0 · Call ID pair|ブロック 0 · 呼び出し ID pair/,
     );
   },
 };

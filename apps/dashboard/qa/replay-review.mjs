@@ -1,3 +1,4 @@
+const language = process.argv.includes("--japanese") ? "ja" : "en";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -75,6 +76,8 @@ try {
         });
       }
       await live.locator(".theme select").selectOption(theme);
+      await live.locator(".language select").selectOption(language);
+      await live.evaluate(() => window.scrollTo(0, 0));
       for (const [route, id, event] of [
         ["explorer", "pages-sessionexplorer--tool-result", "result"],
         ["overview", "pages-overview--recent-replay", "result_b2"],
@@ -85,7 +88,11 @@ try {
           await live.locator('[data-event="result_b2"]').click();
         else {
           await live.locator('[data-event="use"]').click();
-          await live.getByRole("button", { name: "Go to result" }).click();
+          await live
+            .getByRole("button", {
+              name: language === "ja" ? "結果へ" : "Go to result",
+            })
+            .click();
         }
         // Match the keyboard focus visible after the catalog play function.
         await live.mouse.move(0, 0);
@@ -95,13 +102,16 @@ try {
             "/iframe.html?id=" +
             id +
             "&viewMode=story&globals=theme:" +
-            theme,
+            theme +
+            ";locale:" +
+            language,
         );
         await story.waitForFunction((id) => {
           const status =
             window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyFinished")?.[0];
           return status?.storyId === id && status.status === "success";
         }, id);
+        assert.equal((await pageProof(live)).language, language);
         assert.deepEqual(await pageProof(story), await pageProof(live));
         assert.equal(
           await story.locator("main").innerText(),
@@ -144,7 +154,7 @@ try {
   assert.deepEqual(unexpected, []);
   await writeFile(
     resolve(dir, "review.json"),
-    JSON.stringify({ sha, results }, null, 2),
+    JSON.stringify({ sha, results, language }, null, 2),
   );
   console.log(
     "Review candidates only",

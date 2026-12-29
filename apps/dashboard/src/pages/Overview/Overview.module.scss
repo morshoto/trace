@@ -72,3 +72,5 @@
     gap: 0.375rem 0.625rem;
   }
 }
+
+.indexed:lang(ja) :global(.totals) dt { text-wrap: balance; line-break: strict; }
