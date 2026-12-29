@@ -1,0 +1,10 @@
+# tagpr configuration
+# https://github.com/Songmu/tagpr
+[tagpr]
+	vPrefix = true
+	releaseBranch = main
+	release = draft
+	changelog = true
+	majorLabels = major
+	minorLabels = minor
+	versionFile = package.json,plugins/framekit/.codex-plugin/plugin.json

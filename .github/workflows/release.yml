@@ -1,0 +1,589 @@
+name: Release
+run-name: ${{ inputs.caller_run_id && format('Recovery {0} {1} caller {2}', inputs.mode, inputs.release_tag, inputs.caller_run_id) || inputs.release_tag && format('Release {0}', inputs.release_tag) || 'Resume pending release' }}
+
+on:
+    workflow_dispatch:
+        inputs:
+            release_tag:
+                description: Automatic tagpr target. Leave blank to resume the sole pending draft.
+                required: false
+                type: string
+            mode:
+                description: Delegated recovery mode. Leave blank for the regular release.
+                type: string
+                default: ''
+            expected_sha:
+                description: Pin target commit for delegated recovery
+                type: string
+                default: ''
+            attach_mcpb:
+                description: Authorize Claude bundle distribution for this explicit full release tag after Desktop QA
+                type: boolean
+                default: false
+            confirm_publish:
+                description: Authorize publication of a verified missing package
+                type: boolean
+                default: false
+            reason:
+                description: Reason for publication
+                type: string
+                required: true
+            caller_run_id:
+                description: Linked manual recovery workflow
+                type: string
+                default: ''
+
+# Serializing across tags also protects latest during older-version recovery.
+concurrency:
+    group: framekit-npm-deployments
+    queue: max
+
+permissions:
+    contents: read
+
+jobs:
+    reject-untrusted:
+        if: github.ref != 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions: {}
+        steps:
+            - run: exit 1
+
+    resolve:
+        if: github.ref == 'refs/heads/main'
+        name: Resolve release target
+        # GitHub only lists unpublished drafts for callers with push access.
+        # This job runs trusted main code only and never executes the candidate.
+        permissions:
+            contents: write
+        runs-on: ubuntu-latest
+        outputs:
+            scope: ${{ steps.target.outputs.scope }}
+            tag: ${{ steps.target.outputs.tag }}
+            sha: ${{ steps.target.outputs.sha }}
+            id: ${{ steps.target.outputs.id }}
+            recovery: ${{ steps.target.outputs.recovery }}
+            draft: ${{ steps.target.outputs.draft }}
+            notes: ${{ steps.target.outputs.notes }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - id: target
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  DISPATCH_INPUTS: ${{ toJSON(inputs) }}
+              run: node .github/release/target.mjs
+
+    swift-release-scan:
+        needs: resolve
+        uses: ./.github/workflows/codeql.yml
+        permissions:
+            contents: read
+            actions: read
+            pull-requests: read
+            security-events: write
+        with:
+            swift_only: true
+            scan_ref: refs/tags/${{ needs.resolve.outputs.tag }}
+            scan_sha: ${{ needs.resolve.outputs.sha }}
+
+    swift-release-gate:
+        needs: [resolve, swift-release-scan]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            security-events: read
+        steps:
+            - name: Check out trusted policy
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check release Swift findings
+              run: node .github/codeql/verify-release-policy.mjs
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+                  RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+
+    build-package:
+        name: Build npm tarball
+        needs: resolve
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: candidate
+        env:
+            RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        steps:
+            - name: Check out release workflow source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check out candidate SHA
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ needs.resolve.outputs.sha }}
+                  path: candidate
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: ./.github/action/setup
+              with:
+                  node-version: '24.23.0'
+                  working-directory: candidate
+            - name: Build release package
+              run: pnpm run build:package
+            - name: Check Claude Desktop bundle
+              if: inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag && needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              run: node scripts/mcpb/check.mjs "$RUNNER_TEMP/mcpb"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              if: inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag && needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              with:
+                  name: candidate-mcpb-${{ needs.resolve.outputs.sha }}
+                  path: ${{ runner.temp }}/mcpb/
+                  if-no-files-found: error
+                  overwrite: true
+            - name: Pack candidate and record its source SHA in npm metadata
+              env:
+                  RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+              run: |
+                  set -euo pipefail
+                  pack_dir="$(mktemp -d)"
+                  cp package.json "$pack_dir/package.json"
+                  trap 'cp "$pack_dir/package.json" package.json' EXIT
+                  npm pkg set "gitHead=$RELEASE_SHA"
+                  packed="$(npm pack --ignore-scripts --pack-destination "$pack_dir")"
+                  mv "$pack_dir/$packed" "$RUNNER_TEMP/candidate.tgz"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  name: candidate-npm-${{ needs.resolve.outputs.sha }}
+                  path: ${{ runner.temp }}/candidate.tgz
+                  if-no-files-found: error
+                  overwrite: true
+
+    check-package:
+        name: Check npm tarball and candidate
+        needs: [resolve, build-package]
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: candidate
+        env:
+            RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        steps:
+            - name: Check out release workflow source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check out candidate SHA
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ needs.resolve.outputs.sha }}
+                  path: candidate
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: ./.github/action/setup
+              with:
+                  node-version: '24.23.0'
+                  working-directory: candidate
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              with:
+                  name: candidate-npm-${{ needs.resolve.outputs.sha }}
+                  path: ${{ runner.temp }}/npm
+            - uses: ./.github/action/setup-ffmpeg
+            - name: Verify packaged npm installation
+              run: |
+                  set -euo pipefail
+                  smoke_dir="$(mktemp -d)"
+                  npm install --prefix "$smoke_dir" --no-audit --no-fund "$RUNNER_TEMP/npm/candidate.tgz"
+                  export MCP_ENTRY="$smoke_dir/node_modules/@morshoto/framekit/dist-package/apps/mcp-server/src/main.js"
+                  export FRAMEKIT_SMOKE_HOME="$smoke_dir"
+                  node --input-type=module <<'EOF'
+                  import assert from 'node:assert/strict';
+                  import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+                  import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+                  const client = new Client({ name: 'release-tarball-check', version: '1.0.0' });
+                  const transport = new StdioClientTransport({
+                    command: process.execPath,
+                    args: [process.env.MCP_ENTRY],
+                    cwd: process.env.FRAMEKIT_SMOKE_HOME,
+                    env: { HOME: process.env.FRAMEKIT_SMOKE_HOME, FRAMEKIT_EDITOR: 'fixture' },
+                  });
+                  try {
+                    await client.connect(transport, { timeout: 30000 });
+                    assert.equal(client.getServerVersion()?.version, process.env.RELEASE_TAG.slice(1));
+                    const { tools } = await client.listTools({}, { timeout: 30000 });
+                    assert.ok(tools.some(({ name }) => name === 'connection.status'));
+                  } finally {
+                    await client.close();
+                  }
+                  EOF
+                  tar -xzf "$RUNNER_TEMP/npm/candidate.tgz" --strip-components=1 package/dist-package
+            - name: Validate release package
+              env:
+                  GITHUB_REPOSITORY: ${{ github.repository }}
+              run: node scripts/validate-release-contract.mjs
+            - name: Validate MCP server version
+              run: node scripts/validate-mcp-server-version.mjs
+            - name: Validate package and plugin alignment
+              run: pnpm run test:codex-plugin
+            - name: Verify artifact-first headless workflows
+              env:
+                  FRAMEKIT_TEST_MCP_ENTRYPOINT: ${{ github.workspace }}/candidate/dist-package/apps/mcp-server/src/main.js
+              run: pnpm run test:headless
+            - name: Run release gate
+              run: pnpm run release-gate --output-dir artifacts/release-gate/${{ github.run_id }}
+            - name: Upload release gate evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  name: release-gate-${{ github.run_id }}
+                  path: candidate/artifacts/release-gate/${{ github.run_id }}
+                  overwrite: true
+
+    build-native:
+        name: Package signed native assets
+        if: needs.resolve.outputs.scope == 'full'
+        needs: [resolve, swift-release-gate]
+        runs-on: [self-hosted, macOS, framekit-release]
+        timeout-minutes: 60
+        concurrency:
+            group: release-native-signing
+            queue: max
+        defaults:
+            run:
+                working-directory: candidate
+        env:
+            GH_TOKEN: ${{ github.token }}
+            RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+            RELEASE_ID: ${{ needs.resolve.outputs.id }}
+        steps:
+            - name: Check out release workflow source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check out candidate SHA
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ needs.resolve.outputs.sha }}
+                  path: candidate
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 24.23.0
+            - name: Build or reuse signed native archive and verify it
+              env:
+                  FRAMEKIT_CODESIGN_IDENTITY: ${{ secrets.FRAMEKIT_CODESIGN_IDENTITY }}
+                  FRAMEKIT_NOTARY_PROFILE: ${{ vars.FRAMEKIT_NOTARY_PROFILE }}
+                  RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+              run: |
+                  set -euo pipefail
+                  : "${FRAMEKIT_CODESIGN_IDENTITY:?Developer ID signing identity required}"
+                  export FRAMEKIT_RELEASE_VERSION="${RELEASE_TAG#v}"
+                  export FRAMEKIT_RELEASE_DIR="$(mktemp -d "$RUNNER_TEMP/framekit-native.XXXXXX")"
+                  archive="$FRAMEKIT_RELEASE_DIR/FramekitFinalCutWorkflow-$FRAMEKIT_RELEASE_VERSION.zip"
+                  node ../.github/release/artifacts.mjs prepare "$FRAMEKIT_RELEASE_DIR" "$FRAMEKIT_RELEASE_DIR"
+                  if [ ! -f "$archive" ]; then
+                    : "${FRAMEKIT_NOTARY_PROFILE:?Notarization profile required}"
+                    bash scripts/package-final-cut-release.sh
+                  fi
+                  node ../.github/release/artifacts.mjs ensure-checksum "$archive"
+                  bash ../.github/release/check-native.sh "$archive" "$FRAMEKIT_RELEASE_VERSION" "$RELEASE_SHA" "$FRAMEKIT_CODESIGN_IDENTITY"
+                  echo "FRAMEKIT_RELEASE_DIR=$FRAMEKIT_RELEASE_DIR" >> "$GITHUB_ENV"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  name: candidate-native-${{ needs.resolve.outputs.sha }}
+                  path: ${{ env.FRAMEKIT_RELEASE_DIR }}/FramekitFinalCutWorkflow-*
+                  if-no-files-found: error
+                  overwrite: true
+
+    attest-archives:
+        name: Bind authorized archives to the release commit
+        needs: [resolve, check-package, build-native]
+        if: needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            id-token: write
+            attestations: write
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              with:
+                  name: candidate-native-${{ needs.resolve.outputs.sha }}
+                  path: native
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              if: inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag && needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              with:
+                  name: candidate-mcpb-${{ needs.resolve.outputs.sha }}
+                  path: mcpb
+            - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+              with:
+                  subject-path: |
+                      native/*.zip
+                      mcpb/*.mcpb
+                  predicate-type: https://github.com/morshoto/framekit/release/v1
+                  predicate: >-
+                      {"repository":"morshoto/framekit","tag":"${{ needs.resolve.outputs.tag }}","commit":"${{ needs.resolve.outputs.sha }}"}
+                  create-storage-record: false
+
+    deploy:
+        name: Deploy checked release assets
+        needs: [resolve, check-package, build-native, swift-release-gate, attest-archives]
+        if: >-
+            !cancelled() && needs.resolve.result == 'success' &&
+            needs.check-package.result == 'success' && needs.swift-release-gate.result == 'success' &&
+            ((needs.resolve.outputs.scope == 'full' && needs.build-native.result == 'success' &&
+              (inputs.mode == 'publish-npm' || needs.attest-archives.result == 'success')) ||
+             (needs.resolve.outputs.scope == 'artifact-only' && needs.build-native.result == 'skipped'))
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        concurrency:
+            group: release-${{ needs.resolve.outputs.tag }}
+            queue: max
+        permissions:
+            contents: write
+            id-token: write
+            statuses: write
+            attestations: read
+        outputs:
+            npm: ${{ steps.verify.outputs.npm || steps.plan.outputs.npm }}
+            integrity: ${{ steps.verify.outputs.integrity || steps.plan.outputs.integrity }}
+            provenance: ${{ steps.verify.outputs.provenance || steps.plan.outputs.provenance }}
+            assets: ${{ steps.asset-check.outputs.assets }}
+            attempts: ${{ steps.verify.outputs.attempts || steps.plan.outputs.attempts }}
+            failure_code: ${{ steps.verify.outputs.failure_code || steps.plan.outputs.failure_code }}
+        defaults:
+            run:
+                working-directory: candidate
+        env:
+            RELEASE_SCOPE: ${{ needs.resolve.outputs.scope }}
+            RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+            GH_TOKEN: ${{ github.token }}
+            RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+            RELEASE_ID: ${{ needs.resolve.outputs.id }}
+        steps:
+            - name: Check out release workflow source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check out candidate SHA
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ needs.resolve.outputs.sha }}
+                  path: candidate
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: ./.github/action/setup
+              with:
+                  node-version: '24.23.0'
+                  working-directory: candidate
+                  registry-url: https://registry.npmjs.org
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              with:
+                  name: candidate-npm-${{ needs.resolve.outputs.sha }}
+                  path: ${{ runner.temp }}/npm
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              if: needs.resolve.outputs.scope == 'full'
+              with:
+                  name: candidate-native-${{ needs.resolve.outputs.sha }}
+                  path: ${{ runner.temp }}/native
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              if: inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag && needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              with:
+                  name: candidate-mcpb-${{ needs.resolve.outputs.sha }}
+                  path: ${{ runner.temp }}/mcpb
+            - name: Set up npm Trusted Publishing
+              run: npm install --global npm@11.5.1
+            - name: Confirm the remote tag still names the checked SHA
+              env:
+                  RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+              run: node ../.github/release/artifacts.mjs verify-tag "$RELEASE_TAG" "$RELEASE_SHA"
+            - name: Validate candidate scope and draft before npm publication
+              id: asset-check
+              env:
+                  AUTHORIZED_RECOVERY: ${{ needs.resolve.outputs.recovery }}
+              run: node ../.github/release/scope.mjs candidate "$RUNNER_TEMP/npm/candidate.tgz"
+            - name: Decide and reserve at most one npm write
+              id: plan
+              env:
+                  CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+                  ALLOW_ABSENCE: ${{ steps.asset-check.outputs.allow_absence }}
+                  NPM_LIFECYCLE_TOKEN: ${{ secrets.NPM_LIFECYCLE_TOKEN }}
+              run: node ../.github/release/publication.mjs plan "$RUNNER_TEMP/npm/candidate.tgz"
+            - name: Publish npm package
+              if: steps.plan.outputs.dist_tag != ''
+              env:
+                  DIST_TAG: ${{ steps.plan.outputs.dist_tag }}
+              run: |
+                  # A lost response can still be a successful write. Verify without retrying.
+                  npm publish --access public --provenance --fetch-retries=0 --tag "$DIST_TAG" "$RUNNER_TEMP/npm/candidate.tgz" >/dev/null 2>&1 || echo "Confirming npm write through independent registry readback."
+            - name: Verify npm publication
+              id: verify
+              env:
+                  NPM_LIFECYCLE_TOKEN: ${{ secrets.NPM_LIFECYCLE_TOKEN }}
+              run: node ../.github/release/publication.mjs verify "$RUNNER_TEMP/npm/candidate.tgz"
+            - name: Verify clean published Codex MCP installation
+              env:
+                  FRAMEKIT_CLEAN_CLIENT: codex
+                  FRAMEKIT_CLEAN_MCP_EVIDENCE_OUTPUT: artifacts/release-candidate/clean-mcp-clients.json
+                  RELEASE_COMMIT: ${{ needs.resolve.outputs.sha }}
+              run: pnpm run test:clean-mcp-clients
+            - name: Attach checked native assets to draft
+              if: needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              run: node ../.github/release/artifacts.mjs attach "$RUNNER_TEMP/native" "$(mktemp -d)"
+            - name: Attach authorized Claude Desktop bundle and checksum
+              if: inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag && needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              run: node ../.github/release/artifacts.mjs mcpb-attach "$RUNNER_TEMP/mcpb" "$(mktemp -d)"
+            - name: Publish GitHub release
+              if: inputs.mode != 'publish-npm'
+              env:
+                  RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+              run: |
+                  set -euo pipefail
+                  node ../.github/release/artifacts.mjs verify-tag "$RELEASE_TAG" "$RELEASE_SHA"
+                  node ../.github/release/scope.mjs
+                  endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+                  if [ "$(gh api "$endpoint" --jq .draft)" = true ]; then
+                    gh api --method PATCH "$endpoint" \
+                      -f tag_name="$RELEASE_TAG" -F draft=false --silent
+                  fi
+            - name: Verify published Claude Desktop bundle and checksum
+              if: inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag && needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              run: node ../.github/release/artifacts.mjs mcpb-public "$RUNNER_TEMP/mcpb" "$(mktemp -d)"
+            - name: Verify public distribution scope
+              if: inputs.mode != 'publish-npm'
+              run: node ../.github/release/scope.mjs public
+            - name: Verify public native archive and checksum
+              if: needs.resolve.outputs.scope == 'full' && inputs.mode != 'publish-npm'
+              run: node ../.github/release/artifacts.mjs public "$RUNNER_TEMP/native" "$(mktemp -d)"
+            - name: Authenticate independently downloaded release archives
+              if: inputs.mode != 'publish-npm' && needs.resolve.outputs.scope == 'full'
+              env:
+                  VERIFY_MCPB: ${{ inputs.attach_mcpb && inputs.release_tag == needs.resolve.outputs.tag }}
+              run: node ../.github/release/verify-archive.mjs "$VERIFY_MCPB"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  name: clean-mcp-clients-${{ needs.resolve.outputs.tag }}
+                  path: candidate/artifacts/release-candidate/clean-mcp-clients.json
+                  if-no-files-found: error
+                  overwrite: true
+
+    verify-provenance:
+        name: Verify complete release provenance
+        needs: [resolve, deploy]
+        if: "!cancelled() && inputs.mode != 'publish-npm' && needs.deploy.result == 'success'"
+        runs-on: ubuntu-latest
+        permissions:
+            actions: read
+            contents: read
+        steps:
+            - name: Check out release workflow source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check out candidate SHA
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ needs.resolve.outputs.sha }}
+                  path: candidate
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: ./.github/action/setup
+              with:
+                  node-version: '24.23.0'
+            - name: Verify complete release provenance
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+                  FRAMEKIT_RELEASE_SOURCE: ${{ github.workspace }}/candidate
+                  FRAMEKIT_RELEASE_EVIDENCE_RUN_ID: ${{ github.run_id }}
+                  RELEASE_PROVENANCE_OUTPUT_DIR: artifacts/release-provenance/${{ github.run_id }}
+              run: pnpm run verify-release-provenance
+            - name: Upload provenance evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  name: release-provenance-${{ github.run_id }}
+                  path: artifacts/release-provenance/${{ github.run_id }}
+                  if-no-files-found: error
+                  overwrite: true
+
+    registry-sync:
+      needs: [resolve, verify-provenance]
+      if: "!cancelled() && github.ref == 'refs/heads/main' && needs.verify-provenance.result == 'success'"
+      continue-on-error: true
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      permissions:
+        contents: read
+        id-token: write
+      concurrency:
+        group: framekit-mcp-registry
+        queue: max
+      steps:
+        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+          with:
+            ref: ${{ github.sha }}
+            fetch-depth: 0
+            persist-credentials: false
+        - name: Check MCP Registry and report readback
+          env:
+            GH_TOKEN: ${{ github.token }}
+            MODE: release
+            APPROVED_TARGET: ${{ vars.MCP_REGISTRY_APPROVED_TARGET }}
+            RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+            EXPECTED_SHA: ${{ needs.resolve.outputs.sha }}
+          run: node .github/release/mcp-recovery.mjs
+
+    dispatch-report:
+        name: Start independent milestone report
+        needs: [resolve, verify-provenance]
+        if: "!cancelled() && needs.verify-provenance.result == 'success' && endsWith(needs.resolve.outputs.tag, '.0')"
+        continue-on-error: true
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+              run: gh workflow run release-report.yml --ref main --repo "$GITHUB_REPOSITORY" -f release_tag="$RELEASE_TAG"
+
+    recovery-report:
+      name: Report release recovery evidence
+      if: always()
+      needs: [resolve, swift-release-gate, build-package, check-package, build-native, deploy, verify-provenance]
+      runs-on: ubuntu-latest
+      timeout-minutes: 5
+      permissions:
+        contents: read
+      steps:
+        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+          with:
+            ref: ${{ github.ref == 'refs/heads/main' && github.sha || 'refs/heads/main' }}
+            persist-credentials: false
+        - name: Write sanitized release diagnostics
+          env:
+              RELEASE_TAG: ${{ needs.resolve.outputs.tag || inputs.release_tag }}
+              RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+              RELEASE_SCOPE: ${{ needs.resolve.outputs.scope }}
+              MODE: ${{ inputs.mode || 'automatic' }}
+              STAGE: ${{ needs.resolve.result != 'success' && 'resolve' || needs.deploy.result == 'skipped' && 'checks' || needs.deploy.result != 'success' && 'deploy' || needs.verify-provenance.result == 'failure' && 'verify' || 'complete' }}
+              OUTCOME: ${{ contains(needs.*.result, 'cancelled') && 'cancelled' || needs.resolve.result != 'success' && 'blocked' || needs.deploy.result != 'success' && 'failure' || needs.verify-provenance.result != 'success' && inputs.mode != 'publish-npm' && 'failure' || 'success' }}
+              FAILURE_CODE: ${{ needs.deploy.outputs.failure_code || needs.resolve.result != 'success' && 'TARGET_FAILED' || needs.deploy.result == 'skipped' && 'CHECKS_FAILED' || needs.deploy.result == 'failure' && 'DEPLOY_FAILED' || needs.verify-provenance.result == 'failure' && 'VERIFICATION_FAILED' || '' }}
+              LINKED_RUN_ID: ${{ inputs.caller_run_id }}
+              DRAFT: ${{ needs.resolve.outputs.draft }}
+              NOTES: ${{ needs.resolve.outputs.notes }}
+              NPM: ${{ needs.deploy.outputs.npm }}
+              INTEGRITY: ${{ needs.deploy.outputs.integrity }}
+              PROVENANCE: ${{ needs.deploy.outputs.provenance }}
+              ASSETS: ${{ needs.deploy.outputs.assets }}
+              ATTEMPTS: ${{ needs.deploy.outputs.attempts }}
+          run: node .github/release/recovery-report.mjs
+        - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+          with:
+            name: release-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+            path: release-recovery.json
+            if-no-files-found: error
