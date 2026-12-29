@@ -343,5 +343,12 @@ test("a different job completing first never becomes the confirmed result", asyn
   await user.click(await screen.findByRole("button", { name: "Evaluate" }));
   await user.click(screen.getByRole("button", { name: "Run evaluation" }));
   await screen.findByText("Evaluation complete.");
-  expect(screen.queryByText(/Foreign winner/)).toBeNull();
+  const applied = screen.getByText(/^Applied ·/);
+  expect(applied.getAttribute("data-applied")).toBe(f.view.reports[0].id);
+  expect(applied.textContent).not.toContain("Foreign winner");
+  expect(
+    screen
+      .getByRole("button", { name: /Foreign winner/ })
+      .getAttribute("aria-pressed"),
+  ).toBe("false");
 });
