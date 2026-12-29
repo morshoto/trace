@@ -1,0 +1,129 @@
+.activity {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: 1rem;
+  padding: var(--space);
+  margin-bottom: 1rem;
+}
+.preview-title,
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.preview-title span,
+.period,
+.note,
+.totals dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.preview-title span {
+  border: var(--border);
+  border-radius: 2rem;
+  padding: 0.2rem 0.7rem;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: var(--border);
+  margin: 1.5rem 0;
+  padding: 1.25rem 0;
+  gap: 0.5rem;
+}
+.totals dd {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.period output {
+  color: var(--accent);
+  font-weight: 550;
+}
+.plot {
+  display: flex;
+  gap: clamp(0.25rem, 1.5vw, 1rem);
+  height: 15rem;
+  align-items: stretch;
+  background: repeating-linear-gradient(
+    to top,
+    var(--line) 0 1px,
+    transparent 1px 25%
+  );
+  margin: 1rem 0 2.5rem;
+  overflow-x: auto;
+  padding: 0 0.4rem 1.8rem;
+}
+.plot button {
+  height: 100%;
+  flex: 1 0 1.7rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  background: transparent;
+  border: none;
+  position: relative;
+  padding: 0;
+  font-size: 0.8rem;
+  border-radius: 0;
+}
+.plot button:focus-visible {
+  outline-offset: -3px;
+}
+.bar {
+  position: relative;
+  width: 85%;
+  max-width: 2.8rem;
+  background: var(--chart);
+  border-radius: 0.35rem 0.35rem 0 0;
+}
+.bar span {
+  position: absolute;
+  inset: -1.5rem 0 auto;
+}
+.date {
+  position: absolute;
+  bottom: -1.6rem;
+  color: var(--muted);
+}
+.plot button[aria-pressed="true"] .date {
+  text-decoration: underline;
+  text-underline-offset: 0.15rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.plot button:hover .bar,
+.plot button[aria-pressed="true"] .bar {
+  background: var(--accent);
+}
+.activity summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+.activity table {
+  text-align: left;
+  width: 100%;
+  font-size: 0.875rem;
+}
+.activity th,
+.activity td {
+  border-bottom: var(--border);
+  padding: 0.4rem 0;
+}
+.note {
+  margin-top: 1rem;
+}
+@media (max-width: 34rem) {
+  .totals dt {
+    font-size: 0.78rem;
+    min-height: 3em;
+  }
+  .plot {
+    margin-bottom: 1rem;
+  }
+}
