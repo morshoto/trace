@@ -22,6 +22,7 @@ if (!root) throw new Error("Dashboard root missing");
 document.documentElement.dataset.theme = readPreference();
 const host = window as Window & {
   traceRequest?: Send;
+  traceWrite?: LocalClient["writeShare"];
   tracePresent?: (
     key: import("@trace-internal/sdk").Key,
     receipt: import("@trace-internal/sdk").ShareReceipt,
@@ -33,6 +34,7 @@ const host = window as Window & {
 const send = host.traceRequest;
 if (send)
   host.traceLocal = {
+    writeShare: host.traceWrite,
     present:
       host.tracePresent &&
       ((key, receipt) =>

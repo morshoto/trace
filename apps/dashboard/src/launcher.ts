@@ -1,3 +1,9 @@
+import {
+  bindSaveDialog,
+  chooseDestination,
+  type DestinationPicker,
+} from "./save-dialog.js";
+import type { FileRequest } from "./export-file.js";
 import { bindPresentation } from "./presentation-window.js";
 import { languageSetting } from "./language-setting.js";
 import { Worker } from "node:worker_threads";
@@ -52,13 +58,15 @@ export async function startWorker(
       reject(Error("Worker unavailable"));
     });
   });
-  function request(input: Request): Promise<Response> {
+  function send(
+    message: { input: Request } | { file: FileRequest },
+  ): Promise<Response> {
     if (closing) return Promise.resolve(stale);
     return new Promise((resolve) => {
       const id = ++sequence;
       pending.set(id, resolve);
       try {
-        worker.postMessage({ id, input });
+        worker.postMessage({ id, ...message });
       } catch {
         pending.delete(id);
         resolve({ ok: false, error: "invalid" });
@@ -66,7 +74,8 @@ export async function startWorker(
     });
   }
   return {
-    request,
+    request: (input: Request) => send({ input }),
+    file: async (file: FileRequest) => ({ ok: (await send({ file })).ok }),
     close,
     stopped,
     revoke: () => {
@@ -82,6 +91,7 @@ export async function openDashboard(
   root: string,
   headless = false,
   profileFile?: string,
+  picker: DestinationPicker = headless ? async () => null : chooseDestination,
 ) {
   const worker = await startWorker(cache, root, profileFile);
   let browser: Browser | undefined;
@@ -135,6 +145,7 @@ export async function openDashboard(
       });
     });
     const page = await context.newPage();
+    const cancelSave = await bindSaveDialog(page, worker, picker);
     const clearPresentation = await bindPresentation(browser, page, worker);
     await page.exposeBinding("traceLanguage", ({ frame }, value: unknown) => {
       if (
@@ -153,8 +164,10 @@ export async function openDashboard(
         (input?.op === "share" && input.action?.type !== "present") ||
         input?.op === "correct" ||
         input?.op === "edit-briefing"
-      )
+      ) {
+        cancelSave();
         void clearPresentation();
+      }
       return worker.request(input);
     });
     const closed = Promise.race([

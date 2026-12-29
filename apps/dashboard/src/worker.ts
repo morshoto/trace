@@ -1,3 +1,4 @@
+import { fileRequest, type FileRequest } from "./export-file.js";
 import { shareWorker } from "./share-worker.js";
 import { evaluationWorker } from "./evaluation-worker.js";
 import { reviewSession } from "./review-worker.js";
@@ -61,10 +62,20 @@ async function privateDraft(key: Key, edit?: BriefingEdit) {
     } as const;
   }
 }
-type Incoming = { id: number; input: Request } | { revoke: true };
+type Incoming =
+  | { id: number; file: FileRequest }
+  | { id: number; input: Request }
+  | { revoke: true };
 port.on("message", async (message: Incoming) => {
   if ("revoke" in message) {
     gate.revoke();
+    return;
+  }
+  if ("file" in message) {
+    port.postMessage({
+      id: message.id,
+      result: await fileRequest(gate, message.file),
+    });
     return;
   }
   const { id, input } = message;
