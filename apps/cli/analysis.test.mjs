@@ -67,7 +67,11 @@ test("single-session analysis survives an interrupted replacement", (t) => {
   const prior = digest(entry);
   writeFileSync(file, fixture.replaceAll("Later", "Early"));
   const changed = digest(file);
-  assert.equal(run("decisions", key).status, 1);
+  const stale = run("decisions", key);
+  assert.equal(stale.status, 1);
+  assert.equal(stale.stdout, "");
+  assert.match(stale.stderr, /evidence unavailable/i);
+  assert.doesNotMatch(stale.stderr, /harbor|Early|OMIT/);
   assert.ok([0, 3].includes(run("sync").status));
   // Stop the actual CLI at the atomic publish boundary.
   const preload =
