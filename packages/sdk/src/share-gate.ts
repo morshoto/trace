@@ -96,10 +96,16 @@ export function createShareGate(
   }
   async function refresh(snapshot: Snapshot) {
     const { key, selection, preview } = snapshot;
-    const current = await previewShare(cache, root, key, selection);
-    await pinned(key);
-    requireCurrent(isDeepStrictEqual(current, preview.projection));
-    return current;
+    try {
+      const current = await previewShare(cache, root, key, selection);
+      await pinned(key);
+      requireCurrent(isDeepStrictEqual(current, preview.projection));
+      return current;
+    } catch {
+      // A late failed read must never revoke a subsequent session's approval.
+      if (active === snapshot) revoke();
+      throw Error("Share approval unavailable");
+    }
   }
   async function approve(key: Key, displayed: unknown): Promise<ShareReceipt> {
     const snapshot = pending;

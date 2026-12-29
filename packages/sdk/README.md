@@ -87,3 +87,71 @@ Records use a private local file, exclusive writer lock, checked generation
 and atomic replacement. The checksum detects accidental damage. Protect
 the local cache because the saved text is unencrypted. A leftover lock or
 damaged record requires inspection before further writes.
+
+### Review a private Share v1 preview
+
+Call `listShareChoices(cache, root, key)` with one exact provider, session ID
+and revision. Start with nothing selected. Each current, nonexcluded decision
+has an opaque local token and a topic and question in source order. Fresh
+saved edits take precedence over general suggestions. After a correction,
+review the draft again to restore its edited suggestions. Memos, transcript
+text and rationale never supply a default.
+
+Pass only the user's chosen tokens, in order, to
+`previewShare(cache, root, key, selection)`. For example, after a user picks
+one choice and revises its question, the selection could look like this.
+
+```ts
+const selection = {
+  format: "html",
+  items: [{ token: chosen.token, question: "What did we learn?" }],
+} satisfies ShareSelection;
+```
+
+For `html`, `markdown`, `png` and `presentation`, the preview contains
+`version: 1` and items with a topic and question. For `mermaid`, omit every
+question override and expect only topics in the items. The SDK checks prose
+against [Share v1](../../contracts/v1/sharing.md). It trims outer whitespace,
+masks likely secrets and paths as `[redacted]`, and masks unsupported saved
+text before listing choices. Unsupported manual prose or additional fields
+fail closed. Review every displayed field, rewrite anything sensitive and
+preview again. Detection can miss ordinary names and sensitive prose.
+
+The token binds the local evidence scope, decision, draft generation and
+correction revision. An empty selection, duplicate token or stale reference
+fails the entire preview. Refresh the choices and ask the user to select again.
+Keep tokens local. A recorded answer, draft, preview or schema check grants no
+permission to render, publish or send content. Previewing writes no receipt
+and requires no cache or contract migration.
+
+### Authorize a renderer
+
+Create one `createShareGate(cache, root)` per private interaction. The dashboard
+worker also supplies its pinned session inspector. Call `gate.options(key)`,
+then `gate.preview(key, selection)` and display the returned format and exact
+projection. Only an explicit user confirmation may call
+`gate.approve(key, displayedPreview)`. The receipt stays private in that
+process. A copied projection, token, approval from another gate or saved
+briefing cannot grant permission.
+
+Call `gate.revoke()` immediately on edits, locale changes that affect reviewed
+content, cancellation, closing or switching sessions. A new options request
+or preview also supersedes pending and approved work. Source, draft and
+correction changes require another preview. Repeated renders are allowed
+while approval remains current. Presentation must recheck the worker and
+clear the window on denial.
+
+Use `gate.render(key, receipt, format, writer)` for every output. Writers
+receive a frozen projection with only the reviewed Share v1 fields. Call
+`await assertApproved(share, format)` at entry and again after asynchronous
+work. Return the result in memory and wait for the gate's final check before
+publishing it. A failed source check retires the receipt. The writer argument
+loses authority when the callback settles. Never write a destination or open
+a window inside a callback before the gate returns.
+
+This API trusts local code to display the exact preview and respect explicit
+user actions. It cannot recall an already released file or authenticate a
+recipient. No private approval state is persisted.
+
+Run `pnpm exec vitest run packages/sdk/src/share-gate.test.ts` for the five
+format boundaries, then `pnpm build` for the isolated worker checks.
