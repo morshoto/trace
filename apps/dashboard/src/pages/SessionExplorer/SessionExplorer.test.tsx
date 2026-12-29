@@ -529,3 +529,16 @@ test.each([
     scroll.mockRestore();
   }
 });
+
+test("route restoration forgets an outdated preview revision", async () => {
+  const memory = {
+    current: {
+      request: { filters: { keyword: "確認" }, pages: [undefined] },
+      key: { provider: "codex" as const, id: "project", revision: 99 },
+    },
+  };
+  render(<SessionExplorer facets memory={memory} {...summaryExample()} />);
+  await screen.findByText("調査");
+  expect(screen.queryByRole("button", { name: "Open session" })).toBeNull();
+  expect(memory.current.key).toBeUndefined();
+});
