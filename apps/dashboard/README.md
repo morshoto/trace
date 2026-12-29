@@ -353,3 +353,18 @@ requests, console events, errors, sockets and downloads during interaction.
 The launcher enforces offline mode during startup. The suite does not test
 sharing, final exports or live providers. Record visual inspection and both
 teams' verdicts separately against the merged revision.
+
+### Offline PNG writer
+
+With the workspace built and the pinned Playwright Chromium installed, run
+`sh tests/browser-suite.sh png 3` at the repository root. The Node-only
+`renderPng` writer runs inside `gate.render(key, receipt, "png", writer)`.
+Pass a callback such as `share => renderPng(share, "dark")` to select dark
+ink and paper colors. The default is light. It returns bytes in memory.
+
+Only approved topics and questions enter a fresh offline document. The
+writer uses the bundled Inter font and local fallback fonts for Japanese.
+The image is 1200 pixels wide. Sheets over 16384 pixels tall fail instead
+of silently cropping text. Choose fewer topics and review again in that
+case. The tests decode both themes, compare changes at the final glyphs
+of long labels, check the image dimensions and reject auxiliary chunks.
