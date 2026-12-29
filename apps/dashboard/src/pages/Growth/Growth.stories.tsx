@@ -4,6 +4,10 @@ import { example } from "../../../qa/growth-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { Growth, type GrowthProps } from "./index.js";
 
+const defaults: GrowthProps = {
+  load: async (query) => ({ ok: true, value: example(query) }),
+  detail: replayExample.detail,
+};
 const meta = {
   title: "Pages/Growth",
   component: Growth,
@@ -18,14 +22,11 @@ const meta = {
     },
   },
   tags: ["autodocs"],
-  args: {
-    load: async (query) => ({ ok: true, value: example(query) }),
-    detail: replayExample.detail,
-  },
+  args: defaults,
   argTypes: { load: { control: false }, detail: { control: false } },
 } satisfies Meta<typeof Growth>;
 export default meta;
-type Story = StoryObj<typeof Growth>;
+type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 function limited(count: number): GrowthProps["load"] {
   return async (query) => {
@@ -77,5 +78,13 @@ export const ReturnToGrowth: Story = {
       await canvas.findByRole("button", { name: /Back to Growth|成長に戻る/ }),
     );
     await expect(trigger).toHaveFocus();
+  },
+};
+
+export const MissingRevision: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: /alpha/ }));
+    await expect(await canvas.findByRole("alert")).toBeVisible();
   },
 };

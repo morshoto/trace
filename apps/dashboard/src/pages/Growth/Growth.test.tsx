@@ -102,3 +102,21 @@ test("empty and failed requests never substitute examples", async () => {
   );
   expect(screen.queryByRole("table")).toBeNull();
 });
+
+test("unavailable historical revisions never redirect to current activity", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const detail = vi.fn(replayExample.detail);
+  render(<Growth load={load} detail={detail} />);
+  const stale = await screen.findByRole("button", { name: /alpha/ });
+  await user.click(stale);
+  await screen.findByText(/Session unavailable/);
+  expect(detail).toHaveBeenCalledTimes(1);
+  expect(detail).toHaveBeenCalledWith({
+    provider: "claude",
+    id: "alpha",
+    revision: 5,
+  });
+  await user.click(screen.getByRole("button", { name: "Back to Growth" }));
+  expect(document.activeElement).toBe(stale);
+});

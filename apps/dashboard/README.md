@@ -299,3 +299,17 @@ teams must inspect the same merged revision, compare app and Storybook
 captures in both locales and themes at 360, 1280 and 2326 CSS pixels, and
 record any attribution errors by state before deciding GO. These synthetic
 checks do not verify live provider sessions.
+
+## Growth
+
+Open Growth in a local workspace after evaluating sessions. Select weekly
+(Monday start) or monthly activity periods, an optional profile and UTC
+dates. Range limits apply before computing the means. Choose a comparison
+group and a metric to inspect its sample sizes and scores. The chart leaves
+gaps for periods without comparable results. Undated sessions appear below
+and never contribute to a dated sample.
+
+Choose a session in the table to open the revision that was evaluated.
+If a newer revision determined the activity date, the link still opens
+the evaluated revision. An unavailable revision stays unavailable.
+Use **Back to Growth** or Escape to restore your place.
