@@ -37,3 +37,44 @@ export function historyExample(index = 1, total = 80) {
   };
   return { ...attempt, report, evidenceAvailable: true };
 }
+
+import type { RunRecord } from "../src/evaluation.js";
+import { evaluationFixture } from "./evaluation-example.js";
+
+export type HistoryCase =
+  | "history"
+  | "changed-policy"
+  | "stale-history"
+  | "empty-history";
+export function historyView(mode: HistoryCase) {
+  const { view } = evaluationFixture("ready");
+  const latest = historyExample(3),
+    prior = historyExample(1, 50);
+  const cancelled: RunRecord = {
+    ...historyExample(2),
+    report: null,
+    scores: null,
+    status: "cancelled",
+    error: "cancelled",
+    evidenceAvailable: false,
+  };
+  if (mode === "changed-policy") {
+    prior.profile = { ...prior.profile, version: "1.0.0" };
+    prior.report.profileVersion = prior.profile.version;
+    if (prior.scores) prior.scores.profileVersion = prior.profile.version;
+    prior.configHash = "c".repeat(64);
+    prior.model = "earlier-local";
+  }
+  if (mode === "stale-history") {
+    prior.evidenceAvailable = false;
+    prior.report.metrics.forEach((m) => {
+      m.evidence = [];
+    });
+    latest.correctionRevision = latest.report.correctionRevision = 1;
+    if (latest.scores) latest.scores.correctionRevision = 1;
+  }
+  return {
+    ...view,
+    reports: mode === "empty-history" ? [] : [latest, cancelled, prior],
+  };
+}

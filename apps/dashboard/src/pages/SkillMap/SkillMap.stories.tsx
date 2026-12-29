@@ -65,3 +65,23 @@ export const Unavailable: Story = {
     },
   },
 };
+
+import { type HistoryCase, historyView } from "../../../qa/history-example.js";
+
+function historical(mode: HistoryCase): Story {
+  const value = historyView(mode);
+  return {
+    args: { evaluation: async () => ({ ok: true, value }) },
+    play: async ({ canvas }) => {
+      await expect(
+        await canvas.findByRole("region", {
+          name: /Evaluation history|評価履歴/,
+        }),
+      ).toBeVisible();
+    },
+  };
+}
+export const History = historical("history");
+export const ChangedPolicy = historical("changed-policy");
+export const StaleHistory = historical("stale-history");
+export const EmptyHistory = historical("empty-history");
