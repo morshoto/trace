@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { markdownLiteral } from "./text-writers.js";
 import {
   copyFileSync,
   mkdirSync,
@@ -159,5 +160,13 @@ test("reject markup and Mermaid directive syntax before writer invocation", asyn
         items: [{ token: choices[0].token, topic }],
       }),
     ).rejects.toThrow();
+  }
+});
+
+test("the literal formatter handles backslashes independently of upstream masking", () => {
+  for (const text of ["\\[redacted]", "\\\\", "A\\B", "text\\"]) {
+    const html = marked.parse(markdownLiteral(text), { async: false });
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.body.querySelector("p")?.textContent).toBe(text);
   }
 });
