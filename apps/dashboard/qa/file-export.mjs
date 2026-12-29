@@ -231,3 +231,77 @@ test("revocation during the writer prevents staging or publication", async (t) =
   assert.ok(started);
   assert.deepEqual(readdirSync(dest), []);
 });
+
+test("a partial staging write leaves no final file or temporary debris", async (t) => {
+  const { default: fs } = await import("node:fs");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { writeExport } = await import("../dist/export-file.js");
+  const { root, cache, dest } = fixture(t);
+  const gate = createShareGate(cache, root);
+  const [{ token }] = await gate.options(key);
+  const receipt = await gate.approve(
+    key,
+    await gate.preview(key, { format: "html", items: [{ token }] }),
+  );
+  const original = fs.writeFileSync;
+  let interrupted = false;
+  const mock = t.mock.method(fs, "writeFileSync", (fd, bytes) => {
+    if (typeof fd !== "number") throw Error();
+    original(fd, bytes.subarray(0, 10));
+    interrupted = true;
+    throw Error("Synthetic disk failure");
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(
+      writeExport(gate, key, receipt, join(dest, "result.html")),
+    );
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.ok(interrupted);
+  assert.deepEqual(readdirSync(dest), []);
+});
+
+test("plain CLI requires deliberate approval of the displayed topics", async (t) => {
+  const { root, cache, dest } = fixture(t);
+  for (const response of ["cancel", "approve"]) {
+    const output = join(dest, "topics.md");
+    const child = spawn(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url)),
+        "export",
+        "--root",
+        root,
+        "--cache",
+        cache,
+        "--provider",
+        key.provider,
+        "--id",
+        key.id,
+        "--revision",
+        "2",
+        "--format",
+        "markdown",
+        "--output",
+        output,
+      ],
+      { timeout: 10000 },
+    );
+    const exit = once(child, "close");
+    let shown = "";
+    child.stdout.on("data", (chunk) => {
+      shown += chunk;
+    });
+    child.stdin.end("3,1\n" + response + "\n");
+    const [status] = await exit;
+    assert.equal(status === 0, response === "approve");
+    assert.equal(existsSync(output), response === "approve");
+    assert.match(
+      shown,
+      /Review markdown[\s\S]*Open proposal 3[\s\S]*Open proposal 1/,
+    );
+  }
+});
