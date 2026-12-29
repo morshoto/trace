@@ -211,3 +211,35 @@ test("duplicate questions have distinct accessible positions", async () => {
   expect(within(list).getByRole("button", { name: /1.*When\?/ })).toBeTruthy();
   expect(within(list).getByRole("button", { name: /2.*When\?/ })).toBeTruthy();
 });
+
+import { Shell } from "../../shell.js";
+import { summaryExample } from "../../../qa/summary-example.js";
+test("a new workspace never receives the prior review key", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const first = summaryExample("project");
+    const next = summaryExample("mixed");
+    const review = vi.fn().mockResolvedValue({ ok: false, error: "missing" });
+    first.review = async (key) => ({ ok: true, value: { key, items: [] } });
+    next.review = review;
+    const user = userEvent.setup();
+    const view = render(<Shell local={first} explorer={() => first} />);
+    await user.click(
+      await screen.findByRole("button", { name: /調査|project/ }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    await screen.findByText("No decisions found.");
+    view.rerender(<Shell local={next} explorer={() => next} />);
+    expect(review).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("heading", { name: "Decision Review" }),
+    ).toBeNull();
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});

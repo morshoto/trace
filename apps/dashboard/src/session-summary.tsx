@@ -199,7 +199,9 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
                   {bins.map((b) => (
                     <tr key={b.start}>
                       <td>
-                        {b.start + 1}–{b.end}
+                        {b.start + 1 === b.end
+                          ? number(b.end)
+                          : number(b.start + 1) + "–" + number(b.end)}
                       </td>
                       <td>{number(b.output)}</td>
                     </tr>
@@ -255,7 +257,8 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
                 ?.filter((e) => !filter || e.names.includes(filter))
                 .map((e) => (
                   <div className={styles.execution} key={e.id}>
-                    <b>{e.names.join(" · ") || m.unknown}</b> · {e.kind}{" "}
+                    <b>{e.names.join(" · ") || m.unknown}</b> ·{" "}
+                    {m.executionKind[e.kind]}{" "}
                     {e.match === "heuristic" && m.summaryEstimate}
                     <div>
                       {e.time === null

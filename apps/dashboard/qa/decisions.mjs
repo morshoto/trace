@@ -11,6 +11,15 @@ test("from session to exact delayed replies and back without private URLs", asyn
     .first()
     .click();
   const go = page.getByRole("button", { name: "Decision Review" });
+  await go.waitFor();
+  const detail = await page.evaluate(
+    (key) => window.traceRequest({ op: "detail", key }),
+    key,
+  );
+  assert.ok(detail.ok && detail.value.answers?.length === 4);
+  const chosen = page.locator("[data-chosen=true]");
+  assert.equal(await chosen.count(), 1);
+  assert.match(await chosen.innerText(), /Later/);
   await go.focus();
   const top = await page.evaluate(() => window.scrollY);
   await page.keyboard.press("Enter");
@@ -31,6 +40,26 @@ test("from session to exact delayed replies and back without private URLs", asyn
     key,
   );
   assert.equal(actual.ok, true);
+  assert.deepEqual(
+    actual.value.items.map((d) => [
+      d.proposal.evidence.event,
+      d.proposal.evidence.item,
+      d.status,
+      d.responses[0]?.selected ?? null,
+      d.responses[0]?.evidence.event,
+      d.responses[0]?.evidence.item,
+      d.responses[0]?.text,
+    ]),
+    detail.value.answers.map((a) => [
+      a.question.event,
+      a.question.item,
+      a.status,
+      a.selected,
+      a.reply?.event,
+      a.reply?.item,
+      a.reply?.text,
+    ]),
+  );
   const cli = JSON.parse(
     run("decisions", "--provider", "codex", "--id", key.id, "--revision", "2")
       .stdout,
@@ -59,9 +88,15 @@ test("from session to exact delayed replies and back without private URLs", asyn
   await page.getByRole("button", { name: /Where\?/ }).click();
   assert.equal(await page.getByText("Selected", { exact: true }).count(), 0);
   await page.getByRole("button", { name: /Notes\?/ }).click();
-  await page.getByText("午後", { exact: true }).waitFor();
+  await page
+    .getByRole("article", { name: "Notes?" })
+    .getByText("午後", { exact: true })
+    .waitFor();
   await page.locator(".language select").selectOption("ja");
-  await page.getByText("午後", { exact: true }).waitFor();
+  await page
+    .getByRole("article", { name: "Notes?" })
+    .getByText("午後", { exact: true })
+    .waitFor();
   await page.keyboard.press("Escape");
   const back = page.getByRole("button", { name: "判断の振り返り" });
   await back.waitFor();

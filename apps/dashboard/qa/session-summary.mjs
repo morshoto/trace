@@ -19,6 +19,7 @@ test("native dialogs release inert state before restoring keyboard focus", async
     );
     if (name.source.includes("rg")) {
       assert.match(await dialog.innerText(), /06:31:00/);
+      assert.match(await dialog.innerText(), /シェル/);
       assert.doesNotMatch(await dialog.innerText(), /05:31:00/);
     }
     await page.keyboard.press("Escape");

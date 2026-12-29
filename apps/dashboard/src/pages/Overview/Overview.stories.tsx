@@ -347,3 +347,29 @@ export const RecentSummary: Story = {
     ).toBeVisible();
   },
 };
+
+import { exchange } from "../../../qa/exchange-example.js";
+function recentConversation(mode: Parameters<typeof exchange>[0]): Story {
+  const client = exchange(mode);
+  return {
+    parameters: { local: true },
+    render: () => (
+      <Overview
+        indexed={{ ...client, filters: {}, open: fn(), change: fn() }}
+      />
+    ),
+    play: async ({ canvas }) => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: /harbor/ }),
+      );
+      await expect(
+        await canvas.findByText("Plan a visit", {
+          exact: false,
+          selector: "button span",
+        }),
+      ).toBeVisible();
+    },
+  };
+}
+export const RecentConversation = recentConversation("normal");
+export const GoalOnly = recentConversation("goal");
