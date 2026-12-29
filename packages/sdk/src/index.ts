@@ -19,3 +19,8 @@ export {
   type StatsFilters,
 } from "./stats.js";
 export * from "./replay-v3.js";
+export {
+  verifyDecision,
+  type VerificationLinks,
+  type DecisionVerification,
+} from "./verification.js";
