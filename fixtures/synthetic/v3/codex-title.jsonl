@@ -1,0 +1,6 @@
+{"type":"session_meta","payload":{"id":"palette","revision":1,"cli_version":"0.169.1"}}
+{"type":"event_msg","timestamp":11,"payload":{"type":"user_message","message":"Choose one color."}}
+{"type":"response_item","timestamp":12,"payload":{"type":"function_call","name":"request_user_input_async","call_id":"call_demo","arguments":"{\"questions\":[{\"title\":\"Pick a color?\",\"options\":[\"Green\",\"Blue\"]}]}"}}
+{"type":"response_item","timestamp":13,"payload":{"type":"function_call_output","call_id":"call_demo","output":"{\"accepted\":true}"}}
+{"type":"event_msg","timestamp":14,"payload":{"type":"agent_message","phase":"commentary","message":"Waiting for a choice."}}
+{"type":"event_msg","timestamp":15,"payload":{"type":"user_message","message":"<send_user_message_question_reply>\n[{\"questionItemId\":\"[\\\"request_user_input_async\\\",\\\"call_demo\\\",0]\",\"question\":\"Pick a color?\",\"answer\":\"Blue\"}]\n</send_user_message_question_reply>"}}

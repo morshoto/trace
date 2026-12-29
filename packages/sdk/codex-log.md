@@ -21,7 +21,10 @@ timestamps are equal or missing. Never add item counts to activity totals.
   needs an explicit `commentary` or `final_answer` phase for a progress or
   final label. An unphased message stays a message.
 - A `request_user_input_async` function call carries a JSON argument string
-  with a questions array. Preserve question order, headers, labels and
+  with a questions array. Use either `question` with labeled option objects
+  or `title` with string options. Missing options allow a free-text answer.
+  Reject dual prompt fields, blank labels and mixed option formats as gaps.
+  Preserve question order, headers, labels and
   aligned descriptions. A bad item leaves a gap at its original index.
   The tool result acknowledges transport and supplies no answer.
 - A whole `send_user_message_question_reply` user envelope contains an
@@ -51,3 +54,9 @@ include an acknowledgement, a resume, progress and replies in a different
 order from the questions. The integration test also checks colliding
 sessions, child replies, malformed arguments and unchanged source bytes.
 These checks establish synthetic compatibility only.
+
+The [title variant](../../fixtures/synthetic/v3/codex-title.jsonl) and its
+labeled control must produce one choice at index 1 and no recorded action.
+After building, run `pnpm exec vitest run packages/sdk/src/codex-title.test.ts`
+and `node --test apps/dashboard/qa/title-parity.mjs` with the pinned Chromium
+installed to compare resync, CLI, worker and offline decision cards.
