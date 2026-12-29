@@ -165,7 +165,9 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
                       edit(undefined);
                     }}
                   >
-                    <strong>{item.proposal.text}</strong>
+                    <strong>
+                      <b>{number(i + 1)}</b> {item.proposal.text}
+                    </strong>
                     <span>{m.replyState[item.status]}</span>
                     {overlay?.entries.some(
                       (e) => e.decisionId === item.id && e.excluded,
