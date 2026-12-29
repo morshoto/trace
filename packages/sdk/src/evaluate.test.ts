@@ -171,3 +171,33 @@ test("changing prompt bytes after preparation requires a new request", async () 
   await expect(request.run()).rejects.toThrow();
   expect(evaluator.evaluate).not.toHaveBeenCalled();
 });
+test("validate re-resolves every stored score without another invocation", async () => {
+  const { cache, root } = setup(),
+    evaluator = fake();
+  const request = await prepareEvaluation(cache, root, key, { evaluator });
+  const scores = await request.run();
+  expect(() => request.validate(structuredClone(scores))).not.toThrow();
+  const stale = structuredClone(scores);
+  stale.metrics.at(-1)!.evidence[0].item++;
+  expect(() => request.validate(stale)).toThrow();
+  expect(() => request.validate({ ...scores, total: 100 })).toThrow();
+  expect(() => request.validate({ ...scores, key: other })).toThrow();
+  expect(evaluator.evaluate).toHaveBeenCalledTimes(1);
+});
+test("local calibration recognizes direct choices without guessing from quotations or denials", async () => {
+  const { cache, root } = setup(),
+    evaluator = fake();
+  await (await prepareEvaluation(cache, root, key, { evaluator })).run();
+  const payload = evaluator.evaluate.mock.calls[0][0];
+  for (const [text, score] of [
+    ["I chose to compare the outputs.", 50],
+    ["I chose not to publish.", null],
+    ["They wrote: I chose to compare the outputs.", null],
+    ["I chose to skip the test if needed.", null],
+  ] as const) {
+    payload.evidence[0].text = text;
+    expect(await localRubric.evaluate(payload)).toContainEqual(
+      expect.objectContaining({ id: "decisions", score }),
+    );
+  }
+});
