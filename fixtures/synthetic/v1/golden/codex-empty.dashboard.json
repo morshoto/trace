@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "state": "empty",
+  "review": {
+    "version": 1,
+    "session": {
+      "version": 1,
+      "id": "codex-empty",
+      "revision": 1,
+      "provider": "codex",
+      "providerVersion": "synthetic-1",
+      "events": []
+    },
+    "decisions": [],
+    "corrections": [],
+    "runs": []
+  },
+  "briefing": null,
+  "approval": null
+}

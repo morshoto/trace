@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "state": "insufficient",
+  "review": {
+    "version": 1,
+    "session": {
+      "version": 1,
+      "id": "claude-insufficient",
+      "revision": 1,
+      "provider": "claude",
+      "providerVersion": "synthetic-1",
+      "events": [
+        {
+          "id": "u0",
+          "order": 0,
+          "source": {
+            "segment": 1,
+            "line": 2,
+            "providerId": "u0"
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "We could test the boundary."
+        }
+      ]
+    },
+    "decisions": [],
+    "corrections": [],
+    "runs": [
+      {
+        "id": "r1",
+        "revision": 1,
+        "profile": "team",
+        "profileVersion": "1",
+        "promptHash": "prompt1",
+        "configHash": "config1",
+        "model": "rules",
+        "time": 1,
+        "status": "insufficient",
+        "metrics": [
+          {
+            "id": "verification",
+            "weight": 40,
+            "score": null,
+            "explanation": "No evidence"
+          }
+        ]
+      }
+    ]
+  },
+  "briefing": null,
+  "approval": null
+}

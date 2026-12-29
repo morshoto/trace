@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "state": "pending",
+  "review": {
+    "version": 1,
+    "session": {
+      "version": 1,
+      "id": "claude-pending",
+      "revision": 1,
+      "provider": "claude",
+      "providerVersion": "synthetic-1",
+      "events": [
+        {
+          "id": "u0",
+          "order": 0,
+          "source": {
+            "segment": 1,
+            "line": 2,
+            "providerId": "u0"
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "We could test the boundary."
+        },
+        {
+          "id": "u1",
+          "order": 1,
+          "parent": "u0",
+          "source": {
+            "segment": 1,
+            "line": 3,
+            "providerId": "u1"
+          },
+          "kind": "message",
+          "speaker": "developer",
+          "text": "I chose to test the boundary."
+        },
+        {
+          "id": "u2",
+          "order": 2,
+          "parent": "u1",
+          "source": {
+            "segment": 1,
+            "line": 4,
+            "providerId": "u2"
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "Recorded step 2"
+        }
+      ]
+    },
+    "decisions": [
+      {
+        "id": "d1",
+        "state": "adoption",
+        "event": "u1",
+        "proposal": "u0",
+        "rationale": "Review the pending choice"
+      }
+    ],
+    "corrections": [],
+    "runs": [
+      {
+        "id": "r1",
+        "revision": 1,
+        "profile": "team",
+        "profileVersion": "1",
+        "promptHash": "prompt1",
+        "configHash": "config1",
+        "model": "rules",
+        "time": 1,
+        "status": "pending",
+        "metrics": []
+      }
+    ]
+  },
+  "briefing": null,
+  "approval": null
+}
