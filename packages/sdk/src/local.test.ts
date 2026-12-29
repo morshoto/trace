@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import { localIndex } from "./index.js";
 
 test("minimal snapshots survive restart, interruption and deletion", ({
@@ -98,4 +98,49 @@ test("canonical roots own both reads and replacements", ({
   expect(() => index.list()).toThrow();
   index.replace([row]);
   expect(localIndex(cache, a).list()).toEqual([row]);
+});
+
+test("SDK filesystem failures never return paths", ({ onTestFinished }) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  expect(() => localIndex(cache, root)).toThrow(/^index unavailable$/);
+  mkdirSync(root);
+  const index = localIndex(cache, root, () => {
+    throw Error(dir);
+  });
+  expect(() => index.replace([])).toThrow(/^index unavailable$/);
+  expect(index.list()).toEqual([]);
+});
+test("filesystem roots cannot be disjoint from their descendants", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  expect(() => localIndex(join(dir, "cache"), "/")).toThrow("unsafe");
+  expect(() => localIndex("/", dir)).toThrow("unsafe");
+});
+
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, renameSync: vi.fn(fs.renameSync) };
+});
+test("first publication also uses one interruptible rename", async ({
+  onTestFinished,
+}) => {
+  const { renameSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const index = localIndex(cache, root);
+  vi.mocked(renameSync).mockImplementationOnce(() => {
+    throw Error("interrupt");
+  });
+  expect(() => index.replace([])).toThrow();
+  expect(readdirSync(cache)).toEqual([]);
+  index.replace([]);
+  expect(localIndex(cache, root).list()).toEqual([]);
 });
