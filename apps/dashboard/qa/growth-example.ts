@@ -153,3 +153,11 @@ export function flat() {
   current.metrics[0].score = 50;
   return value;
 }
+
+export function emptyExample(): GrowthReport {
+  return {
+    profiles: [],
+    series: [],
+    excluded: { ...excluded, rerun: 0, undated: 0 },
+  };
+}

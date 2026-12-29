@@ -2,7 +2,12 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { example, differences, separated, emptyExample } from "../../../qa/growth-example.js";
+import {
+  example,
+  differences,
+  separated,
+  emptyExample,
+} from "../../../qa/growth-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { Growth } from "./index.js";
 import type { GrowthQuery } from "@trace-internal/sdk";
@@ -227,10 +232,12 @@ test("tiny changes stay distinct from flat scores", async () => {
   render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
   expect(await screen.findByText("+0.00001")).toBeTruthy();
 });
-test("empty preview contains no completed or undated attempts",async()=>{
- const value=emptyExample();
- render(<Growth load={async()=>({ok:true,value})} detail={vi.fn()}/>);
- await screen.findByText("No completed evaluations in this selection.");
- expect(screen.queryByRole("region",{name:"Excluded attempts"})).toBeNull();
- expect(screen.queryByRole("table")).toBeNull();
+test("empty preview contains no completed or undated attempts", async () => {
+  const value = emptyExample();
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  await screen.findByText("No completed evaluations in this selection.");
+  expect(
+    screen.queryByRole("region", { name: "Excluded attempts" }),
+  ).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
 });

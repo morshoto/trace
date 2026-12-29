@@ -293,22 +293,23 @@ async function review() {
             });
           }
           if (state === "growth") {
-            const { example, separated, flat } = await import(
+            const { example, emptyExample, separated, flat } = await import(
               "./growth-example.ts"
             );
             const value =
-              variant === "flat"
-                ? flat()
-                : variant === "incompatible"
-                  ? separated()
-                  : variant === "coverage-mask"
-                    ? separated(["coverage"])
-                    : example({
-                        period: variant === "monthly" ? "month" : "week",
-                      });
+              variant === "empty"
+                ? emptyExample()
+                : variant === "flat"
+                  ? flat()
+                  : variant === "incompatible"
+                    ? separated()
+                    : variant === "coverage-mask"
+                      ? separated(["coverage"])
+                      : example({
+                          period: variant === "monthly" ? "month" : "week",
+                        });
             if (variant === "single") value.series[0].periods.length = 1;
             if (variant === "undated") value.series[0].periods.length = 0;
-            if (variant === "empty") value.series = [];
             await live.evaluate(
               (result) => {
                 window.traceLocal.growth = async () => result;
