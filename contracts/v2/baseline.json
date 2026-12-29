@@ -1,0 +1,15 @@
+{
+  "apps/dashboard/examples/client.mjs": "6400b6eb85c8d7e63078951b7091aef1b8bd1309cb38101a9fbb61eb9e7ecee8",
+  "apps/dashboard/examples/v2.mjs": "7c4602f4f026331818ccdb28a069cd3e6d3c53b699bb3e9b0c6a38727e7c4c00",
+  "contracts/v2/activity.mjs": "81e467e74ee1da9ec71a8a3f5d26f18730267328983851409310f6ea6f2d22c1",
+  "contracts/v2/client.d.mts": "567db0b32092cc70155ba30ca3c26c6d782ec19c6fec2d90e76da1f1179a8a7d",
+  "contracts/v2/client.mjs": "aa68f8bb0db9f1de4fc071b11aec5e1c71ff0e637c70c2f588eb38b4deec2ca4",
+  "contracts/v2/dashboard.mjs": "08d095e170ad81b0632fa5e62b8fb7a0d30309a4b016c256cf67ea2ecfdf475a",
+  "contracts/v2/eligibility.mjs": "12da0b90d25a9ab17ac4b34a413bead2b7a1d55373bf10c58bbb34afc89fc0bb",
+  "contracts/v2/growth.mjs": "3f081b94c4f8b5f869121f23289d1984d240d20ab2171efcc7a9277ceab99f51",
+  "contracts/v2/matrix.mjs": "9f4cbca0e8073bb10f086927434c7e25f24beb33b3515fab301bb67ab043f2ae",
+  "fixtures/synthetic/v2/claude.json": "6724180ac286ae262302257aaf42ef8cebf6cfdec9c59cfe9babe6a901960ea4",
+  "fixtures/synthetic/v2/codex.json": "5f0ea42886e926be6d0f4ef11a69c7c3bf6dc95419642c6498e52970e570669e",
+  "packages/sdk/examples/client.mjs": "bd7c79d402ff03a80728813713b7c7b10328099c6b542cf2f8892e3781f6fb2e",
+  "packages/sdk/examples/v2.mjs": "b3a58d2013c660c519775ffae485869933e611a13a8b4885d9a22875b247e0d2"
+}

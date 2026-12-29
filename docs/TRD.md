@@ -1,6 +1,6 @@
 # Trace technical design · v0.0.3
 
-**Contract v1 freeze for v0.0.4.** The [research decision](../research/v0.0.2/decision.md) supports developing against synthetic examples. Provider compatibility, production ingestion and automatic credit remain open. The freeze takes effect when [the handoff](https://github.com/morshoto/trace/pull/40) merges after joint approval and green integration checks.
+**Legacy v1 freeze.** The [research decision](../research/v0.0.2/decision.md) supports developing against synthetic examples. Provider compatibility, production ingestion and automatic credit remain open. The freeze takes effect when [the handoff](https://github.com/morshoto/trace/pull/40) merges after joint approval and green integration checks.
 
 The SDK and UI reviewer agents independently approved the same [v1 baseline](../contracts/v1/baseline.json) at [829722a](https://github.com/morshoto/trace/pull/39). It covers the executable contracts, both synthetic providers and 24 dashboard/share pairs. The three reviewed schema changes protect child attribution and source identity, enforce proposal chronology, and separate private previews from approved projections. The fixture bytes remained unchanged. The signed-off scope is synthetic data exchange. No production compatibility is implied.
 
@@ -25,7 +25,7 @@ The [SDK example](../packages/sdk/examples/contract.mjs) starts from synthetic r
 
 Team A owns read-only discovery, provider-specific parsing, local indexing and the CLI. Emit [Session v1](../contracts/v1/session.md) with explicit gaps and attribution. Preserve source coordinates and original identities. Use the provider plus session ID for identity and the revision for invalidation. Treat unknown versions as view-only pending validation. The [R1 and R2 evidence links](../research/v0.0.2/decision.md) document the limits of positional deduplication and child attribution.
 
-Team B owns navigation, themes, fixture loading, dashboard state and visual QA. For v0.0.4, implement the UI against the [raw matrix](../fixtures/synthetic/v1/manifest.json) and [paired examples](../fixtures/synthetic/v1/golden/). Do not parse provider logs in the UI. Expose a local list/detail interface returning only the requested session. SDK and UI owners jointly review schema changes.
+Team B owns navigation, themes, fixture loading, dashboard state and visual QA. Use the [normalized v2 matrix](../fixtures/synthetic/v2/) for v0.0.4. The [v1 pairs](../fixtures/synthetic/v1/golden/) remain regression inputs. Do not parse provider logs in the UI. Expose a local list/detail interface returning only the requested session. SDK and UI owners jointly review schema changes.
 
 ### ADR 2 · Local execution and caching
 
@@ -58,11 +58,11 @@ Use the [PRD budgets](PRD.md). On specified hardware record event count, bytes, 
 - [x] Team A and Team B reviewer agents approved the versioned schemas and expected outputs after [migration checks](../contracts/v1/validation.md).
 - [x] The [merge record](https://github.com/morshoto/trace/pull/40) tracks integration checks and prerequisite merges for the v1 freeze.
 
-## First authorized integration check
+## First v0.0.4 integration checkpoint
 
-For v0.0.4, obtain consent for one disposable local session per provider and record installed versions privately. Disable network inference. Team A records source hashes, syncs twice, checks one list entry per identity, then appends through the provider and resyncs. Verify unchanged originals during each read, no duplicate events, explicit gaps and isolated cache deletion. Team B opens the same session offline when the adapter is available and compares visible ordering and speaker labels against the approved source. Until then use the paired synthetic dashboard for the UI demonstration.
+The [#47 decision](https://github.com/morshoto/trace/issues/47) controls the synthetic split. Start only from its verified main commit. Team A supplies SDK and CLI output for the same synthetic session that Team B opens offline from normalized v2 data. Compare provider, session and revision, event IDs in replay order, speaker, UTC timestamps including null, eligibility and reason. Stop on disagreement, disclosure, mutation or unexpected traffic. No live provider certification, external inference or release is authorized.
 
-Stop on source mutation, unexpected traffic, disclosure or attribution mismatch. Keep private evidence local. Publish only synthetic reproductions and aggregate pass/fail counts. Recheck AC1 at v0.0.5 and perform the consented AC6 meeting rehearsal before release. See the [delivery sequence](ROADMAP.md).
+Migrate a validated v1 copy to private v2 with null dates and no inherited consent. Preserve original bytes and approvals for rollback using the original readers. Use v2 capability for all new scoring and v2 growth for activity comparisons. See the [handoff](../contracts/v2/handoff.md) for limits and reproduction.
 
 ## Local client v2
 
