@@ -13,7 +13,7 @@
     "explorer": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/explorer.mjs",
     "redraw": "node --test qa/redraw.mjs ../../tests/replay/latency-samples.test.mjs ../../tests/replay/evaluation-paths.test.mjs",
     "overview": "node --test qa/overview.mjs",
-    "local": "node --test qa/local.mjs",
+    "local": "node --test qa/local.mjs qa/growth-query.mjs",
     "smoke": "node --test qa/smoke.mjs",
     "directory-activity": "node --test qa/directory-activity.mjs",
     "facet-preview": "node --test qa/facet-preview.mjs qa/session-summary.mjs",

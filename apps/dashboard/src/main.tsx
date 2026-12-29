@@ -31,6 +31,7 @@ if (send)
     briefing: (key, selection) => send({ op: "briefing", key, selection }),
     save: (key, edit) => send({ op: "correct", key, edit }),
     review: (key) => send({ op: "review", key }),
+    growth: (query) => send({ op: "growth", query }),
     stats: (filters) => send({ op: "stats", filters }),
     search: (query) => send({ op: "search", query }),
     detail: (key) => send({ op: "detail", key }),
