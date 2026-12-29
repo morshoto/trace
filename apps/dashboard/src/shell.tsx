@@ -32,6 +32,7 @@ import "./shell.css";
 
 export function route(hash: string): Route {
   if (!hash || hash === "#" || hash === "#overview") return "overview";
+  if (hash === "#oneOnOne") return "oneOnOne";
   if (hash === "#growth") return "growth";
   if (hash === "#explorer") return "explorer";
   return hash === "#session" ? "session" : "missing";
@@ -52,8 +53,20 @@ export function Shell({
   explorer: () => SessionExplorerProps;
 }) {
   const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
+  const editor = useMemo(
+    () =>
+      local?.readBriefing && local.editBriefing
+        ? {
+            search: local.search,
+            readBriefing: local.readBriefing,
+            editBriefing: local.editBriefing,
+          }
+        : undefined,
+    [local],
+  );
   const current =
     (local && routeKey === "session") ||
+    (!editor && routeKey === "oneOnOne") ||
     (routeKey === "growth" && !local?.growth)
       ? "missing"
       : routeKey;
@@ -192,13 +205,20 @@ export function Shell({
     missing: <pages.missing />,
     oneOnOne:
       reviewing && agenda ? (
-        <pages.oneOnOne draft={agenda.draft} back={closeAgenda} />
+        <pages.oneOnOne
+          client={editor}
+          draft={agenda.draft}
+          back={closeAgenda}
+        />
+      ) : editor ? (
+        <pages.oneOnOne client={editor} />
       ) : null,
     review:
       reviewing && !review.skillLog && local?.review ? (
         <pages.review
           sessionKey={review.key}
           load={local.review}
+          suspended={!!agenda && !!editor}
           briefing={local.briefing}
           onAgenda={openAgenda}
           save={local.save}
@@ -256,7 +276,7 @@ export function Shell({
           >
             <div hidden={reviewing && !jump}>{views[current]}</div>
           </EvidenceContext.Provider>
-          {views.oneOnOne}
+          {reviewing && agenda && views.oneOnOne}
           <div hidden={!!jump || !!agenda}>
             {views.review}
             {views.skills}
@@ -302,7 +322,7 @@ function Frame({
     if (
       previous.current !== current &&
       (previous.current !== "review" || current === "oneOnOne") &&
-      previous.current !== "oneOnOne" &&
+      (previous.current !== "oneOnOne" || current !== "review") &&
       previous.current !== "skills"
     )
       heading.current?.focus();
@@ -325,7 +345,7 @@ function Frame({
           </strong>
           <nav aria-label={m.dashboard}>
             {(local
-              ? (["overview", "explorer", "growth"] as const)
+              ? (["overview", "explorer", "growth", "oneOnOne"] as const)
               : (["overview", "session"] as const)
             ).map((id) => (
               <a
@@ -350,9 +370,11 @@ function Frame({
                       d={
                         id === "overview"
                           ? "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"
-                          : id === "growth"
-                            ? "M3 4v16h18M6 15l5-6 4 3 6-8"
-                            : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
+                          : id === "oneOnOne"
+                            ? "M4 4h16v12H9l-5 4V4zM8 8h8M8 12h5"
+                            : id === "growth"
+                              ? "M3 4v16h18M6 15l5-6 4 3 6-8"
+                              : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
                       }
                     />
                   </svg>

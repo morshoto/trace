@@ -115,6 +115,9 @@ async function review() {
         "corrected",
         "excluded",
         "selected-topics",
+        "choose-session",
+        "memo-only",
+        "saved-memo",
         "agenda",
       ]) {
         const { page } = await decisionFixture({
@@ -147,6 +150,23 @@ async function review() {
             );
           }, variant === "excluded");
           assert.ok(ok);
+        }
+        if (variant === "saved-memo") {
+          const saved = await page.evaluate(async () => {
+            const key = { provider: "codex", id: "harbor", revision: 2 };
+            const { value } = await window.traceLocal.readBriefing(key);
+            return (
+              await window.traceLocal.editBriefing(key, {
+                op: "save",
+                scope: value.draft.scope,
+                correctionRevision: 0,
+                generation: 0,
+                memo: "Review the rollout plan. 次回の確認事項",
+                items: [],
+              })
+            ).ok;
+          });
+          assert.ok(saved);
         }
         workspaces.push({ state: "review", page, variant });
       }
@@ -394,6 +414,29 @@ async function review() {
             continue;
           }
           if (state === "review") {
+            if (
+              ["choose-session", "memo-only", "saved-memo"].includes(variant)
+            ) {
+              await live.locator('nav a[href="#oneOnOne"]').click();
+              await live
+                .getByRole("heading", { level: 1, name: "1on1", exact: true })
+                .waitFor();
+              const picker = live.locator("main select");
+              await picker
+                .locator("option")
+                .nth(1)
+                .waitFor({ state: "attached" });
+              const choosing = variant === "choose-session";
+              if (!choosing) await picker.selectOption({ index: 1 });
+              await pair(
+                "oneOnOne",
+                "pages-oneonone--" + variant,
+                choosing
+                  ? "main select:has(option:nth-child(2))"
+                  : "main textarea:visible",
+              );
+              continue;
+            }
             await live.goto("https://trace.invalid/#explorer");
             await live
               .getByRole("button", { name: /harbor/ })
@@ -413,7 +456,7 @@ async function review() {
                 await pair(
                   "oneOnOne",
                   "pages-oneonone--default",
-                  "main h2:visible:text-is('Open proposal 1')",
+                  "main textarea:visible",
                 );
               } else
                 await pair(

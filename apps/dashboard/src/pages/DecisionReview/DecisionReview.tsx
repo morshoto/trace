@@ -22,6 +22,7 @@ export type DecisionReviewProps = {
   briefing?: LoadBriefing;
   onAgenda?: (draft: PrivateBriefing) => void;
   save?: SaveCorrection;
+  suspended?: boolean;
   back: () => void;
   onEvidence?: (citation: Citation) => void;
 };
@@ -35,6 +36,7 @@ function Review({
   save,
   briefing,
   onAgenda,
+  suspended,
   back,
   onEvidence,
 }: DecisionReviewProps) {
@@ -106,6 +108,7 @@ function Review({
     };
   }, [load, sessionKey, reload]);
   useEffect(() => {
+    if (suspended) return;
     function onEscape(e: KeyboardEvent) {
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         e.stopImmediatePropagation();
@@ -120,7 +123,7 @@ function Review({
     }
     window.addEventListener("keydown", onEscape, true);
     return () => window.removeEventListener("keydown", onEscape, true);
-  }, [back, draft, pending]);
+  }, [back, draft, pending, suspended]);
   function chip(citation: Citation, label: string) {
     return (
       onEvidence && (
