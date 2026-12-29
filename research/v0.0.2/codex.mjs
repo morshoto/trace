@@ -5,7 +5,7 @@ import { gunzipSync, zstdDecompressSync } from "node:zlib";
 export function replay(source) {
   const events = [],
     gaps = [];
-  let session, surface, version, model, parent, totalTokens;
+  let child, session, surface, version, model, parent, totalTokens;
   for (const [offset, line] of source.split("\n").entries()) {
     if (!line.trim()) continue;
     const position = offset + 1;
@@ -27,6 +27,8 @@ export function replay(source) {
       version = p.cli_version;
       surface = typeof p.source === "string" ? p.source : undefined;
       parent = p.source?.subagent?.thread_spawn?.parent_thread_id;
+      child = p.source?.subagent !== undefined;
+      if (child && !parent) gap("missing child parent");
       model = undefined;
       totalTokens = undefined;
       if (!session) gap("missing session");
@@ -37,6 +39,13 @@ export function replay(source) {
       continue;
     }
     const add = (actor, text, callId) => {
+      if (Array.isArray(text)) {
+        const parts = text.filter((block) => typeof block?.text === "string");
+        if (parts.length !== text.length) gap("non-text block");
+        text = parts.length
+          ? parts.map((block) => block.text).join("\n")
+          : undefined;
+      }
       if (typeof text !== "string") {
         gap("missing text");
         return;
@@ -63,8 +72,9 @@ export function replay(source) {
         break;
       case "event_msg":
         if (p.type === "user_message")
-          add(parent ? "context" : "user", p.message);
-        else if (p.type === "agent_message") add("assistant", p.message);
+          add(child ? "context" : "user", p.message);
+        else if (p.type === "agent_message")
+          add("assistant", p.message ?? p.content);
         else if (p.type === "token_count")
           totalTokens = p.info?.total_token_usage?.total_tokens;
         else if (!["task_started", "task_complete"].includes(p.type))
@@ -77,7 +87,15 @@ export function replay(source) {
           add("tool", p.output, p.call_id);
         else if (["function_call", "custom_tool_call"].includes(p.type))
           add("assistant", p.name, p.call_id);
-        else if (!["message", "reasoning"].includes(p.type))
+        else if (p.type === "message" && p.role === "user") {
+          const last = events.at(-1);
+          if (
+            last?.session !== session ||
+            last.position !== position - 1 ||
+            !["context", "user"].includes(last.actor)
+          )
+            gap("unverified user transport");
+        } else if (!["message", "reasoning"].includes(p.type))
           gap("unmapped response");
         break;
       default:

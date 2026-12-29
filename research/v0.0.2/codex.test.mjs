@@ -142,27 +142,53 @@ test("zstd archive survives an unrelated unreadable source", async (t) => {
   assert.equal(result.gaps.length, 1);
 });
 
-test("all subagent prompts remain context even without lineage",()=>{
- for(const subagent of ["review",{thread_spawn:{}}]){
- const result=replayLines(row("session_meta",{id:"child",source:{subagent}}),user)
- assert.equal(result.events[0].actor,"context")
- assert.ok(result.gaps.some(g=>g.reason==="missing child parent"))
- }
-})
-test("structured tool output retains call linkage without inferring a speaker",()=>{
- const result=replayLines(meta,row("response_item",{type:"custom_tool_call_output",call_id:"check",output:[{type:"input_text",text:"a"},{type:"input_text",text:"b"}]}))
- assert.equal(result.events[0].text,"a\nb")
- assert.equal(result.events[0].actor,"tool")
- assert.equal(result.events[0].callId,"check")
-})
-test("structured assistant text survives non-text blocks with a gap",()=>{
- const result=replayLines(meta,row("event_msg",{type:"agent_message",content:[{type:"text",text:"done"},{type:"other"}]}))
- assert.equal(result.events[0].actor,"assistant")
- assert.equal(result.events[0].text,"done")
- assert.ok(result.gaps.length)
-})
-test("transport alone cannot establish developer authorship",()=>{
- const result=replayLines(meta,row("response_item",{type:"message",role:"user",content:[{type:"input_text",text:"I agree"}]}))
- assert.deepEqual(result.events,[])
- assert.ok(result.gaps.some(g=>g.reason==="unverified user transport"))
-})
+test("all subagent prompts remain context even without lineage", () => {
+  for (const subagent of ["review", { thread_spawn: {} }]) {
+    const result = replayLines(
+      row("session_meta", { id: "child", source: { subagent } }),
+      user,
+    );
+    assert.equal(result.events[0].actor, "context");
+    assert.ok(result.gaps.some((g) => g.reason === "missing child parent"));
+  }
+});
+test("structured tool output retains call linkage without inferring a speaker", () => {
+  const result = replayLines(
+    meta,
+    row("response_item", {
+      type: "custom_tool_call_output",
+      call_id: "check",
+      output: [
+        { type: "input_text", text: "a" },
+        { type: "input_text", text: "b" },
+      ],
+    }),
+  );
+  assert.equal(result.events[0].text, "a\nb");
+  assert.equal(result.events[0].actor, "tool");
+  assert.equal(result.events[0].callId, "check");
+});
+test("structured assistant text survives non-text blocks with a gap", () => {
+  const result = replayLines(
+    meta,
+    row("event_msg", {
+      type: "agent_message",
+      content: [{ type: "text", text: "done" }, { type: "other" }],
+    }),
+  );
+  assert.equal(result.events[0].actor, "assistant");
+  assert.equal(result.events[0].text, "done");
+  assert.ok(result.gaps.length);
+});
+test("transport alone cannot establish developer authorship", () => {
+  const result = replayLines(
+    meta,
+    row("response_item", {
+      type: "message",
+      role: "user",
+      content: [{ type: "input_text", text: "I agree" }],
+    }),
+  );
+  assert.deepEqual(result.events, []);
+  assert.ok(result.gaps.some((g) => g.reason === "unverified user transport"));
+});
