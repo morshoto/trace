@@ -94,7 +94,15 @@ export async function query(
     (limit !== undefined && !/^\d+$/.test(String(limit)))
   )
     return 2;
-  const q: SessionQuery = { ...filters, provider, limit: Number(limit ?? 25) };
+  const { hour, ...rest } = filters;
+  if (hour !== undefined && !/^([0-9]|1[0-9]|2[0-3])$/.test(String(hour)))
+    return 2;
+  const q: SessionQuery = {
+    ...rest,
+    ...(hour !== undefined ? { hour: Number(hour) } : {}),
+    provider,
+    limit: Number(limit ?? 25),
+  };
   if (!validQuery(q)) return 2;
   const result = await createSessionBrowser(cache, root).search(q);
   if (!result.ok) throw Error();

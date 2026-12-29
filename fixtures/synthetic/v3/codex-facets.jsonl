@@ -1,0 +1,5 @@
+{"type":"session_meta","payload":{"id":"project","cli_version":"synthetic-1","cwd":"/EXCLUDED/team","title":"調査"}}
+{"type":"event_msg","timestamp":"2026-11-01T01:30:00-04:00","payload":{"type":"user_message","message":"確認"}}
+{"type":"event_msg","timestamp":"2026-11-01T01:31:00-04:00","payload":{"type":"exec_command_end","call_id":"a","command":["git"]}}
+{"type":"event_msg","timestamp":"2026-11-01T01:31:00-05:00","payload":{"type":"exec_command_end","call_id":"b","command":["rg"]}}
+{"type":"event_msg","timestamp":"2026-11-01T01:32:00-05:00","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":0}}}}
