@@ -486,9 +486,11 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   }
   const selected = current.contents.find((e) => e.item === item);
   const body = (entry: LogEvent | undefined, raw: ReplayEvent) =>
-    entry && entry.kind !== "tool" && entry.kind !== "gap"
-      ? entry.text
-      : content(raw);
+    entry?.kind === "gap" && entry.text === "omitted"
+      ? m.gap
+      : entry && entry.kind !== "tool" && entry.kind !== "gap"
+        ? entry.text
+        : content(raw);
   return (
     <>
       {replay.log && rows[0].contents[0]?.kind === "gap" && (
@@ -633,7 +635,12 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
                             }[e.key];
                             if (dest !== undefined) {
                               e.preventDefault();
-                              jump(dest);
+                              jump(
+                                dest,
+                                e.key === "ArrowUp" || e.key === "End"
+                                  ? (rows[dest].contents.at(-1)?.item ?? 0)
+                                  : 0,
+                              );
                             }
                           }}
                         >
