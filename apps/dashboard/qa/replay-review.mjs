@@ -87,6 +87,9 @@ try {
           await live.locator('[data-event="use"]').click();
           await live.getByRole("button", { name: "Go to result" }).click();
         }
+        // Match the keyboard focus visible after the catalog play function.
+        await live.mouse.move(0, 0);
+        await live.keyboard.press("Enter");
         await story.goto(
           origin +
             "/iframe.html?id=" +
