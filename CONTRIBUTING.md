@@ -89,3 +89,8 @@ node --test tests/workspace.test.mjs
 
 The static catalog lives in ignored `apps/dashboard/storybook-static/`.
 Keep stories, test utilities and the Storybook runtime out of shipped assets.
+
+For every changed page, fallback and presentation view, update its stories
+and tests. Run `sh tests/pages.sh` and follow the [visual review
+checklist](apps/dashboard/qa/page-coverage.md) for all six theme and width
+combinations. Record the reviewed SHA and intentional differences.

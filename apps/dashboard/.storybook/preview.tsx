@@ -60,6 +60,7 @@ const preview: Preview = {
     (Story, { globals, parameters }) => {
       const theme = globals.theme === "dark" ? "dark" : "light";
       document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.route = parameters.route;
       return (
         <PageFrame
           current={parameters.route}
