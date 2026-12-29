@@ -96,3 +96,21 @@ test("disposable mutations identify the route and actionable file", (t) => {
   );
   assert.throws(() => inventory(copy), /future.*Future\/Future\.tsx/);
 });
+
+test("a catalog entry for another component cannot cover a route", () => {
+  const routes = inventory(original);
+  const { page, route } = routes[0];
+  const report = JSON.parse(
+    readFileSync(process.env.TRACE_PAGE_RESULTS, "utf8"),
+  );
+  const index = JSON.parse(readFileSync(catalog, "utf8"));
+  for (const entry of Object.values(index.entries))
+    if (entry.title === `Pages/${page}`)
+      entry.componentPath = "./src/pages/Other/index.ts";
+  assert.throws(
+    () => verifyEvidence(routes, report, index),
+    (error) =>
+      error.message.includes(route) &&
+      error.message.includes(`${page}.stories.tsx`),
+  );
+});
