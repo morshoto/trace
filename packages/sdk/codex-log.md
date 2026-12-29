@@ -60,3 +60,27 @@ labeled control must produce one choice at index 1 and no recorded action.
 After building, run `pnpm exec vitest run packages/sdk/src/codex-title.test.ts`
 and `node --test apps/dashboard/qa/title-parity.mjs` with the pinned Chromium
 installed to compare resync, CLI, worker and offline decision cards.
+
+## Goal context
+
+A supported main session can contain a standalone `response_item` with
+type `function_call_output`, name `goal_objective` and plain text output.
+The namespace can be absent or `agent`. An optional valid call ID must
+not pair with a pending tool call. Preserve paired results as tools.
+A valid objective and the nested envelope above both display as Goal Prompt
+with context ownership. Neither establishes a developer action.
+
+[Codex 0.169.1 steering](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/ext/goal/src/steering.rs)
+provides the objective as untrusted context. Its
+[context adapter](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/context-fragments/src/additional_context.rs)
+can emit the named output without a call ID and
+[shorten the text](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/utils/string/src/truncate.rs).
+Keep a partial gap for a missing or blank body, unsupported shape, embedded
+wrapper or explicit truncation marker. Never reconstruct omitted content.
+Resume and provider identities suppress replays. Equal text alone does not
+identify a duplicate. Resync old indexes before opening the timeline.
+
+Use the [synthetic goals](../../fixtures/synthetic/v3/codex-goals.jsonl)
+with `pnpm exec vitest run codex-goals.test.ts`, then run `pnpm build` and
+`sh tests/browser-suite.sh goals 1` to check CLI, worker, resync and both
+languages in the offline jump menu.
