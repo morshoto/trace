@@ -36,7 +36,10 @@ export function Explorer({ search }: { search: SessionSearch }) {
     setRequest(next);
   }
   function filter(next: Filters) {
-    change({ filters: next, pages: [undefined] });
+    const filters = Object.fromEntries(
+      Object.entries(next).filter(([, value]) => value !== undefined),
+    );
+    change({ filters, pages: [undefined] });
   }
   useEffect(() => {
     if (invalid) return;
