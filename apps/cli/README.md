@@ -20,7 +20,7 @@ node apps/cli/dist/index.js sessions --root "$dir/input" --cache "$dir/.trace" -
 ```
 
 Use one dedicated cache per synthetic root with a pre-existing parent.
-Both commands require disjoint directories. Sessions reads cached metadata
+Both commands require disjoint directories. Unfiltered sessions reads cached metadata
 only and checks the source directory exists. Omit --json for human output.
 Sync reuses unchanged rows and atomically replaces the snapshot. Equal normalized copies collapse.
 Exit 0 includes empty success. Exit 2 means usage error. Exit 3 means partial
@@ -34,3 +34,26 @@ Both commands reject a snapshot bound to a different canonical input
 directory. Use the original root or a separate cache. An explicit sync
 can rebuild legacy or corrupt snapshots from the selected input. If the
 original source is uncertain, choose a fresh cache to preserve the old one.
+
+## Search and inspect
+
+After sync, try the following with the same disposable examples.
+
+```sh
+node apps/cli/dist/index.js sessions --root "$dir/input" --cache "$dir/.trace" --keyword boundary --limit 1 --json
+node apps/cli/dist/index.js inspect --root "$dir/input" --cache "$dir/.trace" --provider codex --id codex-normal --revision 1 --json
+```
+
+Plain sessions JSON remains an array. Any search option selects paginated
+JSON with items, cursor and partial. Use --limit 1 through 100 (default 25)
+and repeat all filters with --cursor TOKEN. Restart at page one after sync
+or a filter change. --from and --to include both UTC start days (YYYY-MM-DD)
+and exclude unknown dates. The SDK also supports dateMode activity for
+chart links. --provider accepts codex or claude. --keyword matches IDs
+or message text using NFC and lowercase. Search returns metadata only.
+
+Keyword search and activity ranges replay matching candidates from disk.
+Inspect checks source and normalized digests before returning private
+ordered content for the exact provider, ID and revision. Keep this output
+local. It may contain sensitive text and tool results. A stale or missing
+selection exits 1. Re-sync before retrying. Use a fresh sync for v2 caches.
