@@ -1,3 +1,4 @@
+import { exportCommand, exportUsage } from "./export.js";
 import { growthCommand, growthUsage } from "./growth.js";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -17,7 +18,7 @@ import { printRows, query } from "./query.js";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | growth | profile | evaluate | history | briefing | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --evaluator local-rubric-v1 [--profile FILE] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--headless] [--profile FILE]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]\n  " +
+  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | growth | profile | evaluate | history | briefing | export | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --evaluator local-rubric-v1 [--profile FILE] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--headless] [--profile FILE]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]\n  " +
   growthUsage;
 
 function sync(cache: string, root: string, json: boolean) {
@@ -34,6 +35,7 @@ function sync(cache: string, root: string, json: boolean) {
 
 async function main(args: string[]): Promise<number> {
   const [command = "help", ...rest] = args;
+  if (command === "export") return exportCommand(rest);
   if (command === "growth") return growthCommand(rest);
   if (command === "briefing") return briefingCommand(rest);
   if (command === "dashboard") return dashboard(rest);
@@ -44,6 +46,7 @@ async function main(args: string[]): Promise<number> {
     if (["help", "--help", "-h"].includes(command)) {
       console.log(usage);
       console.log(`  ${briefingUsage}`);
+      console.log(`  ${exportUsage}`);
       return 0;
     }
     if (["version", "--version", "-v"].includes(command)) {

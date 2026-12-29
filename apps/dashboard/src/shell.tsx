@@ -221,6 +221,7 @@ export function Shell({
         <pages.studio
           sessionKey={review.key}
           share={local.share}
+          write={local.writeShare}
           present={local.present}
           back={() => showReview(undefined)}
         />

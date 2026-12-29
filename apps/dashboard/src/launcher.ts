@@ -1,3 +1,9 @@
+import {
+  bindSaveDialog,
+  chooseDestination,
+  type DestinationPicker,
+} from "./save-dialog.js";
+import type { FileRequest, fileRequest } from "./export-file.js";
 import { bindPresentation } from "./presentation-window.js";
 import { languageSetting } from "./language-setting.js";
 import { Worker } from "node:worker_threads";
@@ -9,6 +15,8 @@ type Response =
   | Awaited<ReturnType<typeof dispatch>>
   | { ok: false; error: "stale" };
 
+type WireResponse = Response | Awaited<ReturnType<typeof fileRequest>>;
+
 export async function startWorker(
   cache: string,
   root: string,
@@ -17,7 +25,7 @@ export async function startWorker(
   const worker = new Worker(new URL("./worker.js", import.meta.url), {
     workerData: { cache, root, profileFile },
   });
-  const pending = new Map<number, (response: Response) => void>();
+  const pending = new Map<number, (response: WireResponse) => void>();
   let sequence = 0;
   let closing: Promise<number> | undefined;
   const stale = { ok: false, error: "stale" } as const;
@@ -52,13 +60,17 @@ export async function startWorker(
       reject(Error("Worker unavailable"));
     });
   });
-  function request(input: Request): Promise<Response> {
+  function send(message: { input: Request }): Promise<Response>;
+  function send(message: { file: FileRequest }): Promise<{ ok: boolean }>;
+  function send(
+    message: { input: Request } | { file: FileRequest },
+  ): Promise<WireResponse> {
     if (closing) return Promise.resolve(stale);
     return new Promise((resolve) => {
       const id = ++sequence;
       pending.set(id, resolve);
       try {
-        worker.postMessage({ id, input });
+        worker.postMessage({ id, ...message });
       } catch {
         pending.delete(id);
         resolve({ ok: false, error: "invalid" });
@@ -66,7 +78,8 @@ export async function startWorker(
     });
   }
   return {
-    request,
+    request: (input: Request) => send({ input }),
+    file: (file: FileRequest) => send({ file }),
     close,
     stopped,
     revoke: () => {
@@ -82,6 +95,7 @@ export async function openDashboard(
   root: string,
   headless = false,
   profileFile?: string,
+  picker: DestinationPicker = headless ? async () => null : chooseDestination,
 ) {
   const worker = await startWorker(cache, root, profileFile);
   let browser: Browser | undefined;
@@ -135,6 +149,7 @@ export async function openDashboard(
       });
     });
     const page = await context.newPage();
+    const cancelSave = await bindSaveDialog(page, worker, picker);
     const clearPresentation = await bindPresentation(browser, page, worker);
     await page.exposeBinding("traceLanguage", ({ frame }, value: unknown) => {
       if (
@@ -153,8 +168,10 @@ export async function openDashboard(
         (input?.op === "share" && input.action?.type !== "present") ||
         input?.op === "correct" ||
         input?.op === "edit-briefing"
-      )
+      ) {
+        cancelSave();
         void clearPresentation();
+      }
       return worker.request(input);
     });
     const closed = Promise.race([

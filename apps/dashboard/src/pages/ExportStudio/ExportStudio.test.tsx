@@ -213,3 +213,28 @@ test("presentation uses its own approved receipt and never saves a file", async 
   await user.click(button("Revoke approval"));
   expect(screen.queryByText("Open presentation")).toBeNull();
 });
+
+test("a cancelled save can retry but a failed file write retires the receipt", async () => {
+  const { user, view, props } = setup();
+  const write = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, value: "cancelled" })
+    .mockResolvedValueOnce({ ok: false, error: "denied" });
+  view.rerender(
+    <LocaleProvider initial="en">
+      <ExportStudio {...props} write={write} />
+    </LocaleProvider>,
+  );
+  await user.click((await screen.findAllByRole("checkbox"))[0]);
+  await user.click(button("Review preview"));
+  await user.click(button("Approve preview"));
+  await user.click(button("Save file"));
+  expect(screen.getByText("Save cancelled. You can try again.")).toBeTruthy();
+  expect(screen.queryByText("File saved")).toBeNull();
+  await user.click(button("Save file"));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "unused file name",
+  );
+  expect(document.activeElement === button("Review preview")).toBe(true);
+  expect(screen.queryByText("Save file")).toBeNull();
+});

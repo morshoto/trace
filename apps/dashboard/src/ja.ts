@@ -20,6 +20,9 @@ export const ja = {
   shareRevoke: "承認を取り消す",
   shareApproved: "この形式で承認済み",
   shareSave: "ファイルを保存",
+  shareCancelled: "保存をキャンセルしました。もう一度お試しください。",
+  shareWriteError:
+    "保存できませんでした。選択内容を確認し、未使用のファイル名を指定してください。",
   shareSaved: "ファイルを保存しました",
   shareOpen: "プレゼンテーションを開く",
   shareEmpty: "このセッションには対象の判断がありません。",

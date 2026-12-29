@@ -143,6 +143,7 @@ const request = z.discriminatedUnion("op", [
 ]);
 export type Request = z.infer<typeof request>;
 export type LocalClient = {
+  writeShare?: import("./pages/ExportStudio/index.js").ExportStudioProps["write"];
   present?: import("./pages/ExportStudio/index.js").ExportStudioProps["present"];
   share?: ShareClient;
   evaluation?: EvaluationClient;
