@@ -271,3 +271,9 @@ test("rejects a workspace for a different range", async () => {
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("Review")).toBeNull();
 });
+
+test("separates session total usage from output-only observations", async () => {
+  show(activity);
+  expect(await screen.findByText("Total tokens")).toBeTruthy();
+  expect(screen.getByText(/Output-only records can contribute/)).toBeTruthy();
+});
