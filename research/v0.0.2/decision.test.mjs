@@ -74,3 +74,11 @@ test("workspace CI runs all offline research cases", () => {
   );
   assert.ok(workflow.includes("run: node --test research/v0.0.2/*.test.mjs"));
 });
+
+test("sampled formats remain view-only pending attribution checks", () => {
+  const tier = rows.find((cols) => cols[1] === "View-only");
+  for (const version of ["0.169.1", "2.1.231"]) {
+    assert.ok(tier[2].includes(version));
+  }
+  assert.doesNotMatch(report, /No personal transcript was accessed/i);
+});
