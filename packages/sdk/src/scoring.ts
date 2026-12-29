@@ -220,7 +220,8 @@ export function scoreProfile(
     if (
       sources.length &&
       sources.every((e) => e.kind === "choice") &&
-      (id !== "decisions" || (profile.id === "trace-default" && score !== 50))
+      profile.id === "trace-default" &&
+      (id !== "decisions" || score !== 50)
     )
       throw Error("A choice alone cannot support this score");
     return {
