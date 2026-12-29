@@ -1,0 +1,4 @@
+{"type":"summary","sessionId":"claude-normal","version":"synthetic-1"}
+{"type":"assistant","sessionId":"claude-normal","uuid":"u0","parentUuid":null,"version":"synthetic-1","message":{"role":"assistant","content":"We could test the boundary."}}
+{"type":"user","sessionId":"claude-normal","uuid":"u1","parentUuid":"u0","version":"synthetic-1","message":{"role":"user","content":"I chose to test the boundary."}}
+{"type":"assistant","sessionId":"claude-normal","uuid":"u2","parentUuid":"u1","version":"synthetic-1","message":{"role":"assistant","content":"Recorded step 2"}}

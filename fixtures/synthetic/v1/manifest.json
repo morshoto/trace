@@ -1,0 +1,194 @@
+[
+  {
+    "provider": "codex",
+    "name": "normal",
+    "file": "codex-normal.jsonl",
+    "count": 3,
+    "bytes": 361,
+    "sha256": "b3f4cae1b0f607b584a21d9ccc91706abea773fc28d7131c951ad04a55ce7e31"
+  },
+  {
+    "provider": "codex",
+    "name": "debugging",
+    "file": "codex-debugging.jsonl",
+    "count": 4,
+    "bytes": 497,
+    "sha256": "f035240fa5cd14f1f15db35d33d57bd0c2cbc4bd1f91ffa40777a8b03619930c"
+  },
+  {
+    "provider": "codex",
+    "name": "architecture",
+    "file": "codex-architecture.jsonl",
+    "count": 3,
+    "bytes": 383,
+    "sha256": "e64176cb5a376a2b97b3803897263a70b3fc7459069296d1e929c2d94ee56b67"
+  },
+  {
+    "provider": "codex",
+    "name": "research",
+    "file": "codex-research.jsonl",
+    "count": 3,
+    "bytes": 367,
+    "sha256": "028d5e8dd5824a4093a0707033754e3c7f85604c086d0c33f749a6d22c212d46"
+  },
+  {
+    "provider": "codex",
+    "name": "agents",
+    "file": "codex-agents.jsonl",
+    "count": 5,
+    "bytes": 578,
+    "sha256": "2dc6dce12bdd741f8bf9dd9bb46a0cbc5ea356093a27a733b153654d063d1656"
+  },
+  {
+    "provider": "codex",
+    "name": "large",
+    "file": "codex-large.jsonl",
+    "count": 1000,
+    "bytes": 91540,
+    "sha256": "1d1ef7ba2f6a84df22087e8480fef97d3370561aaa3f06a1e47425a18d6f64f0"
+  },
+  {
+    "provider": "codex",
+    "name": "incomplete",
+    "file": "codex-incomplete.jsonl",
+    "count": 4,
+    "bytes": 366,
+    "sha256": "7969baa014216d60b64cec9292d3670e56817f889083dc89bebc536d4479a9d9"
+  },
+  {
+    "provider": "codex",
+    "name": "sensitive",
+    "file": "codex-sensitive.jsonl",
+    "count": 3,
+    "bytes": 368,
+    "sha256": "4035524daf069497705f7a0c73f1b65ddf26384ac46e8c089333c83675cf268d"
+  },
+  {
+    "provider": "codex",
+    "name": "empty",
+    "file": "codex-empty.jsonl",
+    "count": 0,
+    "bytes": 83,
+    "sha256": "95bc04dfa25edd25c387657b9534c3c85b2c30bdb223db6cdb8e43047b4d646b"
+  },
+  {
+    "provider": "codex",
+    "name": "pending",
+    "file": "codex-pending.jsonl",
+    "count": 3,
+    "bytes": 362,
+    "sha256": "5ea05c2411b2c27fc55ba5c67026d56be4db66ebaece8979df9e2c8cffd6a01f"
+  },
+  {
+    "provider": "codex",
+    "name": "error",
+    "file": "codex-error.jsonl",
+    "count": 3,
+    "bytes": 360,
+    "sha256": "681de3a9cd845fb6bfe6c627b0b0dca8e2bdb2756756c1cd61caba0f0f1052a3"
+  },
+  {
+    "provider": "codex",
+    "name": "insufficient",
+    "file": "codex-insufficient.jsonl",
+    "count": 1,
+    "bytes": 186,
+    "sha256": "c7b3f8150c85cdcf3545cb2a1356bfd22948acb8cf3508a34252ca3e0f93dbc4"
+  },
+  {
+    "provider": "claude",
+    "name": "normal",
+    "file": "claude-normal.jsonl",
+    "count": 3,
+    "bytes": 573,
+    "sha256": "50afe6cf19c7be19218de1365b3b4005a5aa292c1eae48b2b4dbc29880f88971"
+  },
+  {
+    "provider": "claude",
+    "name": "debugging",
+    "file": "claude-debugging.jsonl",
+    "count": 4,
+    "bytes": 818,
+    "sha256": "19a6df3e8e14fbebc6346ce94334804ba7b5271fef3da508481602f187b5ac1c"
+  },
+  {
+    "provider": "claude",
+    "name": "architecture",
+    "file": "claude-architecture.jsonl",
+    "count": 3,
+    "bytes": 613,
+    "sha256": "8487f9a817158c460ce71438329a6b4f7ce736ef276e64b59276dccd23ef923d"
+  },
+  {
+    "provider": "claude",
+    "name": "research",
+    "file": "claude-research.jsonl",
+    "count": 3,
+    "bytes": 585,
+    "sha256": "fe63147b75a9a31976754ce04e3d9e754c9670e5166b0ef64943ee4446ba74ff"
+  },
+  {
+    "provider": "claude",
+    "name": "agents",
+    "file": "claude-agents.jsonl",
+    "count": 5,
+    "bytes": 937,
+    "sha256": "2a9f4382ce1eaf5ad2fb6b51976054d033970bd49e9a2c18c7bd3131e01f8ab2"
+  },
+  {
+    "provider": "claude",
+    "name": "large",
+    "file": "claude-large.jsonl",
+    "count": 1000,
+    "bytes": 167805,
+    "sha256": "a798a37b1f90160369f8b78ab77ab5a8588b30b1ff89fa08bd7a99b4cb42bfaa"
+  },
+  {
+    "provider": "claude",
+    "name": "incomplete",
+    "file": "claude-incomplete.jsonl",
+    "count": 4,
+    "bytes": 590,
+    "sha256": "9107ff0f2551e12debbe4bb2b8c7f554ba3671f2346aec02b45b5939f785997b"
+  },
+  {
+    "provider": "claude",
+    "name": "sensitive",
+    "file": "claude-sensitive.jsonl",
+    "count": 3,
+    "bytes": 589,
+    "sha256": "5bdcc98d429e2b948c2d9917c065be60a4f7a8618a06cc6d4a75e9dbf7adc66c"
+  },
+  {
+    "provider": "claude",
+    "name": "empty",
+    "file": "claude-empty.jsonl",
+    "count": 0,
+    "bytes": 70,
+    "sha256": "64b757a01b2f941f12e6d3e0b822202e2c4eae26fc866359c44783845475be45"
+  },
+  {
+    "provider": "claude",
+    "name": "pending",
+    "file": "claude-pending.jsonl",
+    "count": 3,
+    "bytes": 577,
+    "sha256": "cf651fb71d7467c42b67c6687013d58f49eb09234e37af5e09cecd7dd3f40134"
+  },
+  {
+    "provider": "claude",
+    "name": "error",
+    "file": "claude-error.jsonl",
+    "count": 3,
+    "bytes": 569,
+    "sha256": "ec1fd626d939078895a5b38f13d4eaa44fd8a18ff4f61ee02cc511a7f9cd4731"
+  },
+  {
+    "provider": "claude",
+    "name": "insufficient",
+    "file": "claude-insufficient.jsonl",
+    "count": 1,
+    "bytes": 257,
+    "sha256": "c4f33e9dc3cce023130e5ae6445f06f0cd06449b1093553a05cc481d46563e7a"
+  }
+]

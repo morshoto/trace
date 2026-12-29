@@ -1,0 +1,5 @@
+{"type":"session_meta","payload":{"id":"codex-incomplete","cli_version":"synthetic-1"}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"We could test the boundary."}}
+{"type":"event_msg","payload":{"type":"user_message","message":"I chose to test the boundary."}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"Recorded step 2"}}
+{

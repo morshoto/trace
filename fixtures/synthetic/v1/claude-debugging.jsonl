@@ -1,0 +1,5 @@
+{"type":"summary","sessionId":"claude-debugging","version":"synthetic-1"}
+{"type":"assistant","sessionId":"claude-debugging","uuid":"u0","parentUuid":null,"version":"synthetic-1","message":{"role":"assistant","content":"We could reproduce the failing test."}}
+{"type":"user","sessionId":"claude-debugging","uuid":"u1","parentUuid":"u0","version":"synthetic-1","message":{"role":"user","content":"I chose to reproduce the failing test."}}
+{"type":"assistant","sessionId":"claude-debugging","uuid":"u2","parentUuid":"u1","version":"synthetic-1","message":{"role":"assistant","content":"Recorded step 2"}}
+{"type":"user","sessionId":"claude-debugging","uuid":"u3","parentUuid":"u2","version":"synthetic-1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"check","content":"failure reproduced"}]}}

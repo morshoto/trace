@@ -1,0 +1,4 @@
+{"type":"session_meta","payload":{"id":"codex-architecture","cli_version":"synthetic-1"}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"We could isolate the storage layer."}}
+{"type":"event_msg","payload":{"type":"user_message","message":"I chose to isolate the storage layer."}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"Recorded step 2"}}

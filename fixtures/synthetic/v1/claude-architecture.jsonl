@@ -1,0 +1,4 @@
+{"type":"summary","sessionId":"claude-architecture","version":"synthetic-1"}
+{"type":"assistant","sessionId":"claude-architecture","uuid":"u0","parentUuid":null,"version":"synthetic-1","message":{"role":"assistant","content":"We could isolate the storage layer."}}
+{"type":"user","sessionId":"claude-architecture","uuid":"u1","parentUuid":"u0","version":"synthetic-1","message":{"role":"user","content":"I chose to isolate the storage layer."}}
+{"type":"assistant","sessionId":"claude-architecture","uuid":"u2","parentUuid":"u1","version":"synthetic-1","message":{"role":"assistant","content":"Recorded step 2"}}
