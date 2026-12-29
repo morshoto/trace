@@ -139,11 +139,13 @@ export function ActivityChart({
             <span>
               {days[0][0]} – {days.at(-1)?.[0]} UTC
             </span>
-            <output>
-              {open
-                ? "Select a day to explore sessions"
-                : `${active[0]} · ${eventLabel(active[1])}`}
-            </output>
+            {open ? (
+              <output>Select a day to explore sessions</output>
+            ) : (
+              <output>
+                {active[0]} · {eventLabel(active[1])}
+              </output>
+            )}
           </div>
           <div className="plot">
             {days.map(([date, n]) => (
