@@ -67,7 +67,7 @@ for (const provider of ["codex", "claude"]) {
       "tool",
       (s) => {
         s.events[1] = {
-          id: "tool",
+          id: s.events[1].id,
           order: 1,
           source: s.events[1].source,
           kind: "tool",
