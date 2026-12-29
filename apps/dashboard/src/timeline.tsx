@@ -95,9 +95,23 @@ export function SessionDetail({
 function linkEvents({ session, details, activity }: Replay) {
   const byId = new Map(details?.map((d) => [d.id, d]));
   const indices = new Map(session.events.map((event, i) => [event.id, i]));
+  const firstChild = new Map<number, number>();
+  const lastChild = new Map<number, number>();
+  const previousSibling = new Map<number, number>();
+  const nextSibling = new Map<number, number>();
   const calls = new Map<string, number>();
   const pairs = new Map<number, number>();
   const rows = session.events.map((event, i) => {
+    const parent = event.parent ? indices.get(event.parent) : undefined;
+    if (parent !== undefined) {
+      const previous = lastChild.get(parent);
+      if (previous === undefined) firstChild.set(parent, i);
+      else {
+        previousSibling.set(i, previous);
+        nextSibling.set(previous, i);
+      }
+      lastChild.set(parent, i);
+    }
     const detail = byId.get(event.id);
     const tool = detail?.tool;
     if (event.kind === "tool" && tool?.callId === event.callId) {
@@ -115,7 +129,7 @@ function linkEvents({ session, details, activity }: Replay) {
     const time = activity.events[i].time;
     return {
       event,
-      parent: event.parent ? indices.get(event.parent) : undefined,
+      parent,
       parentUuid: detail?.parentUuid,
       label:
         event.kind === "gap"
@@ -126,7 +140,7 @@ function linkEvents({ session, details, activity }: Replay) {
       stamp: time === null ? "Unknown date" : new Date(time).toISOString(),
     };
   });
-  return { rows, pairs };
+  return { rows, pairs, firstChild, previousSibling, nextSibling };
 }
 function content(event: ReplayEvent) {
   return event.kind === "gap"
@@ -138,7 +152,10 @@ function content(event: ReplayEvent) {
 
 const height = 96;
 function Timeline({ replay }: { replay: Replay }) {
-  const { rows, pairs } = useMemo(() => linkEvents(replay), [replay]);
+  const { rows, pairs, firstChild, previousSibling, nextSibling } = useMemo(
+    () => linkEvents(replay),
+    [replay],
+  );
   const [index, select] = useState(0);
   const [top, setTop] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
@@ -147,6 +164,13 @@ function Timeline({ replay }: { replay: Replay }) {
   const current = rows[index];
   const { event, parent, parentUuid } = current;
   const pair = pairs.get(index);
+  const links = [
+    ["Go to parent", parent],
+    ["First child", firstChild.get(index)],
+    ["Previous sibling", previousSibling.get(index)],
+    ["Next sibling", nextSibling.get(index)],
+    [pair !== undefined && pair < index ? "Go to call" : "Go to result", pair],
+  ] as const;
   const start = Math.max(0, Math.floor(top / height) - 3);
   // Pin the selected button so scrolling cannot unmount keyboard focus.
   const visible = Array.from(
@@ -260,15 +284,13 @@ function Timeline({ replay }: { replay: Replay }) {
           {parentUuid && ` · Parent ${parentUuid}`}
         </p>
         <p className="event-content">{content(event)}</p>
-        {parent !== undefined && (
-          <button type="button" onClick={() => jump(parent)}>
-            Go to parent
-          </button>
-        )}
-        {pair !== undefined && (
-          <button type="button" onClick={() => jump(pair)}>
-            Go to {pair < index ? "call" : "result"}
-          </button>
+        {links.map(
+          ([label, target]) =>
+            target !== undefined && (
+              <button key={label} type="button" onClick={() => jump(target)}>
+                {label}
+              </button>
+            ),
         )}
       </article>
     </>
