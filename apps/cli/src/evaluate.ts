@@ -49,16 +49,7 @@ export async function evaluateCommand(args: string[]) {
       console.log(
         json
           ? JSON.stringify({ model, configHash, promptHash, scores })
-          : model +
-              " " +
-              scores.status +
-              " " +
-              (scores.total ?? "—") +
-              " (" +
-              scores.observed +
-              "/" +
-              scores.metrics.length +
-              ")",
+          : `${model} ${scores.status} ${scores.total ?? "—"} (${scores.observed}/${scores.metrics.length})`,
       );
       return 0;
     } catch (error) {
