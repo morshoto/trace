@@ -56,6 +56,7 @@ jobs:
       - run: sh tests/browser-suite.sh corrections 2
       - run: sh tests/browser-suite.sh profile-parity 2
       - run: sh tests/browser-suite.sh history 1
+      - run: sh tests/browser-suite.sh share-html 2
       - run: sh tests/browser-suite.sh growth 1
       - run: sh tests/browser-suite.sh skills 2
       - run: sh tests/browser-suite.sh evaluation 3

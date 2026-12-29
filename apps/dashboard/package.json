@@ -27,6 +27,7 @@
     "profile-parity": "node --test qa/profile-parity.mjs",
     "history": "node --test qa/history.mjs",
     "evaluation": "node --test qa/evaluation.mjs",
+    "share-html": "node --test qa/share-html.mjs",
     "growth": "node --test qa/growth.mjs",
     "skills": "node --test qa/skills.mjs",
     "rehearsal": "node --test qa/rehearsal.mjs qa/attribution.mjs",
