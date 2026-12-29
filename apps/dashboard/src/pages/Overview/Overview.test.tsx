@@ -345,3 +345,48 @@ test("goal-only recent sessions keep context distinct from developer actions", a
     scroll.mockRestore();
   }
 });
+
+import { Shell } from "../../shell.js";
+import { decisionsExample } from "../../../qa/decision-example.js";
+
+test.each([
+  true,
+  false,
+])("recent session review scopes the active revision when available (%s)", async (supported) => {
+  const previous = location.hash;
+  location.hash = "#overview";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const review = vi.fn(async () => ({
+      ok: true as const,
+      value: decisionsExample(),
+    }));
+    const client = { ...exchange(), review: supported ? review : undefined };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByRole("button", { name: /harbor/ }));
+    await screen.findByRole("list", { name: "Event timeline" });
+    const trigger = screen.queryByRole("button", { name: "Decision Review" });
+    if (!supported) {
+      expect(trigger).toBeNull();
+      expect(review).not.toHaveBeenCalled();
+      return;
+    }
+    expect(trigger).toBeTruthy();
+    trigger?.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("article", { name: "When?" });
+    expect(review).toHaveBeenCalledExactlyOnceWith({
+      provider: "codex",
+      id: "harbor",
+      revision: 2,
+    });
+    expect(location.hash).toBe("#overview");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.getByRole("list", { name: "Event timeline" })).toBeTruthy();
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});

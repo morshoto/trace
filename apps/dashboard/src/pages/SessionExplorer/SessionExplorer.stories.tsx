@@ -186,6 +186,9 @@ export const ToolResult: Story = {
     await expect(canvas.getByRole("article")).toHaveTextContent(
       /Block 0 · Call ID pair|ブロック 0 · 呼び出し ID pair/,
     );
+    await expect(
+      canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
+    ).toBeVisible();
   },
 };
 
@@ -282,6 +285,9 @@ function summary(mode: Parameters<typeof summaryExample>[0]): Story {
           name: /Common commands|よく使うコマンド/,
         }),
       ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
+      ).toBeVisible();
     },
   };
 }
@@ -304,6 +310,9 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
         await canvas.findByRole("list", {
           name: /Event timeline|イベント履歴/,
         }),
+      ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
       ).toBeVisible();
     },
   };

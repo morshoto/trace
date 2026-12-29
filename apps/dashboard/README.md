@@ -227,3 +227,25 @@ directory colors, named values and keyboard drill-down at 360, 1280 and 2326
 CSS pixels. Compare the local #overview with Pages/Overview/DirectoryActivity,
 ManyDirectories and Indexed in both themes and locales via the indexed page
 review commands above. Review candidates manually. No baseline is updated.
+
+## Decision Review
+
+Open a session from the local workspace, then choose **Decision Review**.
+The secondary action opens a separate in-memory view for that exact
+provider, ID and revision. The browser address stays unchanged. Escape or
+**Back to session** returns to the same conversation, retaining its selected
+event, scroll position and invoking button. A session with no supported
+proposals has an empty state. Unavailable or mismatched evidence fails closed.
+
+The numbered list distinguishes repeated questions. Each detail shows the
+assistant's proposal and options, verbatim developer responses, inferred
+outcome and any linked verification evidence separately. A recorded choice
+does not by itself establish an action. Ambiguous answers never mark an
+option selected. No recorded result means no observed verification. The
+worker runs the scoped SDK analysis locally and resolves citations against
+the pinned replay. Only display evidence crosses this operation's boundary.
+Exact jumps to individual citations follow in #111 and corrections in #112.
+
+After building, run `sh tests/browser-suite.sh decisions 1` for the offline
+CLI and worker comparison with keyboard return and a language change.
+See [page review](qa/page-coverage.md) for paired screenshots.

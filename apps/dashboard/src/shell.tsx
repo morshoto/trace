@@ -1,3 +1,4 @@
+import { ReviewContext } from "./timeline.js";
 import {
   useLocale,
   LocaleProvider,
@@ -5,7 +6,7 @@ import {
   type Locale,
 } from "./locale.js";
 import type { LocalClient } from "./bridge.js";
-import type { StatsFilters } from "@trace-internal/sdk";
+import type { Key, StatsFilters } from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
@@ -41,6 +42,33 @@ export function Shell({
 }) {
   const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
   const current = local && routeKey === "session" ? "missing" : routeKey;
+  const [review, showReview] = useState<{
+    key: Key;
+    owner: Route;
+    client: LocalClient;
+  }>();
+  const restore = useRef<{ trigger: HTMLElement; top: number } | null>(null);
+  const reviewing = review?.owner === current && review.client === local;
+  function openReview(key: Key) {
+    if (!local?.review) return;
+    if (document.activeElement instanceof HTMLElement)
+      restore.current = {
+        trigger: document.activeElement,
+        top: window.scrollY,
+      };
+    showReview({ key, owner: current, client: local });
+  }
+  useLayoutEffect(() => {
+    if (reviewing) window.scrollTo(0, 0);
+    else if (review) {
+      restore.current = null;
+      showReview(undefined);
+    } else if (restore.current) {
+      restore.current.trigger.focus({ preventScroll: true });
+      window.scrollTo(0, restore.current.top);
+      restore.current = null;
+    }
+  }, [reviewing, review]);
   const [filters, change] = useState<StatsFilters>({});
   const [selection, select] =
     useState<SessionExplorerProps["initialFilters"]>();
@@ -77,10 +105,27 @@ export function Shell({
       />
     ),
     missing: <pages.missing />,
+    review:
+      reviewing && local?.review ? (
+        <pages.review
+          sessionKey={review.key}
+          load={local.review}
+          back={() => showReview(undefined)}
+        />
+      ) : null,
   };
   return (
-    <PageFrame current={current} settings={settings} local={!!local}>
-      {views[current]}
+    <PageFrame
+      current={current}
+      settings={settings}
+      local={!!local}
+      reviewing={reviewing}
+      exitReview={() => showReview(undefined)}
+    >
+      <ReviewContext.Provider value={local?.review ? openReview : undefined}>
+        <div hidden={reviewing}>{views[current]}</div>
+        {views.review}
+      </ReviewContext.Provider>
     </PageFrame>
   );
 }
@@ -91,6 +136,8 @@ type FrameProps = {
   local?: boolean;
   children: ReactNode;
   previewLocale?: Locale;
+  reviewing?: boolean;
+  exitReview?: () => void;
 };
 export function PageFrame({ previewLocale, ...props }: FrameProps) {
   return (
@@ -99,7 +146,15 @@ export function PageFrame({ previewLocale, ...props }: FrameProps) {
     </LocaleProvider>
   );
 }
-function Frame({ current, settings, local, children }: FrameProps) {
+function Frame({
+  current: owner,
+  settings,
+  local,
+  children,
+  reviewing,
+  exitReview,
+}: FrameProps) {
+  const current = reviewing ? "review" : owner;
   const { m } = useLocale();
   const pickerId = useId();
   const picker = useRef<HTMLElement>(null);
@@ -131,6 +186,7 @@ function Frame({ current, settings, local, children }: FrameProps) {
               : (["overview", "session"] as const)
             ).map((id) => (
               <a
+                onClick={reviewing ? exitReview : undefined}
                 key={id}
                 href={`#${id}`}
                 aria-current={current === id ? "page" : undefined}
@@ -152,7 +208,7 @@ function Frame({ current, settings, local, children }: FrameProps) {
       >
         {m.language}
       </a>
-      <main key={current}>
+      <main key={owner}>
         <p className="context">
           {local ? m.localWorkspace : m.syntheticWorkspace}
         </p>

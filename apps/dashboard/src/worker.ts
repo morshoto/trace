@@ -1,3 +1,4 @@
+import { reviewSession } from "./review-worker.js";
 import { parentPort, workerData } from "node:worker_threads";
 import {
   createSessionBrowser,
@@ -25,7 +26,20 @@ const stats: LocalClient["stats"] = async (filters) => {
 port.on("message", async ({ id, input }: { id: number; input: Request }) => {
   port.postMessage({
     id,
-    result: await dispatch({ ...browser, stats }, input),
+    result: await dispatch(
+      {
+        ...browser,
+        stats,
+        review: (key) =>
+          reviewSession(
+            workerData.cache,
+            workerData.root,
+            key,
+            browser.inspect,
+          ),
+      },
+      input,
+    ),
   });
 });
 port.postMessage({ ready: true });

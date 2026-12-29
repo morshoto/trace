@@ -6,9 +6,12 @@ import {
   Stories,
   Title,
 } from "@storybook/addon-docs/blocks";
+import { fn } from "storybook/test";
+import { ReviewContext } from "../src/timeline.js";
 import { PageFrame } from "../src/shell.js";
 import { ThemePicker } from "../src/theme.js";
 
+const openReview = fn();
 const preview: Preview = {
   globalTypes: {
     locale: {
@@ -72,7 +75,11 @@ const preview: Preview = {
           local={parameters.local === true}
           settings={<ThemePicker key={theme} />}
         >
-          <Story />
+          <ReviewContext.Provider
+            value={parameters.local === true ? openReview : undefined}
+          >
+            <Story />
+          </ReviewContext.Provider>
         </PageFrame>
       );
     },

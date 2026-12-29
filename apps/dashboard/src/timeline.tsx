@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { useLocale } from "./locale.js";
 import type {
   Answer,
@@ -44,7 +45,10 @@ export function matches(key: Key, value: Replay) {
   );
 }
 
+type OpenReview = (key: Key) => void;
+export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 type DetailProps = {
+  onReview?: OpenReview;
   target?: EvidenceSpan;
   onTarget?: (found: boolean) => void;
   sessionKey: Key;
@@ -59,6 +63,7 @@ export function SessionDetail(props: DetailProps) {
   );
 }
 function ScopedDetail({
+  onReview,
   target,
   onTarget,
   onDirectory,
@@ -67,6 +72,8 @@ function ScopedDetail({
   close,
 }: DetailProps) {
   const { m } = useLocale();
+  const review = useContext(ReviewContext);
+  const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
   const [source, bind] = useState(() => detail);
   if (source !== detail) {
@@ -113,6 +120,18 @@ function ScopedDetail({
       <button ref={back} type="button" onClick={close}>
         {m.back}
       </button>
+      {open && typeof state !== "string" && (
+        <button
+          className="review-trigger"
+          type="button"
+          onClick={() => {
+            const { provider, id, revision } = sessionKey;
+            open({ provider, id, revision });
+          }}
+        >
+          {m.review}
+        </button>
+      )}
       {typeof state !== "string" && state.log ? (
         <SessionSummary
           log={state.log}

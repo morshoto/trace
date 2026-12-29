@@ -388,6 +388,39 @@ test("replacing the active client drops a dialog even with the same revision key
   expect(screen.queryByText(/example-b/)).toBeNull();
 });
 
+test("review entry only opens the active revision after detail resolves", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const key = { provider: "codex", id: "project", revision: 1 } as const;
+  const open = vi.fn(),
+    user = userEvent.setup();
+  const detail = summaryExample("project").detail;
+  const view = render(
+    <SessionDetail sessionKey={key} detail={detail} close={vi.fn()} />,
+  );
+  await screen.findByRole("heading", { name: "Common commands" });
+  expect(screen.queryByRole("button", { name: "Decision Review" })).toBeNull();
+  view.rerender(
+    <SessionDetail
+      sessionKey={key}
+      detail={detail}
+      close={vi.fn()}
+      onReview={open}
+    />,
+  );
+  const action = await screen.findByRole("button", { name: "Decision Review" });
+  action.focus();
+  await user.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledWith(key);
+  view.rerender(
+    <SessionDetail
+      sessionKey={{ ...key, revision: 2 }}
+      detail={() => new Promise(() => {})}
+      close={vi.fn()}
+      onReview={open}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "Decision Review" })).toBeNull();
+});
 import { exchange, harbor } from "../../../qa/exchange-example.js";
 test("distinguish goals and choices, preserving delayed replies and repeated options", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});

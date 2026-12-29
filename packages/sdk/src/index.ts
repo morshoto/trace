@@ -27,3 +27,4 @@ export {
 } from "./verification.js";
 export { analyzeDecisions, readDecisions, type Decision } from "./decisions.js";
 export { analyzeSession } from "./analysis.js";
+export { replayDigest } from "./sync.js";
