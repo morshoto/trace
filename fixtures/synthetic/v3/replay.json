@@ -271,6 +271,13 @@
         "event": "end",
         "model": null
       }
+    ],
+    "samples": [
+      {
+        "event": "a",
+        "time": 3000,
+        "output": 5
+      }
     ]
   },
   "executions": [

@@ -81,6 +81,7 @@ const usage = z
     output: count.nullable(),
     total: count.nullable(),
     coverage,
+    samples: z.array(z.strictObject({ event: id, time: stamp, output: count })),
     bins: z
       .array(z.strictObject({ start: count, end: count, output: count }))
       .max(20),
@@ -102,10 +103,16 @@ const usage = z
     if (u.coverage === "complete" && counters.some((v) => v === null))
       return false;
     return u.output === null
-      ? !u.bins.length
-      : u.bins.length > 0 &&
+      ? !u.bins.length && !u.samples.length
+      : u.bins.at(-1)?.end === u.samples.length &&
           u.bins.every(
-            (b, i) => b.start === (u.bins[i - 1]?.end ?? 0) && b.end > b.start,
+            (b, i) =>
+              b.start === (u.bins[i - 1]?.end ?? 0) &&
+              b.end > b.start &&
+              b.end <= u.samples.length &&
+              u.samples
+                .slice(b.start, b.end)
+                .reduce((n, x) => n + x.output, 0) === b.output,
           ) &&
           u.bins.reduce((n, b) => n + b.output, 0) === u.output;
   });
@@ -178,8 +185,17 @@ export function readReplay(scope: Key, input: unknown): ReplayV3 {
     requireValid(!executions.has(e.id) && seen.has(e.event));
     executions.add(e.id);
   }
-  for (const turn of data.usage?.models ?? [])
-    requireValid(seen.has(turn.event));
+  if (data.usage) {
+    const order = new Map(data.events.map((e) => [e.event, e.order]));
+    for (const series of [data.usage.models, data.usage.samples]) {
+      let previous = -1;
+      for (const entry of series) {
+        const next = order.get(entry.event) ?? -1;
+        requireValid(next > previous);
+        previous = next;
+      }
+    }
+  }
   return data;
 }
 const excerpt = z.strictObject({

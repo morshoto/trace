@@ -97,6 +97,7 @@ test("unknown summaries remain unavailable and known zero stays measured", () =>
     total: 0,
     coverage: "complete",
     bins: [{ start: 0, end: 1, output: 0 }],
+    samples: [{ event: "a", time: null, output: 0 }],
     models: [],
   };
   expect(sdk.readReplay(input.key, measured).usage?.output).toBe(0);
