@@ -1,4 +1,5 @@
 import {
+  analyzeSession,
   createSessionBrowser,
   validQuery,
   type SessionQuery,
@@ -14,7 +15,11 @@ export async function query(
   const { provider, id, revision, limit, ...filters } = options;
   if (provider !== undefined && provider !== "codex" && provider !== "claude")
     return 2;
-  if (command === "inspect") {
+  if (
+    command === "inspect" ||
+    command === "analyze" ||
+    command === "decisions"
+  ) {
     if (
       !provider ||
       typeof id !== "string" ||
@@ -27,6 +32,31 @@ export async function query(
       Object.keys(filters).length
     )
       return 2;
+    if (command !== "inspect") {
+      const analysis = await analyzeSession(cache, root, {
+        provider,
+        id,
+        revision: Number(revision),
+      });
+      if (json) console.log(JSON.stringify(analysis));
+      else {
+        console.log(
+          "Analysis",
+          analysis.cache,
+          analysis.provenance.extractor,
+          analysis.decisions.length,
+          "decisions",
+        );
+        console.log("DECISION\tSTATE\tSTATUS\tEVENT\tITEM");
+        for (const d of analysis.decisions)
+          console.log(
+            [d.id, d.state, d.status, d.proposal.event, d.proposal.item].join(
+              "\t",
+            ),
+          );
+      }
+      return 0;
+    }
     const result = await createSessionBrowser(cache, root).inspect({
       provider,
       id,
