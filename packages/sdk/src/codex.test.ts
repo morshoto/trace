@@ -271,3 +271,60 @@ test("unversioned local appends invalidate the reader revision", () => {
   );
   expect(run({ ...start, revision: 7 }, a, b).session.revision).toBe(7);
 });
+
+function transport(role: string, value: string) {
+  return {
+    type: "response_item",
+    payload: {
+      type: "message",
+      role,
+      content: [
+        {
+          type: role === "assistant" ? "output_text" : "input_text",
+          text: value,
+        },
+      ],
+    },
+  };
+}
+test("transport-only streams distinguish observed and uncertain speakers", () => {
+  const start = version("0.169.1");
+  const result = run(
+    start,
+    transport("developer", "rules"),
+    transport("system", "policy"),
+    transport("user", "choice"),
+    transport("assistant", "reply"),
+  );
+  expect(result.session.events).toMatchObject([
+    { kind: "message", speaker: "context", text: "rules" },
+    { kind: "message", speaker: "context", text: "policy" },
+    { kind: "message", speaker: "unknown", text: "choice" },
+    { kind: "message", speaker: "assistant", text: "reply" },
+  ]);
+  expect(
+    run(
+      {
+        ...start,
+        payload: { ...start.payload, source: { subagent: "child" } },
+      },
+      transport("user", "task"),
+    ).session.events[0],
+  ).toMatchObject({ speaker: "context" });
+});
+
+test("semantic messages win over transport mirrors in either order", () => {
+  const result = run(
+    version("0.169.1"),
+    transport("user", b.payload.message),
+    b,
+    a,
+    transport("assistant", a.payload.message),
+    transport("assistant", a.payload.message),
+  );
+  expect(result.session.events).toMatchObject([
+    { speaker: "developer", source: { line: 3 } },
+    { speaker: "assistant", source: { line: 4 } },
+    { speaker: "assistant", source: { line: 6 } },
+  ]);
+});
