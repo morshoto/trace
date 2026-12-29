@@ -116,7 +116,7 @@ function Workspace({
         e.stopImmediatePropagation();
       }
     }
-    function escape(e: KeyboardEvent) {
+    function escapeAgenda(e: KeyboardEvent) {
       if (back && e.key === "Escape") {
         if (allow()) back();
         e.preventDefault();
@@ -126,12 +126,12 @@ function Workspace({
     window.addEventListener("click", navigate, true);
     window.addEventListener("beforeunload", leave);
     window.addEventListener("hashchange", historyChange, true);
-    window.addEventListener("keydown", escape, true);
+    window.addEventListener("keydown", escapeAgenda, true);
     return () => {
       window.removeEventListener("click", navigate, true);
       window.removeEventListener("beforeunload", leave);
       window.removeEventListener("hashchange", historyChange, true);
-      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("keydown", escapeAgenda, true);
     };
   }, [dirty, m.meetingLeave, back]);
   useEffect(() => {
