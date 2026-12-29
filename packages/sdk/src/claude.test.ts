@@ -293,3 +293,54 @@ test("usage is observed once, including zero, and absent for incomplete counts",
   for (const event of result.session.events.slice(1))
     expect(event).not.toHaveProperty("usage");
 });
+
+test("headerless append advances revision, replay stays stable and foreign roots fail", () => {
+  expect(run(root).session.revision).toBe(1);
+  expect(run(root, reply, root, reply).session.revision).toBe(2);
+  expect(
+    reader.read(
+      [root, { ...reply, sessionId: "foreign" }]
+        .map((row) => JSON.stringify(row))
+        .join("\n"),
+    ),
+  ).toEqual({ ok: false, error: "conflict" });
+});
+
+test("malformed flags and unsupported versions cannot silently gain a speaker", () => {
+  const result = run(
+    root,
+    { ...reply, isSidechain: 0 },
+    { ...reply, uuid: "new", version: "untested" },
+  );
+  expect(result.session.events.slice(1)).toMatchObject([
+    { speaker: "unknown" },
+    { speaker: "unknown" },
+  ]);
+});
+
+test("a replayed malformed block retains valid neighbors and counts cache usage once", () => {
+  const row = {
+    ...root,
+    message: {
+      role: "assistant",
+      usage: {
+        input_tokens: 2,
+        output_tokens: 1,
+        cache_creation_input_tokens: 3,
+        cache_read_input_tokens: 4,
+      },
+      content: [
+        { type: "text", text: "first" },
+        null,
+        { type: "text", text: "last" },
+      ],
+    },
+  };
+  const result = run(row, row);
+  expect(result.session.events).toMatchObject([
+    { kind: "message", text: "first", usage: { scope: "message", tokens: 10 } },
+    { kind: "gap", source: { block: 1 } },
+    { kind: "message", text: "last" },
+  ]);
+  expect(result.session.events[2]).not.toHaveProperty("usage");
+});
