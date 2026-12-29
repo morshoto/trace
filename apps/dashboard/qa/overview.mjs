@@ -22,9 +22,9 @@ async function fixture(t, empty = false) {
   mkdirSync(root);
   if (!empty)
     for (const provider of ["codex", "claude"]) {
-      const name = provider + "-normal.jsonl";
+      const name = `${provider}-normal.jsonl`;
       const rows = readFileSync(
-        new URL("../../../fixtures/synthetic/v1/" + name, import.meta.url),
+        new URL(`../../../fixtures/synthetic/v1/${name}`, import.meta.url),
         "utf8",
       )
         .trim()
@@ -52,7 +52,7 @@ async function fixture(t, empty = false) {
   const app = await openDashboard(cache, root, true);
   t.after(() => app.close());
   app.page.setDefaultTimeout(5000);
-  return { page: app.page, run };
+  return { page: app.page, run, root };
 }
 
 for (const [theme, width] of [
@@ -140,4 +140,27 @@ test("empty index never shows demo data and invalid stats fail closed", async (t
       { ok: false, error: "invalid" },
     );
   }
+});
+
+test("recent session opens its exact revision and resync invalidates totals", async (t) => {
+  const { page, run, root } = await fixture(t);
+  await page.getByRole("link", { name: "Overview" }).click();
+  const recent = page
+    .getByRole("list", { name: "Recent sessions" })
+    .getByRole("button")
+    .first();
+  await recent.click();
+  await page.getByRole("heading", { name: "claude-normal" }).waitFor();
+  await page.getByRole("list", { name: "Event timeline" }).waitFor();
+  await page.getByRole("button", { name: "Back to sessions" }).click();
+  await recent.waitFor();
+  rmSync(join(root, "codex-normal.jsonl"));
+  run("sync");
+  assert.deepEqual(await page.evaluate(() => window.traceLocal.stats({})), {
+    ok: false,
+    error: "stale",
+  });
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await recent.count(), 0);
 });
