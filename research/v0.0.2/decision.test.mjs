@@ -8,7 +8,14 @@ for (const area of ['Codex','Claude Code','Evidence','Team scoring','External in
     const row = rows.find(cols=>cols[1]===area)
     assert.ok(row)
     assert.match(row[2],/^(Go|Conditional go|No-go)$/)
-    assert.match(row[3],/\]\(\.\/.+\.md\)/)
+    const source = {Codex:'codex','Claude Code':'claude',Evidence:'scoring','Team scoring':'scoring','External inference':'scoring',Evaluate:'bridge'}[area]
+    if(['codex','claude'].includes(source)){
+      assert.match(row[3],/https:\/\/github.com\/morshoto\/trace\/blob\/[a-f0-9]{40}\/research\/v0.0.2\//)
+      assert.ok(row[3].includes('/'+source+'.md)'))
+    } else {
+      assert.ok(row[3].includes('](./'+source+'.md)'))
+      assert.ok(readFileSync(new URL('./'+source+'.md',import.meta.url),'utf8').length>100)
+    }
     assert.ok(row[4]?.length>10)
   })
 }
@@ -22,4 +29,9 @@ test('D1 receives actionable compatibility guidance',()=>{
   for(const concept of ['identity','order','unknown','partial','version','usage','parent']){
     assert.ok(handoff.toLowerCase().includes(concept),concept)
   }
+})
+
+test('workspace CI runs all offline research cases',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/ci.yml',import.meta.url),'utf8')
+  assert.ok(workflow.includes('run: node --test research/v0.0.2/*.test.mjs'))
 })
