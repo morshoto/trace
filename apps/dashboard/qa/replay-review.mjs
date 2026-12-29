@@ -240,6 +240,22 @@ try {
           theme,
           identical: screenshots[0].equals(screenshots[1]),
         });
+        if (goals) {
+          for (const page of [live, story]) {
+            const details = page.getByRole("button", {
+              name: language === "ja" ? "技術情報" : "Technical details",
+            });
+            assert.equal(await details.getAttribute("aria-expanded"), "false");
+            await details.click();
+            assert.match(
+              await page.locator(".timeline article h3").innerText(),
+              language === "ja"
+                ? /コンテキスト · 目標プロンプト/
+                : /context · Goal Prompt/i,
+            );
+            await details.click();
+          }
+        }
         await live.keyboard.press("Escape");
         await live
           .getByRole("button", {

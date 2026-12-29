@@ -87,7 +87,27 @@ test("jump menu agrees with indexed context across both languages and resync", a
       );
       await row.waitFor();
       assert.ok((await row.innerText()).includes(text));
-      assert.ok((await row.locator("strong").innerText()).includes(label));
+      const heading = await row.locator("strong").textContent();
+      assert.ok(heading.includes(label));
+      const ja = locale === "ja";
+      const details = page.getByRole("button", {
+        name: ja ? "技術情報" : "Technical details",
+      });
+      const inspector = page.locator(".timeline article");
+      assert.equal(await details.getAttribute("aria-expanded"), "false");
+      await details.click();
+      assert.equal(await inspector.locator("h3").textContent(), heading);
+      assert.equal(
+        await inspector.locator(".event-content").textContent(),
+        text,
+      );
+      assert.ok(
+        (await inspector.locator("p").nth(1).innerText()).startsWith(
+          (ja ? "区間 1 · 行 " : "Segment 1 · Line ") + (i + 2),
+        ),
+      );
+      await details.click();
+      assert.equal(await inspector.locator(".event-content").count(), 0);
     }
   }
   assert.equal(await page.evaluate(() => navigator.onLine), false);
