@@ -149,6 +149,16 @@ publishing it. A failed source check retires the receipt. The writer argument
 loses authority when the callback settles. Never write a destination or open
 a window inside a callback before the gate returns.
 
+For an approved HTML receipt, use
+`await gate.render(key, receipt, "html", renderHtml)`. It returns UTF-8
+bytes in memory. The static document displays topic and question pairs in
+selection order with a light or dark system theme. It has no script,
+external resource, dashboard state or live connection to Trace. Its content
+security policy allows only the bundled stylesheet by digest. Open the
+saved file directly in a browser. Preserve the exact bytes when copying it.
+Run `sh tests/browser-suite.sh share-html 2` after building to check offline
+loading, wrapping, literal text and rejection of unauthorized projections.
+
 This API trusts local code to display the exact preview and respect explicit
 user actions. It cannot recall an already released file or authenticate a
 recipient. No private approval state is persisted.
