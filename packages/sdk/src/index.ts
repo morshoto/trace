@@ -2,3 +2,4 @@ export const project = "Trace";
 export * from "./ports.js";
 export { discover } from "./discovery.js";
 export { codexReader } from "./codex.js";
+export { claudeReader } from "./claude.js";
