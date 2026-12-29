@@ -45,3 +45,18 @@ test("a referenced local action needs a manifest", (t) => {
   writeFileSync(join(cwd, action, "action.yml"), "name: synthetic\n");
   assert.equal(check().status, 0);
 });
+
+for (const value of [
+  '"./.github/action/missing"',
+  "'./.github/action/missing'",
+  "  ./.github/action/missing",
+]) {
+  test("reject a missing action with syntax " + value, (t) => {
+    const { cwd, check } = copy(t);
+    appendFileSync(
+      join(cwd, ".github/workflows/ci.yml"),
+      "      - uses: " + value + "\n",
+    );
+    assert.equal(check().status, 1);
+  });
+}
