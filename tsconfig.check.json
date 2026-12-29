@@ -7,5 +7,10 @@
     },
     "jsx": "react-jsx"
   },
-  "include": ["apps/*/src", "packages/*/src", "tests/**/*.ts"]
+  "include": [
+    "apps/*/src",
+    "apps/dashboard/.storybook",
+    "packages/*/src",
+    "tests/**/*.ts"
+  ]
 }

@@ -175,3 +175,4 @@ credentials*.json
 secrets/
 *.key
 *.pem
+storybook-static/

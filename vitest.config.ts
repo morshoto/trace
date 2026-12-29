@@ -1,5 +1,12 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { include: ["{apps,packages,tests}/**/*.test.ts"] },
+  esbuild: { jsx: "automatic" },
+  test: {
+    include: ["{apps,packages,tests}/**/*.test.{ts,tsx}"],
+    css: {
+      include: [/\.module\.scss$/],
+      modules: { classNameStrategy: "scoped" },
+    },
+  },
 });
