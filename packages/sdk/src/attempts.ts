@@ -78,7 +78,17 @@ const attempt = z.strictObject({
   error: z.enum(["cancelled", "superseded", "failed", "stale"]).nullable(),
 });
 export type EvaluationAttempt = z.infer<typeof attempt>;
+const confirmation = attempt.pick({
+  configHash: true,
+  promptHash: true,
+  model: true,
+  source: true,
+  replay: true,
+  correctionScope: true,
+  correctionRevision: true,
+});
 export type RunOptions = EvaluationOptions & {
+  expected?: z.infer<typeof confirmation>;
   signal?: AbortSignal;
   force?: boolean;
   onProgress?: (stage: "preparing" | "running" | "saving") => void;
@@ -225,8 +235,20 @@ export async function runEvaluation(
   options: RunOptions,
 ): Promise<EvaluationAttempt> {
   const { signal, onProgress, force } = options;
+  signal?.throwIfAborted();
+  const expected =
+    options.expected === undefined
+      ? undefined
+      : confirmation.safeParse(options.expected);
   onProgress?.("preparing");
   const request = await prepareEvaluation(cache, root, key, options);
+  signal?.throwIfAborted();
+  if (
+    expected &&
+    (!expected.success ||
+      !isDeepStrictEqual(expected.data, confirmation.strip().parse(request)))
+  )
+    throw Error("Stale evaluation confirmation");
   const initial = history(cache, root, request.key);
   const metadata = identity(request);
   const cached =
@@ -311,15 +333,22 @@ export async function runEvaluation(
       return replaced;
     }
     if (head.status !== "running") throw unavailable();
-    current.replace(
-      [outcome, ...older],
-      outcome.scores
-        ? () => {
-            combined.throwIfAborted();
-            request.guard();
-          }
-        : undefined,
-    );
+    try {
+      current.replace(
+        [outcome, ...older],
+        outcome.scores
+          ? () => {
+              combined.throwIfAborted();
+              request.guard();
+            }
+          : undefined,
+      );
+    } catch {
+      // A one-time storage failure may leave the reservation in place. Seal
+      // it as failed using the same compare-and-swap, never over a newer run.
+      current.replace([stop(pending, "failed"), ...older]);
+      throw unavailable();
+    }
     return outcome;
   } finally {
     combined.removeEventListener("abort", cancel);
