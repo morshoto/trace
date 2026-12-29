@@ -38,7 +38,7 @@ if (send)
     present:
       host.tracePresent &&
       ((key, receipt) =>
-        host.tracePresent!(
+        host.tracePresent?.(
           key,
           receipt,
           getComputedStyle(document.documentElement).colorScheme === "dark" ||
@@ -47,7 +47,7 @@ if (send)
             ? "dark"
             : "light",
           document.documentElement.lang,
-        )),
+        ) ?? Promise.resolve({ ok: false as const, error: "denied" as const })),
     share: (key, action) => send({ op: "share", key, action }),
     evaluation: (key, action) => send({ op: "evaluation", key, action }),
     readBriefing: (key) => send({ op: "read-briefing", key }),

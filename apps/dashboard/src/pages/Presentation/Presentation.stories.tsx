@@ -13,6 +13,7 @@ const meta = {
   },
   component: Presentation,
   tags: ["autodocs"],
+  argTypes: { locale: { table: { disable: true } } },
   args: {
     locale: "en",
     projection: {
