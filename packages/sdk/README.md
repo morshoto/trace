@@ -21,3 +21,6 @@ directory. Use a separate cache for each root. Reads reject legacy or
 damaged snapshots. Explicit replace rebuilds unbound or unreadable JSON
 from validated rows. A different binding blocks replacement as well as
 listing. No cache directory is automatically removed.
+
+See the [evaluation profile](profile.md) for the built-in criteria, strict
+schema and synthetic calibration controls.
