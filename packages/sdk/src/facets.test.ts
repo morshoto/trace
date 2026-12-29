@@ -137,7 +137,8 @@ test("compose UTC execution hour and permitted search before paging", async ({
   const page = await search(filter);
   if (!page.ok) throw Error(page.error);
   expect(page.value.cursor).toBeTruthy();
-  const dirs = page.value.directories!;
+  const dirs = page.value.directories;
+  if (!dirs || !page.value.cursor) throw Error("Expected facets and cursor");
   expect(new Set(dirs.map((d) => d.label)).size).toBe(3);
   expect(JSON.stringify(page)).not.toMatch(/ancestor|EXCLUDED/);
   for (const keyword of ["cafe\u0301", "確認", "実行", "保留"])
@@ -159,7 +160,7 @@ test("compose UTC execution hour and permitted search before paging", async ({
     error: "invalid",
   });
   expect(
-    await search({ ...filter, hour: 1, cursor: page.value.cursor! }),
+    await search({ ...filter, hour: 1, cursor: page.value.cursor }),
   ).toMatchObject({ error: "stale" });
   const inputs = readIndexedSessions(cache, root);
   const stats = sessionStats([...inputs, ...inputs], {
@@ -179,7 +180,8 @@ test("compose UTC execution hour and permitted search before paging", async ({
     label: "記録",
     labelSource: "recorded",
   });
-  for (const bucket of stats.workspace!.hours) {
+  if (!stats.workspace) throw Error("Expected workspace");
+  for (const bucket of stats.workspace.hours) {
     const match = await search({ ...filter, directory: bucket.directory });
     expect(match).toMatchObject({
       value: { items: bucket.sessions, cursor: null },
