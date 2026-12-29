@@ -163,7 +163,7 @@ test("a damaged or linked overlay fails closed", async () => {
   });
   const path = join(
     cache,
-    readdirSync(cache).find((n) => n.startsWith("corrections-"))!,
+    readdirSync(cache).find((n) => n.startsWith("corrections-")) ?? "missing",
   );
   writeFileSync(path, "{}");
   await expect(analyze()).rejects.toThrow();

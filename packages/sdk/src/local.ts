@@ -88,20 +88,26 @@ export function localIndex(
     replace: (rows) => sanitized(() => index.replace(rows)),
   };
 }
-type AnalysisFile = { read(): string | undefined; write(bytes: string): void };
+type Kind = "analysis" | "corrections";
+type AnalysisFile = {
+  read(): string | undefined;
+  write(bytes: string): void;
+  replace(expected: string | undefined, bytes: string): void;
+};
 export function analysisFile(
   cache: string,
   root: string,
   id: string,
   beforeCommit: () => void,
+  kind: Kind = "analysis",
 ) {
-  return openIndex(cache, root, beforeCommit).analysis(id);
+  return openIndex(cache, root, beforeCommit).analysis(id, kind);
 }
 function openIndex(
   cache: string,
   source: string,
   beforeCommit?: () => void,
-): Local & { analysis(id: string): AnalysisFile } {
+): Local & { analysis(id: string, kind: Kind): AnalysisFile } {
   if (!cache || !source) throw new IndexError("missing");
   const path = resolve(source);
   const absolute = resolve(cache);
@@ -186,9 +192,9 @@ function openIndex(
   }
   return {
     checkpoints,
-    analysis(id) {
+    analysis(id, kind) {
       if (!/^[a-f0-9]{64}$/.test(id)) throw new IndexError("invalid key");
-      const path = join(dir, "analysis-" + id + ".json");
+      const path = join(dir, `${kind}-${id}.json`);
       function guard() {
         if (!readSnapshot()) throw new IndexError("missing index");
         const info = lstatSync(path, { throwIfNoEntry: false });
@@ -198,6 +204,17 @@ function openIndex(
       }
       return {
         read: () => (guard() ? readFileSync(path, "utf8") : undefined),
+        replace(expected, bytes) {
+          guard();
+          const lock = `${path}.lock`;
+          writeFileSync(lock, "", { flag: "wx", mode: 0o600 });
+          try {
+            if (this.read() !== expected) throw new IndexError("stale");
+            this.write(bytes);
+          } finally {
+            rmSync(lock, { force: true });
+          }
+        },
         write(bytes) {
           guard();
           commit(bytes, path, guard);
