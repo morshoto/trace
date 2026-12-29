@@ -69,6 +69,14 @@ async function review() {
     const report = [];
     const indexed = process.argv.includes("--indexed");
     const workspaces = [];
+    if (process.argv.includes("--presentation")) {
+      const { decisionFixture } = await import("./decision-fixture.mjs");
+      const { page } = await decisionFixture({
+        after: (fn) => cleanups.unshift(fn),
+      });
+      for (const variant of ["default", "long"])
+        workspaces.push({ state: "presentation", page, variant });
+    }
     if (process.argv.includes("--studio")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
       const { page } = await decisionFixture({
@@ -313,12 +321,12 @@ async function review() {
           await live.locator(".theme select").selectOption(theme);
           await live.locator(".language select").selectOption(language);
           await live.evaluate(() => window.scrollTo(0, 0));
-          async function pair(route, id, ready) {
-            await live.locator(ready).first().waitFor();
-            await live.mouse.move(0, 0);
-            await live.evaluate(() => document.activeElement.blur());
-            const proof = await pageProof(live);
-            const png = await live.screenshot({
+          async function pair(route, id, ready, target = live) {
+            await target.locator(ready).first().waitFor();
+            await target.mouse.move(0, 0);
+            await target.evaluate(() => document.activeElement.blur());
+            const proof = await pageProof(target);
+            const png = await target.screenshot({
               path: resolve(
                 output,
                 id + "-app-" + width + "-" + theme + ".png",
@@ -337,6 +345,77 @@ async function review() {
               identical: png.equals(story.png),
               ...proof,
             });
+          }
+          if (state === "presentation") {
+            await live.locator('nav a[href="#explorer"]').click();
+            await live
+              .getByRole("button", { name: /harbor/ })
+              .first()
+              .click();
+            const button = (name) => live.getByRole("button", { name });
+            await button(/^Export$|^エクスポート$/).click();
+            await live.getByRole("checkbox").first().check();
+            await live
+              .getByRole("combobox", { name: /^Format$|^形式$/ })
+              .selectOption("presentation");
+            if (variant === "long") {
+              await live.getByRole("checkbox").nth(1).check();
+              const fields = live.getByRole("textbox");
+              const values = [
+                "判断の根拠を確認する。".repeat(16),
+                "What evidence would strengthen this check? ".repeat(5).trim(),
+                "次の実験",
+                "どの仮説を先に試しますか？",
+              ];
+              for (const [i, value] of values.entries())
+                await fields.nth(i).fill(value);
+            }
+            await button(/^Review preview$|^プレビューを確認$/).click();
+            await button(/^Approve preview$|^プレビューを承認$/).click();
+            const open = button(
+              /^Open presentation$|^プレゼンテーションを開く$/,
+            );
+            await open.waitFor();
+            if (variant === "default") {
+              await live.evaluate(() => window.scrollTo(0, 0));
+              await pair(
+                "studio",
+                "pages-exportstudio--presentation-ready",
+                "main output",
+              );
+              assert.equal(
+                await page.locator("main").innerText(),
+                await live.locator("main").innerText(),
+              );
+            }
+            await open.press("Enter");
+            await live.waitForFunction(
+              () => !document.querySelector("main button:disabled"),
+              undefined,
+              { timeout: 6000 },
+            );
+            const shared = live
+              .context()
+              .browser()
+              .contexts()
+              .find((c) => c !== live.context())
+              ?.pages()[0];
+            assert.ok(shared);
+            await shared.setViewportSize({ width, height });
+            await pair(
+              "presentation",
+              "pages-presentation--" + variant,
+              "main article",
+              shared,
+            );
+            assert.equal(
+              await page.locator("main").innerText(),
+              await shared.locator("main").innerText(),
+            );
+            const closed = shared.waitForEvent("close", { timeout: 5000 });
+            await button(/Revoke approval|承認を取り消す/).click();
+            await closed;
+            continue;
           }
           if (state === "studio") {
             const owner = ["overview", "explorer", "growth"].includes(variant);

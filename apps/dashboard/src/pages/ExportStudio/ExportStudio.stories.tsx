@@ -81,7 +81,9 @@ export const Empty: Story = {
     share: async () => ({ ok: true, value: { type: "options", choices: [] } }),
   },
 };
-function review(mode: "redacted" | "mermaid" | "approved" | "stale"): Story {
+function review(
+  mode: "redacted" | "mermaid" | "approved" | "stale" | "presentation",
+): Story {
   return {
     ...(mode === "stale"
       ? {
@@ -96,10 +98,10 @@ function review(mode: "redacted" | "mermaid" | "approved" | "stale"): Story {
     play: async ({ canvas }) => {
       const [first] = await canvas.findAllByRole("checkbox");
       await userEvent.click(first);
-      if (mode === "mermaid")
+      if (mode === "mermaid" || mode === "presentation")
         await userEvent.selectOptions(
           canvas.getByRole("combobox", { name: /^Format$|^形式$/ }),
-          "mermaid",
+          mode,
         );
       if (mode === "redacted") {
         const [field] = canvas.getAllByRole("textbox");
@@ -114,7 +116,7 @@ function review(mode: "redacted" | "mermaid" | "approved" | "stale"): Story {
       const approve = await canvas.findByRole("button", {
         name: /^Approve preview$|^プレビューを承認$/,
       });
-      if (mode === "approved" || mode === "stale") {
+      if (mode === "approved" || mode === "stale" || mode === "presentation") {
         await userEvent.click(approve);
         await expect(
           mode === "stale"
@@ -134,4 +136,8 @@ export const Stale = review("stale");
 export const Japanese: Story = {
   ...review("approved"),
   globals: { locale: "ja" },
+};
+export const PresentationReady: Story = {
+  ...review("presentation"),
+  args: { present: async () => ({ ok: true, value: "saved" }) },
 };

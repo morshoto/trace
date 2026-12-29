@@ -72,6 +72,10 @@ const preview: Preview = {
       const theme = globals.theme === "dark" ? "dark" : "light";
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.route = parameters.route;
+      if (parameters.route === "presentation") {
+        document.documentElement.lang = globals.locale === "ja" ? "ja" : "en";
+        return <Story />;
+      }
       return (
         <PageFrame
           previewLocale={globals.locale === "ja" ? "ja" : "en"}
