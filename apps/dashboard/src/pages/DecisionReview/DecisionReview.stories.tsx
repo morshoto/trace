@@ -55,8 +55,23 @@ export const LongProposal: Story = {
 export const Empty: Story = {
   args: { load: async () => ({ ok: true, value: { ...value, items: [] } }) },
 };
+export const Loading: Story = {
+  args: { load: () => new Promise(() => {}) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      /Loading decisions|判断を読み込み中/,
+    );
+    await expect(canvas.queryByRole("article")).toBeNull();
+  },
+};
 export const MissingEvidence: Story = {
   args: { load: async () => ({ ok: false, error: "missing" }) },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      /Decision evidence is unavailable|判断の根拠を表示できません/,
+    );
+    await expect(canvas.queryByRole("article")).toBeNull();
+  },
 };
 export const Japanese: Story = { globals: { locale: "ja" } };
 
