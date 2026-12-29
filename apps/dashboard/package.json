@@ -18,6 +18,7 @@
     "facet-preview": "node --test qa/facet-preview.mjs",
     "locale": "node --test qa/locale.mjs",
     "decisions": "node --test qa/decisions.mjs",
+    "corrections": "node --test qa/corrections.mjs",
     "acceptance": "node --test qa/acceptance.mjs",
     "matrix": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/matrix.mjs",
     "integration": "node --test qa/integration.mjs",

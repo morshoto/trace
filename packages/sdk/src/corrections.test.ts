@@ -73,6 +73,9 @@ test("correct, exclude and undo per decision across independent reads", async ()
     expectedRevision: 1,
     op: "exclude",
   });
+  expect((await read()).entries).toEqual([
+    { decisionId, text: "確認した理由", excluded: true },
+  ]);
   const downstream = await analyze();
   expect(downstream.decisions).toEqual(original.decisions.slice(1));
   expect(downstream.verifications).toEqual(original.verifications.slice(1));
