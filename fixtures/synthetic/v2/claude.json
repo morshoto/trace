@@ -1,0 +1,1664 @@
+[
+  {
+    "name": "unevaluated",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": []
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "private",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "draft",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "sharing": {
+        "state": "draft",
+        "generation": 1,
+        "briefing": {
+          "version": 1,
+          "provider": "claude",
+          "session": "claude-normal",
+          "revision": 1,
+          "items": [
+            {
+              "decision": "d1",
+              "question": "What did we learn?"
+            }
+          ]
+        },
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "approved",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "sharing": {
+        "state": "approved",
+        "generation": 1,
+        "briefing": {
+          "version": 1,
+          "provider": "claude",
+          "session": "claude-normal",
+          "revision": 1,
+          "items": [
+            {
+              "decision": "d1",
+              "question": "What did we learn?"
+            }
+          ]
+        },
+        "receipt": {
+          "generation": 1,
+          "approval": {
+            "version": 2,
+            "digest": "56461a211455d7ff6e862f89c908214315bd4468b69ef82b85fa4047a415c69d"
+          }
+        }
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": {
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-debugging",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could reproduce the failing test."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to reproduce the failing test."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            },
+            {
+              "id": "u3",
+              "order": 3,
+              "parent": "u2",
+              "source": {
+                "segment": 1,
+                "line": 5,
+                "providerId": "u3"
+              },
+              "kind": "tool",
+              "speaker": "tool",
+              "callId": "check",
+              "output": "failure reproduced"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "OTHER B SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 2,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "activity": {
+        "version": 2,
+        "provider": "claude",
+        "id": "claude-debugging",
+        "revision": 1,
+        "startedAt": 3,
+        "lastActivity": 6,
+        "events": [
+          {
+            "id": "u0",
+            "time": 3
+          },
+          {
+            "id": "u1",
+            "time": 4
+          },
+          {
+            "id": "u2",
+            "time": 5
+          },
+          {
+            "id": "u3",
+            "time": 6
+          }
+        ]
+      }
+    },
+    "share": {
+      "version": 1,
+      "items": [
+        {
+          "topic": "Review the normal choice",
+          "question": "What did we learn?"
+        }
+      ]
+    }
+  },
+  {
+    "name": "revoked",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "sharing": {
+        "state": "revoked",
+        "generation": 2,
+        "briefing": {
+          "version": 1,
+          "provider": "claude",
+          "session": "claude-normal",
+          "revision": 1,
+          "items": [
+            {
+              "decision": "d1",
+              "question": "What did we learn?"
+            }
+          ]
+        },
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "cancelled",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          },
+          {
+            "id": "r2",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 2,
+            "status": "cancelled",
+            "metrics": []
+          }
+        ]
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "failed",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          },
+          {
+            "id": "r2",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 2,
+            "status": "error",
+            "metrics": []
+          }
+        ]
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "view_only",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": null,
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": []
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "unknown_date",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": null,
+      "lastActivity": null,
+      "events": [
+        {
+          "id": "u0",
+          "time": null
+        },
+        {
+          "id": "u1",
+          "time": null
+        },
+        {
+          "id": "u2",
+          "time": null
+        }
+      ]
+    },
+    "second": null,
+    "share": null
+  },
+  {
+    "name": "rerun",
+    "dashboard": {
+      "version": 2,
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-normal",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could test the boundary."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to test the boundary."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "Review the normal choice"
+          },
+          {
+            "id": "excluded",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "PRIVATE A SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 1,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          },
+          {
+            "id": "r3",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 3,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 90,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "sharing": {
+        "state": "private",
+        "generation": 0,
+        "briefing": null,
+        "receipt": null
+      }
+    },
+    "activity": {
+      "version": 2,
+      "provider": "claude",
+      "id": "claude-normal",
+      "revision": 1,
+      "startedAt": 0,
+      "lastActivity": 1,
+      "events": [
+        {
+          "id": "u0",
+          "time": 0
+        },
+        {
+          "id": "u1",
+          "time": 1
+        },
+        {
+          "id": "u2",
+          "time": 1
+        }
+      ]
+    },
+    "second": {
+      "review": {
+        "version": 1,
+        "session": {
+          "version": 1,
+          "id": "claude-debugging",
+          "revision": 1,
+          "provider": "claude",
+          "providerVersion": "synthetic-1",
+          "events": [
+            {
+              "id": "u0",
+              "order": 0,
+              "source": {
+                "segment": 1,
+                "line": 2,
+                "providerId": "u0"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "We could reproduce the failing test."
+            },
+            {
+              "id": "u1",
+              "order": 1,
+              "parent": "u0",
+              "source": {
+                "segment": 1,
+                "line": 3,
+                "providerId": "u1"
+              },
+              "kind": "message",
+              "speaker": "developer",
+              "text": "I chose to reproduce the failing test."
+            },
+            {
+              "id": "u2",
+              "order": 2,
+              "parent": "u1",
+              "source": {
+                "segment": 1,
+                "line": 4,
+                "providerId": "u2"
+              },
+              "kind": "message",
+              "speaker": "assistant",
+              "text": "Recorded step 2"
+            },
+            {
+              "id": "u3",
+              "order": 3,
+              "parent": "u2",
+              "source": {
+                "segment": 1,
+                "line": 5,
+                "providerId": "u3"
+              },
+              "kind": "tool",
+              "speaker": "tool",
+              "callId": "check",
+              "output": "failure reproduced"
+            }
+          ]
+        },
+        "decisions": [
+          {
+            "id": "d1",
+            "state": "adoption",
+            "event": "u1",
+            "proposal": "u0",
+            "rationale": "OTHER B SENTINEL"
+          }
+        ],
+        "corrections": [],
+        "runs": [
+          {
+            "id": "r1",
+            "revision": 1,
+            "profile": "team",
+            "profileVersion": "1",
+            "promptHash": "prompt1",
+            "configHash": "config1",
+            "model": "rules",
+            "time": 2,
+            "status": "complete",
+            "metrics": [
+              {
+                "id": "choice",
+                "weight": 60,
+                "score": 80,
+                "event": "u1",
+                "explanation": "Selected alternative"
+              },
+              {
+                "id": "verification",
+                "weight": 40,
+                "score": null,
+                "explanation": "No evidence"
+              }
+            ]
+          }
+        ]
+      },
+      "activity": {
+        "version": 2,
+        "provider": "claude",
+        "id": "claude-debugging",
+        "revision": 1,
+        "startedAt": 3,
+        "lastActivity": 6,
+        "events": [
+          {
+            "id": "u0",
+            "time": 3
+          },
+          {
+            "id": "u1",
+            "time": 4
+          },
+          {
+            "id": "u2",
+            "time": 5
+          },
+          {
+            "id": "u3",
+            "time": 6
+          }
+        ]
+      }
+    },
+    "share": null
+  },
+  {
+    "name": "conflict",
+    "rejected": {
+      "version": 1,
+      "id": "claude-normal",
+      "revision": 1,
+      "provider": "claude",
+      "providerVersion": "synthetic-1",
+      "events": [
+        {
+          "id": "u0",
+          "order": 0,
+          "source": {
+            "segment": 1,
+            "line": 2,
+            "providerId": "u0"
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "We could test the boundary."
+        },
+        {
+          "id": "u1",
+          "order": 1,
+          "parent": "u0",
+          "source": {
+            "segment": 1,
+            "line": 3,
+            "providerId": "u1"
+          },
+          "kind": "message",
+          "speaker": "developer",
+          "text": "I chose to test the boundary."
+        },
+        {
+          "id": "u2",
+          "order": 2,
+          "parent": "u1",
+          "source": {
+            "segment": 1,
+            "line": 4,
+            "providerId": "u2"
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "Recorded step 2"
+        }
+      ],
+      "supported": true
+    }
+  }
+]

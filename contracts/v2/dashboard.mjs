@@ -87,9 +87,9 @@ export function transition(input, action, selection) {
   } else throw Error("invalid consent transition");
   return Dashboard.parse(copy);
 }
-export function projection(input) {
+export function projection(input, others = []) {
   const { review, sharing: s } = Dashboard.parse(input);
   return s.receipt
-    ? project([review], s.briefing, approve(review, s.briefing))
+    ? project([...others, review], s.briefing, approve(review, s.briefing))
     : null;
 }
