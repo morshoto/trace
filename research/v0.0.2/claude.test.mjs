@@ -58,3 +58,22 @@ test('meta prompts and unknown record types stay out of user evidence', () => {
   assert.ok(result.events.every(e=>e.actor!=='user'))
   assert.ok(result.gaps.length)
 })
+
+test('file replay deduplicates overlapping resumes and leaves originals untouched', async t=>{
+  const {mkdtempSync,rmSync,writeFileSync,readFileSync} = await import('node:fs')
+  const {tmpdir} = await import('node:os')
+  const {join} = await import('node:path')
+  const {probe} = await import('./claude.mjs')
+  const dir = mkdtempSync(join(tmpdir(),'trace-'))
+  t.after(()=>rmSync(dir,{recursive:true}))
+  const paths = ['first','resume'].map(name=>join(dir,name))
+  const bodies = [[root,left],[root,right]].map(lines=>lines.join('\n'))
+  paths.forEach((path,i)=>writeFileSync(path,bodies[i]))
+  assert.equal(probe(paths).events.length,3)
+  assert.deepEqual(paths.map(path=>readFileSync(path,'utf8')),bodies)
+})
+test('conflicting duplicate UUID is a visible gap',()=>{
+  const result = read(root,line('a',null,'changed'))
+  assert.equal(result.events.length,1)
+  assert.equal(result.gaps.length,1)
+})
