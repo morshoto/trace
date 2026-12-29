@@ -428,7 +428,7 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   render(<SessionExplorer facets {...exchange()} />);
   await user.click(await screen.findByText("harbor"));
   const list = await screen.findByRole("list", { name: "Event timeline" });
-  expect(list.textContent).toContain("Goal Prompt");
+  expect(list.textContent).toContain("context · Goal Prompt");
   expect(list.textContent).toContain("Plan a visit");
   expect(list.textContent).toContain("Ambiguous");
   expect(list.textContent).toContain("Awaiting reply");

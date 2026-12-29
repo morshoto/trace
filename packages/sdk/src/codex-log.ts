@@ -58,6 +58,24 @@ function objectiveText(value: string) {
 }
 const reserved =
   /<\/?(?:send_user_message_question_reply|codex_internal_context|goal_objective|environment_context|developer_instructions|permissions|collaboration_mode|skills_instructions|turn_aborted)\b/;
+// Additional context is plain, bounded text. A shortened objective can
+// reverse the meaning of an instruction, so never infer the missing part.
+const incomplete =
+  /…\d+ (?:tokens|chars) truncated…|^\[(?:omitted|truncated)\]$|^Warning: truncated output/i;
+const standalone = z.strictObject({
+  type: z.literal("function_call_output"),
+  name: z.literal("goal_objective"),
+  namespace: z.literal("agent").nullish(),
+  id: id.nullish(),
+  call_id: id.nullish(),
+  internal_chat_message_metadata_passthrough: z.null().optional(),
+  output: nonblank.refine(
+    (text) => !reserved.test(text) && !incomplete.test(text.trim()),
+  ),
+});
+export function standaloneGoal(payload: unknown) {
+  return standalone.safeParse(payload).data?.output;
+}
 function json(value: unknown): unknown {
   if (typeof value !== "string") return undefined;
   try {
@@ -204,7 +222,11 @@ export function logEvents(
         (raw?.type === "response_item" && payload.role === "user");
       const value = original.text.trim();
       const answer = user && envelope.exec(value);
-      const objective = user && objectiveText(value);
+      const objective =
+        !child &&
+        (payload.type === "function_call_output"
+          ? original.text
+          : user && objectiveText(value));
       if (answer)
         for (const e of replies(
           anchor,
@@ -212,6 +234,8 @@ export function logEvents(
           !child && original.speaker === "developer",
         ))
           events.push(e);
+      else if (objective && incomplete.test(objective.trim()))
+        events.push(gap(anchor, "partial"));
       else if (objective)
         events.push({
           ...anchor,

@@ -97,7 +97,7 @@ export const ja = {
   summaryModelNote: "ターン順のモデル",
   summarySource: "イベント",
   logPrompt: "プロンプト",
-  logGoal: "目標",
+  logGoal: "目標プロンプト",
   logQuestion: "確認",
   logReply: "回答",
   logFinal: "最終回答",

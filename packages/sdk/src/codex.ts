@@ -1,3 +1,4 @@
+import { standaloneGoal } from "./codex-log.js";
 import { z } from "zod";
 import { project, type ProjectionRow } from "./projection.js";
 import type { Reader, Session, ReplayEvent, ReplayDetail } from "./ports.js";
@@ -297,6 +298,18 @@ export const codexReader: Reader = {
                   : "unknown"
                 : "context";
           event = { ...base, kind: "message", speaker, text: value };
+        } else if (
+          supported &&
+          row?.type === "response_item" &&
+          body?.type === "function_call_output" &&
+          body.name === "goal_objective" &&
+          !calls.has(JSON.stringify([agent, callId]))
+        ) {
+          // An actual paired tool result retains its original link and role.
+          const objective = !child && !inherited(row) && standaloneGoal(body);
+          event = objective
+            ? { ...base, kind: "message", speaker: "context", text: objective }
+            : { ...base, kind: "gap", reason: "partial" };
         } else if (
           supported &&
           row?.type === "response_item" &&
