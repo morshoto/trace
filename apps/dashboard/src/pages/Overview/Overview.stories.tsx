@@ -249,6 +249,9 @@ export const RecentReplay: Story = {
     await expect(canvas.getByRole("article")).toHaveTextContent(
       /Line 4 · Block 2|行 4 · ブロック 2/,
     );
+    await expect(
+      canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
+    ).toBeVisible();
   },
 };
 
@@ -345,6 +348,9 @@ export const RecentSummary: Story = {
     await expect(
       await canvas.findByRole("button", { name: "team" }),
     ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
+    ).toBeVisible();
   },
 };
 
@@ -367,6 +373,9 @@ function recentConversation(mode: Parameters<typeof exchange>[0]): Story {
           exact: false,
           selector: "button span",
         }),
+      ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
       ).toBeVisible();
     },
   };
