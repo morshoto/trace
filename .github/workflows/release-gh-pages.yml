@@ -1,8 +1,7 @@
 name: Release GitHub Pages
 
 on:
-    push:
-        branches: [main]
+    # No docs application exists at the foundation checkpoint.
     workflow_dispatch:
 
 permissions:
