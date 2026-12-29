@@ -2,7 +2,13 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { example } from "../../../qa/growth-example.js";
+import {
+  example,
+  differences,
+  flat,
+  separated,
+  emptyExample,
+} from "../../../qa/growth-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { Growth } from "./index.js";
 import type { GrowthQuery } from "@trace-internal/sdk";
@@ -119,4 +125,134 @@ test("unavailable historical revisions never redirect to current activity", asyn
   });
   await user.click(screen.getByRole("button", { name: "Back to Growth" }));
   expect(document.activeElement).toBe(stale);
+});
+
+const reasons = [
+  "Profile ID",
+  "Profile version",
+  "Evaluator",
+  "Prompt",
+  "Configuration",
+  "Metrics",
+  "Weights",
+  "Scored metrics",
+];
+test.each(
+  differences,
+)("previous period with different %s has a reason and no numeric change", async (field) => {
+  const value = separated([field]);
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  expect(rows[1].textContent).toContain(reasons[differences.indexOf(field)]);
+  expect(rows[1].textContent).not.toContain("+50");
+  expect(rows[2].textContent).toContain("+25");
+  expect(rows[3].textContent).toContain("No previous period");
+});
+test("all grouping differences are visible, along with scoped rerun counts and sample sizes", async () => {
+  const value = separated();
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const region = await screen.findByRole("region", {
+    name: "Comparison groups",
+  });
+  for (const label of reasons) expect(region.textContent).toContain(label);
+  for (const detail of [
+    "Garden",
+    "Field",
+    "0.8.0",
+    "local-rubric-v0",
+    "local-rubric-v1",
+    "50%",
+    "25%",
+  ])
+    expect(region.textContent).toContain(detail);
+  const exclusions = screen.getByRole("region", { name: "Excluded attempts" });
+  expect(exclusions.textContent).toContain("Earlier runs1");
+  expect(exclusions.textContent).toContain("Other comparison groups1");
+  const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+  expect(within(row).getByText("2")).toBeTruthy();
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("Comparison group"), "prior");
+  expect(
+    screen.getByRole("region", { name: "Excluded attempts" }).textContent,
+  ).toContain("Other comparison groups5");
+  expect(screen.queryByText("+25")).toBeNull();
+});
+test("monthly means distinguish equal scores, losses and missing scores", async () => {
+  const value = example({ period: "month" });
+  value.series[0].periods[1].total = 43.75;
+  value.series[0].periods[1].metrics[0].score = 42;
+  const user = userEvent.setup();
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  await user.selectOptions(screen.getByLabelText("Period"), "month");
+  await screen.findByText("No change");
+  await user.selectOptions(screen.getByLabelText("Metric"), "design");
+  expect(screen.getByText("-1.75")).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Metric"), "review");
+  expect(screen.queryByText("No change")).toBeNull();
+  expect(screen.queryByText("-1.75")).toBeNull();
+});
+test("empty reports explain each counted exclusion even without a series", async () => {
+  const value = example({ period: "week" });
+  value.series = [];
+  value.excluded = {
+    ...value.excluded,
+    failed: 2,
+    cancelled: 1,
+    superseded: 1,
+    insufficient: 1,
+    running: 1,
+    profile: 3,
+    outsideRange: 5,
+  };
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const region = await screen.findByRole("region", {
+    name: "Excluded attempts",
+  });
+  for (const label of [
+    "Failed2",
+    "Cancelled1",
+    "Superseded1",
+    "Insufficient evidence1",
+    "In progress1",
+    "Other profiles3",
+    "Outside date range5",
+  ])
+    expect(region.textContent).toContain(label);
+});
+
+test("weight changes can shift coverage without changing the scored metrics", async () => {
+  const value = separated(["weight"]);
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  expect(rows[1].textContent).toContain("Coverage");
+  expect(rows[1].textContent).not.toContain("Scored metrics");
+});
+test("tiny changes stay distinct from flat scores", async () => {
+  const value = example({ period: "week" });
+  value.series[0].periods[1].total = 0.00001;
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  expect(await screen.findByText("+0.00001")).toBeTruthy();
+});
+test("empty preview contains no completed or undated attempts", async () => {
+  const value = emptyExample();
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  await screen.findByText("No completed evaluations in this selection.");
+  expect(
+    screen.queryByRole("region", { name: "Excluded attempts" }),
+  ).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("one and three sessions scoring 61.2 remain flat for totals and metrics", async () => {
+  const user = userEvent.setup();
+  const value = flat();
+  const [first, second] = value.series[0].periods;
+  expect(first.count).toBe(1);
+  expect(second.count).toBe(3);
+  expect(second.total).not.toBe(first.total);
+  render(<Growth load={async () => ({ ok: true, value })} detail={vi.fn()} />);
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  expect(rows[2].textContent).toContain("No change");
+  await user.selectOptions(screen.getByLabelText("Metric"), "design");
+  expect(rows[2].textContent).toContain("No change");
 });

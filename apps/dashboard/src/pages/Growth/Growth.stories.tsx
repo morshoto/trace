@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { example } from "../../../qa/growth-example.js";
+import {
+  example,
+  emptyExample,
+  flat,
+  separated,
+} from "../../../qa/growth-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { Growth, type GrowthProps } from "./index.js";
 
@@ -39,9 +44,9 @@ export const Single: Story = { args: { load: limited(1) } };
 export const Undated: Story = { args: { load: limited(0) } };
 export const Empty: Story = {
   args: {
-    load: async (query) => ({
+    load: async () => ({
       ok: true,
-      value: { ...example(query), series: [] },
+      value: emptyExample(),
     }),
   },
 };
@@ -87,4 +92,25 @@ export const MissingRevision: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: /alpha/ }));
     await expect(await canvas.findByRole("alert")).toBeVisible();
   },
+};
+
+export const Flat: Story = {
+  args: { load: async () => ({ ok: true, value: flat() }) },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/No change|変化なし/)).toBeVisible();
+  },
+};
+export const Incompatible: Story = {
+  args: { load: async () => ({ ok: true, value: separated() }) },
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByText(/Not comparable|比較対象外/));
+    await expect(
+      canvas.getByRole("region", {
+        name: /Comparison groups|比較グループの内訳/,
+      }),
+    ).toBeVisible();
+  },
+};
+export const CoverageMask: Story = {
+  args: { load: async () => ({ ok: true, value: separated(["coverage"]) }) },
 };
