@@ -81,7 +81,10 @@ for (const [theme, width] of [
           .evaluateAll((nodes) =>
             nodes.map((n) => n.getAttribute("aria-label")),
           ),
-        expected.daily.map((d) => `${d.date} UTC, ${d.events} events`),
+        expected.daily.map(
+          (d) =>
+            `${d.date} UTC, ${d.events} ${d.events === 1 ? "event" : "events"}`,
+        ),
       );
       assert.deepEqual(
         await page
@@ -99,11 +102,18 @@ for (const [theme, width] of [
     await compare();
     await page.getByLabel("Provider").selectOption("codex");
     await compare("--provider", "codex");
+    await page.getByLabel("Through").fill("1970-01-02");
+    await compare("--provider", "codex", "--to", "1970-01-02");
     await page.getByLabel("From").fill("1970-01-02");
-    await compare("--provider", "codex", "--from", "1970-01-02");
-    await page
-      .getByRole("button", { name: "1970-01-02 UTC, 1 events" })
-      .click();
+    await compare(
+      "--provider",
+      "codex",
+      "--from",
+      "1970-01-02",
+      "--to",
+      "1970-01-02",
+    );
+    await page.getByRole("button", { name: "1970-01-02 UTC, 1 event" }).click();
     await page.getByRole("list", { name: "Sessions" }).waitFor();
     assert.equal(await page.getByLabel("Provider").inputValue(), "codex");
     for (const field of ["From", "Through"])
