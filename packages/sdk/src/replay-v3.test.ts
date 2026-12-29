@@ -221,3 +221,27 @@ test("reject timestamps outside the representable UTC range", () => {
   input.events[0].time = Number.MAX_SAFE_INTEGER;
   expect(() => sdk.readReplay(input.key, input)).toThrow();
 });
+test("filterable output retains measured sample times and conserves every bin", () => {
+  const input = sample();
+  input.usage.samples = [
+    { event: "a", time: 3000, output: 2 },
+    { event: "end", time: null, output: 3 },
+  ];
+  input.usage.bins = [
+    { start: 0, end: 1, output: 2 },
+    { start: 1, end: 2, output: 3 },
+  ];
+  expect(sdk.readReplay(input.key, input).usage?.samples).toEqual(
+    input.usage.samples,
+  );
+  input.usage.bins = [
+    { start: 0, end: 1, output: 3 },
+    { start: 1, end: 2, output: 2 },
+  ];
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+  input.usage.bins = [{ start: 0, end: 3, output: 5 }];
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+  input.usage.bins = [{ start: 0, end: 2, output: 5 }];
+  input.usage.samples[0].event = "foreign";
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+});
