@@ -68,3 +68,28 @@ the [CLI and SDK replay](../../tests/replay/README.md) twice, requiring a
 match and then a rejection after changing only the first speaker in a
 temporary copy. No message text is captured. A failure blocks integration.
 Repeat on merged main before recording a decision in #74.
+
+## Browser CI
+
+The browser workflow runs on pull requests and main pushes. Use macOS 26
+arm64 for the existing macOS arm64 PNGs. Hosted patch versions may differ
+from local 26.5.1. Inspect the OS version in the job before diagnosing a
+difference. Playwright 1.64.1 supplies Chromium 156.0.8078.4 and the frozen
+install bundles Inter Variable 6.0.1. The harness sets en-US, UTC and
+device scale 1. Only loopback asset requests are permitted during tests.
+
+After the frozen install, run these from the repository root.
+
+```sh
+pnpm --filter @trace-internal/dashboard exec playwright install chromium
+pnpm build
+sh tests/browser-ci.sh
+sh tests/browser-suite.sh smoke 4
+sh tests/browser-suite.sh integration 6
+```
+
+The wrapper discards raw test output and reports failing case numbers.
+Reproduce with the direct package command locally. A failed assertion,
+missing summary or skip blocks the job. Candidate capture is disabled in
+the wrapper. Never regenerate snapshots in CI. Review differences before
+proposing any environment-specific reference. Run matrix separately for #74.
