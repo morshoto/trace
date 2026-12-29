@@ -1,3 +1,4 @@
+import { facets } from "./facets.js";
 import { usage } from "./usage.js";
 import type { Activity, Session, ReplayDetail, Reader } from "./ports.js";
 import { legacyReplay, readReplay } from "./replay-v3.js";
@@ -33,5 +34,11 @@ export function project(
   if (input.session.provider === "codex")
     log.events = logEvents(input, log.events);
   log.usage = usage(input);
-  return { ...result, log: readReplay(result.session, log) };
+  const { directory, title } = facets(input);
+  log.directory = directory;
+  return {
+    ...result,
+    ...(title ? { title } : {}),
+    log: readReplay(result.session, log),
+  };
 }

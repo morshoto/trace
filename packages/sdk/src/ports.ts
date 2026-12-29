@@ -61,6 +61,7 @@ export interface Reader {
         session: Session;
         activity: Activity;
         details?: ReplayDetail[];
+        title?: string;
         log?: import("./replay-v3.js").ReplayV3;
         warnings: Diagnostic[];
       }
