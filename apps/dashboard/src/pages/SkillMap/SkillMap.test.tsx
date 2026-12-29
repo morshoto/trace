@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
 import { skillsExample } from "../../../qa/skill-example.js";
 import { SkillMap } from "./index.js";
+
 afterEach(cleanup);
 const report = skillsExample();
 const base = { sessionKey: report.key, back: vi.fn(), onEvidence: vi.fn() };
@@ -109,4 +111,95 @@ test("long rubric labels span the table rather than a narrow score column", asyn
     name: value.metrics[0].label,
   });
   expect(header.getAttribute("colspan")).toBe("3");
+});
+
+import { historyExample } from "../../../qa/history-example.js";
+import { EvaluationHistory } from "./EvaluationHistory.js";
+
+test("history compares consecutive comparable successes and selects by keyboard without evaluating", async () => {
+  const user = userEvent.setup(),
+    select = vi.fn(),
+    applied = historyExample(3),
+    earlier = historyExample(1, 0);
+  const cancelled = {
+    ...historyExample(2),
+    status: "cancelled" as const,
+    error: "cancelled" as const,
+    scores: null,
+    report: null,
+  };
+  render(
+    <SkillMap
+      {...base}
+      history={
+        <EvaluationHistory
+          sessionKey={base.sessionKey}
+          reports={[applied, cancelled, earlier]}
+          applied={applied}
+          select={select}
+        />
+      }
+    />,
+  );
+  const history = within(
+    screen.getByRole("region", { name: "Evaluation history" }),
+  );
+  expect(history.getByText(/\+80/)).toBeTruthy();
+  expect(history.getByText("Cancelled")).toBeTruthy();
+  expect(history.getAllByText(/Evaluator.*example-local/)).toHaveLength(3);
+  expect(select).not.toHaveBeenCalled();
+  const buttons = history.getAllByRole("button");
+  expect(buttons).toHaveLength(2);
+  buttons[1].focus();
+  await user.keyboard("{Enter}");
+  expect(select).toHaveBeenCalledExactlyOnceWith(earlier);
+});
+test.each([
+  "model",
+  "configHash",
+  "promptHash",
+  "source",
+  "correctionRevision",
+  "coverage",
+  "axes",
+  "stale",
+])("history suppresses deltas for different %s", (field) => {
+  const earlier = historyExample(1, 20),
+    applied = historyExample(2);
+  if (field === "coverage") earlier.scores!.coverage = 0.5;
+  else if (field === "axes") earlier.scores!.metrics.reverse();
+  else if (field === "stale") earlier.evidenceAvailable = false;
+  else
+    Object.assign(earlier, {
+      [field]: field === "correctionRevision" ? 1 : "different",
+    });
+  render(
+    <EvaluationHistory
+      sessionKey={base.sessionKey}
+      reports={[applied, earlier]}
+      applied={applied}
+      select={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText(/\+60/)).toBeNull();
+  expect(screen.getByText(/Not comparable/)).toBeTruthy();
+  if (field === "stale")
+    expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
+});
+test("history hides foreign sessions and never redirects stale evidence", () => {
+  const current = historyExample(),
+    foreign = historyExample(2),
+    stale = historyExample(3);
+  foreign.key = { ...foreign.key, id: "other" };
+  foreign.model = "unrelated-model";
+  stale.key = { ...stale.key, revision: 1 };
+  render(
+    <EvaluationHistory
+      sessionKey={base.sessionKey}
+      reports={[current, foreign, stale]}
+      select={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText(/unrelated-model/)).toBeNull();
+  expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
 });
