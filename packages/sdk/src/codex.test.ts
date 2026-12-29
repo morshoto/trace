@@ -155,7 +155,7 @@ test.each([
   const output = {
     type: "response_item",
     payload: {
-      type: type + "_output",
+      type: `${type}_output`,
       call_id: "check",
       output: "user_message",
     },

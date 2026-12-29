@@ -55,9 +55,7 @@ export type Activity = Key & {
 };
 export interface Reader {
   readonly provider: Provider;
-  read(
-    raw: string,
-  ):
+  read(raw: string):
     | {
         ok: true;
         session: Session;
