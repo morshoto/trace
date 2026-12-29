@@ -69,7 +69,7 @@ export function localIndex(
   function readSnapshot() {
     if (!check()) return;
     const bytes = readFileSync(file, "utf8");
-    let data;
+    let data: { binding?: unknown; version?: unknown; rows?: unknown } | null;
     try {
       data = JSON.parse(bytes);
     } catch {
