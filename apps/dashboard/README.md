@@ -256,7 +256,7 @@ duplicate text, a delayed reply across 640 records, keyboard return, a
 language switch, a second session and recovery after synthetic file removal.
 Corrections follow in #112.
 
-After building, run `sh tests/browser-suite.sh decisions 1` for the offline
+After building, run `sh tests/browser-suite.sh decisions 5` for the offline
 CLI and worker comparison with keyboard return and a language change.
 See [page review](qa/page-coverage.md) for paired screenshots.
 
