@@ -227,3 +227,16 @@ export const UnavailableTopics: Story = {
     await expect(await canvas.findByRole("alert")).toBeVisible();
   },
 };
+
+export const AgendaHandoff: Story = {
+  args: { onAgenda: fn() },
+  play: async ({ canvas, args, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox"));
+    const trigger = await canvas.findByRole("button", {
+      name: /Open 1on1|1on1を開く/,
+    });
+    await userEvent.click(trigger);
+    await expect(args.onAgenda).toHaveBeenCalledWith(agendaExample());
+    await expect(trigger).toHaveFocus();
+  },
+};

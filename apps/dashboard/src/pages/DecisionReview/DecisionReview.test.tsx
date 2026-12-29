@@ -528,3 +528,15 @@ test("the private 1on1 handoff restores the same selection and trigger on Escape
     scroll.mockRestore();
   }
 });
+
+test("only the visible owner can handle Escape during agenda editing", async () => {
+  const user = userEvent.setup(),
+    back = vi.fn();
+  const view = render(<DecisionReview {...editable} suspended back={back} />);
+  await screen.findByRole("article");
+  await user.keyboard("{Escape}");
+  expect(back).not.toHaveBeenCalled();
+  view.rerender(<DecisionReview {...editable} back={back} />);
+  await user.keyboard("{Escape}");
+  expect(back).toHaveBeenCalledOnce();
+});
