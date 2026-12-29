@@ -437,3 +437,41 @@ test("a weight-only redraw never crosses the invocation boundary", () => {
     fetch.mockRestore();
   }
 });
+
+test("custom choice criteria use the team scale without guessing semantics from IDs", () => {
+  const { log, overlay } = exchange();
+  const profile = defaultProfile();
+  profile.id = "triage";
+  profile.metrics = [
+    {
+      ...profile.metrics[5],
+      id: "selection",
+      label: "Response recorded",
+      anchors: [
+        {
+          score: 0,
+          criterion: "Contradictory response",
+          example: "Keep and delete it.",
+        },
+        { score: 100, criterion: "One explicit option", example: "Later" },
+      ],
+    },
+  ];
+  const choice = scoringEvidence(log, overlay).find(
+    (e) => e.kind === "choice",
+  )!;
+  const result = scoreProfile(profile, log, overlay, [
+    {
+      id: "selection",
+      score: 100,
+      evidence: [choice.id],
+      explanation: "A single option was chosen.",
+    },
+  ]);
+  expect(result).toMatchObject({
+    total: 100,
+    coverage: 1,
+    observed: 1,
+    metrics: [{ id: "selection", evidence: [choice.span] }],
+  });
+});
