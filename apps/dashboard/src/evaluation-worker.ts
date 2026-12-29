@@ -2,7 +2,7 @@ import { capability } from "../../../contracts/v2/eligibility.mjs";
 import {
   localRubric,
   previewEvaluation,
-  readEvaluations,
+  readSessionEvaluations,
   reweightScores,
   runEvaluation,
   resolveExcerpt,
@@ -46,10 +46,11 @@ function project(
 }
 function record(
   item: EvaluationAttempt,
-  current: Choice["expected"],
+  current: Choice["expected"] | undefined,
   log: ReplayV3,
 ): RunRecord {
   const available =
+    current &&
     sameKey(item.key, log.key) &&
     item.source === current.source &&
     item.replay === current.replay &&
@@ -85,6 +86,11 @@ export function evaluationWorker(
     string,
     { key: Key; controller: AbortController; stage: Stage }
   >();
+  function reportsFor(key: Key, log: ReplayV3, current?: Choice["expected"]) {
+    return readSessionEvaluations(cache, root, key)
+      .filter((row) => row.key.revision <= key.revision)
+      .map((row) => record(row, current, log));
+  }
   async function read(key: Key, log: ReplayV3): Promise<EvaluationView> {
     async function choice(slot: Choice["slot"]): Promise<Choice> {
       const {
@@ -124,9 +130,7 @@ export function evaluationWorker(
         teamError = true;
       }
     }
-    const reports = readEvaluations(cache, root, key).map((row) =>
-      record(row, builtIn.expected, log),
-    );
+    const reports = reportsFor(key, log, builtIn.expected);
     return { key, choices, reports, teamError };
   }
   return async (key, action) => {
@@ -158,7 +162,7 @@ export function evaluationWorker(
       const { session, log } = current.value;
       if (capability(session).tier !== "supported")
         return action.type === "open"
-          ? { ok: true, value: empty }
+          ? { ok: true, value: { ...empty, reports: reportsFor(key, log) } }
           : { ok: false, error: "denied" };
       let resultId: string | undefined;
       if (action.type === "run" && pending) {

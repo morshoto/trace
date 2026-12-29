@@ -1,3 +1,4 @@
+import { EvaluationHistory } from "./EvaluationHistory.js";
 import type { EvaluationClient, HistoryProps } from "../../evaluation.js";
 import { Evaluation } from "./Evaluation.js";
 import type { Key, ReplayV3 } from "@trace-internal/sdk";
@@ -92,7 +93,9 @@ function SessionMap({
         <Evaluation
           sessionKey={sessionKey}
           client={evaluation}
-          renderHistory={renderHistory}
+          renderHistory={
+            renderHistory ?? ((props) => <EvaluationHistory {...props} />)
+          }
           onEvidence={onEvidence}
           log={log}
         />
@@ -108,10 +111,12 @@ function SessionMap({
   );
 }
 export function SkillChart({
+  headingRef,
   controls,
   report,
   onEvidence,
 }: {
+  headingRef?: React.Ref<HTMLHeadingElement>;
   controls?: ReactNode;
   report?: SkillReport;
   onEvidence: SkillMapProps["onEvidence"];
@@ -134,7 +139,9 @@ export function SkillChart({
   return (
     <>
       <div className={styles.heading}>
-        <h2>{report?.profileLabel ?? profile.label}</h2>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {report?.profileLabel ?? profile.label}
+        </h2>
         <span>
           {m.skillVersion} {report?.profileVersion ?? profile.version}
         </span>

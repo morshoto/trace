@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { pageProof } from "./page-review.mjs";
-import { evaluationSession, enterMap } from "./evaluation-fixture.mjs";
+import { readEvaluations } from "../../../packages/sdk/dist/index.js";
+import { normal, evaluationSession, enterMap } from "./evaluation-fixture.mjs";
 const sha = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
 }).trim();
@@ -26,11 +27,23 @@ const browser = await chromium.launch();
 const button = (page, name) => page.getByRole("button", { name });
 try {
   const { page: fresh } = await evaluationSession(scope);
-  const { page: scored } = await evaluationSession(scope);
+  const { page: scored, cache, root } = await evaluationSession(scope);
   await enterMap(scored);
   await button(scored, /^Evaluate$/).click();
   await button(scored, /^Run evaluation$/).click();
   await scored.locator("[data-applied]").waitFor();
+  const [saved] = readEvaluations(cache, root, normal);
+  assert.equal(
+    saved.id,
+    await scored.locator("[data-applied]").getAttribute("data-applied"),
+  );
+  const formatter = new Intl.DateTimeFormat(language, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+    timeZone: "UTC",
+  });
+  const actualTime = formatter.format(saved.startedAt) + " UTC";
+  const exampleTime = formatter.format(Date.UTC(2026, 4, 10, 12)) + " UTC";
   const story = await browser.newPage({ serviceWorkers: "block" });
   const outside = [];
   await story.route("**/*", (route) => {
@@ -101,10 +114,14 @@ try {
               .getByText(/Evaluating this session|このセッションを評価中/)
               .waitFor();
         assert.deepEqual(await pageProof(live), await pageProof(story));
-        assert.equal(
-          await live.locator("main").innerText(),
-          await story.locator("main").innerText(),
-        );
+        // Verify the two real timestamps independently. Keep all pixels intact.
+        const observed = await live.locator("main").innerText();
+        const expected = await story.locator("main").innerText();
+        if (live === scored) {
+          assert.equal(observed.split(actualTime).length, 3);
+          assert.equal(expected.split(exampleTime).length, 3);
+          assert.equal(observed, expected.replaceAll(exampleTime, actualTime));
+        } else assert.equal(observed, expected);
         const images = [];
         for (const [label, page] of [
           ["app", live],

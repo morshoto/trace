@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
 import { skillsExample } from "../../../qa/skill-example.js";
 import { SkillMap } from "./index.js";
+
 afterEach(cleanup);
 const report = skillsExample();
 const base = { sessionKey: report.key, back: vi.fn(), onEvidence: vi.fn() };
@@ -110,6 +112,118 @@ test("long rubric labels span the table rather than a narrow score column", asyn
   });
   expect(header.getAttribute("colspan")).toBe("3");
 });
+
+import { historyExample } from "../../../qa/skill-example.js";
+import { EvaluationHistory } from "./EvaluationHistory.js";
+
+test("history compares consecutive comparable successes and selects by keyboard without evaluating", async () => {
+  const user = userEvent.setup(),
+    select = vi.fn(),
+    applied = historyExample(3),
+    earlier = historyExample(1, 0);
+  const cancelled = {
+    ...historyExample(2),
+    status: "cancelled" as const,
+    error: "cancelled" as const,
+    scores: null,
+    report: null,
+  };
+  render(
+    <SkillMap
+      {...base}
+      history={
+        <EvaluationHistory
+          sessionKey={base.sessionKey}
+          reports={[applied, cancelled, earlier]}
+          applied={applied}
+          select={select}
+        />
+      }
+    />,
+  );
+  const history = within(
+    screen.getByRole("region", { name: "Evaluation history" }),
+  );
+  expect(history.getByText(/\+80/)).toBeTruthy();
+  expect(history.getByText("Cancelled")).toBeTruthy();
+  expect(history.getAllByText(/Evaluator.*example-local/)).toHaveLength(3);
+  expect(select).not.toHaveBeenCalled();
+  const buttons = history.getAllByRole("button");
+  expect(buttons).toHaveLength(2);
+  buttons[1].focus();
+  await user.keyboard("{Enter}");
+  expect(select).toHaveBeenCalledExactlyOnceWith(earlier);
+});
+test.each([
+  "model",
+  "configHash",
+  "promptHash",
+  "source",
+  "correctionRevision",
+  "coverage",
+  "axes",
+  "stale",
+])("history suppresses deltas for different %s", (field) => {
+  const earlier = historyExample(1, 20),
+    applied = historyExample(2);
+  if (!earlier.scores) throw Error();
+  if (field === "coverage") earlier.scores.coverage = 0.5;
+  else if (field === "axes") earlier.scores.metrics.reverse();
+  else if (field === "stale") earlier.evidenceAvailable = false;
+  else
+    Object.assign(earlier, {
+      [field]: field === "correctionRevision" ? 1 : "different",
+    });
+  render(
+    <EvaluationHistory
+      sessionKey={base.sessionKey}
+      reports={[applied, earlier]}
+      applied={applied}
+      select={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText(/\+60/)).toBeNull();
+  expect(screen.getByText(/Not comparable/)).toBeTruthy();
+  if (field === "stale")
+    expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
+});
+test("history hides foreign sessions and never redirects stale evidence", () => {
+  const current = historyExample(),
+    foreign = historyExample(2),
+    stale = historyExample(3);
+  foreign.key = { ...foreign.key, id: "other" };
+  foreign.model = "unrelated-model";
+  stale.key = { ...stale.key, revision: 1 };
+  render(
+    <EvaluationHistory
+      sessionKey={base.sessionKey}
+      reports={[current, foreign, stale]}
+      select={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText(/unrelated-model/)).toBeNull();
+  expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
+});
+test("old revisions cannot present a comparable change or a live evidence link", async () => {
+  const select = vi.fn(),
+    older = historyExample(1, 20),
+    latest = historyExample(2);
+  const user = userEvent.setup();
+  render(
+    <EvaluationHistory
+      reports={[latest, older]}
+      sessionKey={{ ...base.sessionKey, revision: 3 }}
+      select={select}
+    />,
+  );
+  expect(screen.queryByText(/\+60/)).toBeNull();
+  await user.click(screen.getAllByRole("button")[1]);
+  expect(select).toHaveBeenCalledExactlyOnceWith({
+    ...older,
+    report: null,
+    evidenceAvailable: false,
+  });
+});
 // jsdom does not implement modal dialog methods. Native focus and Escape are checked in Chromium.
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function () {
@@ -119,7 +233,9 @@ if (!HTMLDialogElement.prototype.showModal) {
     this.open = false;
   };
 }
+
 import { evaluationFixture } from "../../../qa/evaluation-example.js";
+
 test("selecting or opening the dialog never invokes an evaluator and failure preserves the applied profile", async () => {
   const fixture = evaluationFixture("failed");
   const user = userEvent.setup();
@@ -166,6 +282,47 @@ test("a pending evaluation cancels and cannot publish into a different session",
   expect(await screen.findByText("Trace default")).toBeTruthy();
   expect(screen.queryByRole("meter")).toBeNull();
 });
+
+import { historyView } from "../../../qa/skill-example.js";
+
+test("reopening restores runs and historical selection with no new evaluation", async () => {
+  const view = historyView("history");
+  const client = vi.fn(async () => ({ ok: true as const, value: view }));
+  const user = userEvent.setup();
+  const app = render(<SkillMap {...base} evaluation={client} />);
+  const history = await screen.findByRole("region", {
+    name: "Evaluation history",
+  });
+  const prior = within(history).getAllByRole("button")[1];
+  await user.click(prior);
+  expect(prior.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Planning · 計画" }),
+  );
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("50");
+  app.rerender(<SkillMap {...base} evaluation={client} />);
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("50");
+  expect(client).toHaveBeenCalledExactlyOnceWith(base.sessionKey, {
+    type: "open",
+  });
+});
+test("stale view-only history shows saved scores without evaluation controls or links", async () => {
+  const view = historyView("stale-history");
+  view.choices = [];
+  view.reports = view.reports.slice(-1);
+  view.key = { ...view.key, revision: 3 };
+  render(
+    <SkillMap
+      {...base}
+      sessionKey={view.key}
+      evaluation={async () => ({ ok: true, value: view })}
+    />,
+  );
+  expect((await screen.findByRole("meter")).getAttribute("value")).toBe("50");
+  expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Evaluate" })).toBeNull();
+  expect(within(screen.getByRole("figure")).queryByRole("button")).toBeNull();
+});
 test("a different job completing first never becomes the confirmed result", async () => {
   const f = evaluationFixture("ready");
   const conflicting = {
@@ -189,7 +346,14 @@ test("a different job completing first never becomes the confirmed result", asyn
   await user.click(await screen.findByRole("button", { name: "Evaluate" }));
   await user.click(screen.getByRole("button", { name: "Run evaluation" }));
   await screen.findByText("Evaluation complete.");
-  expect(screen.queryByText(/Foreign winner/)).toBeNull();
+  const applied = screen.getByText(/^Applied ·/);
+  expect(applied.getAttribute("data-applied")).toBe(f.view.reports[0].id);
+  expect(applied.textContent).not.toContain("Foreign winner");
+  expect(
+    screen
+      .getByRole("button", { name: /Foreign winner/ })
+      .getAttribute("aria-pressed"),
+  ).toBe("false");
 });
 test("the result precedes the weight editor so the chart stays easy to reach", async () => {
   render(<SkillMap {...base} evaluation={evaluationFixture("ready").client} />);

@@ -1,4 +1,4 @@
-import type { EvaluationClient } from "./evaluation.js";
+import type { EvaluationClient, RunRecord } from "./evaluation.js";
 import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
 import { commandCounts, matchReplies, readReplay } from "@trace-internal/sdk";
 import type {
@@ -130,6 +130,37 @@ export interface Send {
   ): ReturnType<LocalClient["detail"]>;
 }
 
+function scopedAttempt(key: Key, run: RunRecord) {
+  const original = run.key;
+  if (
+    original.id !== key.id ||
+    original.provider !== key.provider ||
+    original.revision > key.revision ||
+    original.revision < 1 ||
+    !Number.isSafeInteger(original.revision)
+  )
+    return false;
+  if (
+    run.scores &&
+    (!sameKey(original, run.scores.key) ||
+      run.scores.metrics.some((metric) =>
+        metric.evidence.some((span) => !sameKey(original, span)),
+      ))
+  )
+    return false;
+  if (run.evidenceAvailable && !sameKey(key, original)) return false;
+  return (
+    !run.report ||
+    (sameKey(original, run.report.key) &&
+      run.report.metrics.every((metric) =>
+        metric.evidence.every(
+          (citation) =>
+            run.evidenceAvailable && sameKey(original, citation.evidence),
+        ),
+      ))
+  );
+}
+
 export async function dispatch(browser: SessionBrowser, input: unknown) {
   try {
     const parsed = request.safeParse(input);
@@ -141,12 +172,7 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
       if (
         result.ok &&
         (!sameKey(q.key, result.value.key) ||
-          result.value.reports.some(
-            (r) =>
-              !sameKey(q.key, r.key) ||
-              (r.scores && !sameKey(q.key, r.scores.key)) ||
-              (r.report && !sameKey(q.key, r.report.key)),
-          ) ||
+          result.value.reports.some((r) => !scopedAttempt(q.key, r)) ||
           (result.value.redraw && !sameKey(q.key, result.value.redraw.key)))
       )
         return { ok: false, error: "conflict" } as const;

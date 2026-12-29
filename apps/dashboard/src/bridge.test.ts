@@ -1,6 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { createClient, type Key } from "../../../contracts/v2/client.mjs";
-import { readFileSync } from "node:fs";
 import {
   claudeReader,
   codexReader,
@@ -261,4 +261,60 @@ test("evaluation forwards only bound requests and refuses cross-session history"
   expect(
     (await dispatch(client, { ...input, key: { ...key, revision: 2 } })).ok,
   ).toBe(false);
+});
+
+import { historyExample } from "../qa/skill-example.js";
+import type { RunRecord } from "./evaluation.js";
+
+test("the history bridge admits only citation-free projections of earlier revisions of the same session", async () => {
+  const run = historyExample();
+  const key = { ...run.key, revision: 3 };
+  const input = { op: "evaluation", key, action: { type: "open" } };
+  const check = async (row: RunRecord) =>
+    (
+      await dispatch(
+        {
+          ...browser,
+          evaluation: async () => ({
+            ok: true,
+            value: { key, choices: [], reports: [row] },
+          }),
+        },
+        input,
+      )
+    ).ok;
+  const earlier = {
+    ...run,
+    evidenceAvailable: false,
+    report: {
+      ...run.report,
+      metrics: run.report.metrics.map((m) => ({ ...m, evidence: [] })),
+    },
+  };
+  expect(await check(earlier)).toBe(true);
+  expect(await check(run)).toBe(false);
+  expect(await check({ ...earlier, report: run.report })).toBe(false);
+  expect(await check({ ...earlier, report: { ...earlier.report, key } })).toBe(
+    false,
+  );
+  expect(
+    await check({
+      ...earlier,
+      key: { ...run.key, id: "foreign" },
+      report: null,
+      scores: null,
+    }),
+  ).toBe(false);
+  expect(
+    await check({
+      ...earlier,
+      key: { ...run.key, revision: 4 },
+      report: null,
+      scores: null,
+    }),
+  ).toBe(false);
+  const altered = structuredClone(earlier);
+  if (!altered.scores) throw Error();
+  altered.scores.metrics[0].evidence[0].revision = 3;
+  expect(await check(altered)).toBe(false);
 });
