@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   mkdtempSync,
   mkdirSync,
@@ -130,4 +131,59 @@ test("ignore damaged evidence and refuse linked cache entries", async () => {
   symlinkSync(file, path);
   await expect(analyzeSession(cache, root, key)).rejects.toThrow();
   expect(readFileSync(file, "utf8")).toBe(src);
+});
+
+test("bind supplied verification links and refuse unrelated checks", async () => {
+  const { root, cache, file, src, sync } = setup();
+  writeFileSync(
+    file,
+    src +
+      JSON.stringify({
+        type: "event_msg",
+        timestamp: 8,
+        payload: {
+          type: "exec_command_end",
+          call_id: "shell",
+          command: ["test"],
+          exit_code: 0,
+        },
+      }) +
+      "\n",
+  );
+  sync();
+  const first = await analyzeSession(cache, root, key);
+  const [d] = first.decisions;
+  expect(first.verifications[0].checks).toEqual([]);
+  const inspect = await createSessionBrowser(cache, root).inspect(key);
+  if (!inspect.ok) throw Error("fixture");
+  const e = inspect.value.log?.executions?.find((v) => v.kind === "shell");
+  if (!e) throw Error("fixture");
+  const check = {
+    suggestion: d.proposal,
+    reports: [],
+    executions: [{ ...key, event: e.event, execution: e.id }],
+  };
+  const links = new Map([
+    [d.id, { hypotheses: [], risks: [], checks: [check] }],
+  ]);
+  const linked = await analyzeSession(cache, root, key, { links });
+  expect(linked.cache).toBe("miss");
+  expect(linked.verifications[0].checks[0].status).toBe("confirmed");
+  expect((await analyzeSession(cache, root, key, { links })).cache).toBe("hit");
+  check.executions[0].revision++;
+  await expect(analyzeSession(cache, root, key, { links })).rejects.toThrow();
+  expect(
+    (await analyzeSession(cache, root, key)).verifications[0].checks,
+  ).toEqual([]);
+});
+test("reject a well-formed cache envelope referencing another revision", async () => {
+  const { root, cache, entry } = setup();
+  const fresh = await analyzeSession(cache, root, key);
+  const saved = JSON.parse(readFileSync(entry(), "utf8"));
+  saved.evidence.decisions[0].responses[0].evidence.revision++;
+  saved.checksum = createHash("sha256")
+    .update(JSON.stringify([saved.provenance, saved.evidence]))
+    .digest("hex");
+  writeFileSync(entry(), JSON.stringify(saved));
+  expect(await analyzeSession(cache, root, key)).toEqual(fresh);
 });
