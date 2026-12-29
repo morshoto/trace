@@ -57,7 +57,12 @@ function mirrorKey(
   role: string,
   value: string,
 ) {
-  return JSON.stringify([row.agentId ?? row.payload.agentId, role, value]);
+  return JSON.stringify([
+    row.agentId ?? row.payload.agentId,
+    row.id ?? row.payload.id,
+    role,
+    value,
+  ]);
 }
 
 // A semantic observation replaces at most one matching transport observation
@@ -157,6 +162,25 @@ export const codexReader: Reader = {
           mirrors = semanticCounts(rows, i + 1, end);
           continue;
         }
+        const value =
+          row?.type === "response_item" &&
+          body?.type === "message" &&
+          ["user", "assistant", "system", "developer"].includes(body.role) &&
+          Array.isArray(body.content)
+            ? text(
+                body.content,
+                body.role === "assistant" ? "output_text" : "input_text",
+              )
+            : undefined;
+        if (supported && value) {
+          const key = mirrorKey(row, body.role, value);
+          const remaining = mirrors.get(key) ?? 0;
+          if (remaining > 0) {
+            mirrors.set(key, remaining - 1);
+            history.push(lines[i]);
+            continue;
+          }
+        }
         const agent = row?.agentId ?? body?.agentId;
         const providerId = row?.id ?? body?.id;
         if (identifier(providerId)) {
@@ -181,16 +205,6 @@ export const codexReader: Reader = {
           source,
         };
         let event: ReplayEvent;
-        const value =
-          row?.type === "response_item" &&
-          body?.type === "message" &&
-          ["user", "assistant", "system", "developer"].includes(body.role) &&
-          Array.isArray(body.content)
-            ? text(
-                body.content,
-                body.role === "assistant" ? "output_text" : "input_text",
-              )
-            : undefined;
         const callId = body?.call_id;
         const call = ["function_call", "custom_tool_call"].includes(body?.type);
         const result = [
@@ -235,12 +249,6 @@ export const codexReader: Reader = {
                 : "developer";
           event = { ...base, kind: "message", speaker, text: body.message };
         } else if (supported && value) {
-          const key = mirrorKey(row, body.role, value);
-          const remaining = mirrors.get(key) ?? 0;
-          if (remaining > 0) {
-            mirrors.set(key, remaining - 1);
-            continue;
-          }
           const speaker =
             body.role === "assistant"
               ? "assistant"

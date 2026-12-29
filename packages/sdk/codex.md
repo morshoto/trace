@@ -34,7 +34,7 @@ Only semantic event_msg user messages can supply developer attribution.
 Typed assistant output_text is visible. Transport-only user input_text
 has unknown authorship, while system and developer instructions are
 context. Within one segment a semantic message replaces at most one
-matching transport mirror with the same agent, role and text. Without
+matching transport mirror with the same agent, provider ID, role and text. Without
 provider IDs, identical cross-channel observations may be ambiguous.
 Unrecognized rows and malformed lines leave gaps.
 Compaction leaves a compacted gap. Metadata, child and unfamiliar source
