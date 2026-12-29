@@ -188,7 +188,7 @@ test("assistant suggestions, goals, tools, unresolved replies and unknown author
   Object.assign(event, {
     role: "unknown",
     confidence: "uncertain",
-    agent: "worker",
+    agent: null,
   });
   expect(scoringEvidence(log, overlay)).toEqual([]);
   const result = scoreProfile(defaultProfile(), log, overlay, []);
@@ -201,7 +201,11 @@ test("assistant suggestions, goals, tools, unresolved replies and unknown author
   expect(
     result.metrics.every((m) => m.score === null && !m.evidence.length),
   ).toBe(true);
-  Object.assign(event, { role: "developer", confidence: "observed" });
+  Object.assign(event, {
+    role: "developer",
+    confidence: "observed",
+    agent: "worker",
+  });
   expect(() => scoringEvidence(log, overlay)).toThrow();
 });
 
@@ -256,7 +260,7 @@ test("missing, extra, repeated or foreign claims cannot be repaired by an explan
 
 test("an edit replaces context separately, exclusion removes the whole response and undo requires fresh IDs", () => {
   const { log, overlay } = exchange();
-  log.events = log.events.slice(0, 2);
+  log.events = log.events.filter((e) => e.kind !== "reply");
   const add = (role: "assistant" | "developer", text: string, order: number) =>
     log.events.push({
       kind: "message",
