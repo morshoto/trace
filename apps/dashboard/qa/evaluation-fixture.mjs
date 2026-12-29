@@ -6,7 +6,7 @@ import { openDashboard } from "../dist/launcher.js";
 import { syncSessions } from "../../../packages/sdk/dist/index.js";
 
 export const normal = { provider: "codex", id: "codex-normal", revision: 1 };
-export async function evaluationSession(t) {
+export async function evaluationSession(t, prepare) {
   const dir = mkdtempSync(join(tmpdir(), "trace-evaluation-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const root = join(dir, "input"),
@@ -25,6 +25,7 @@ export async function evaluationSession(t) {
       new URL("../../../fixtures/synthetic/profiles/" + name, import.meta.url),
       join(dir, name),
     );
+  prepare?.(root);
   const profile = join(dir, "team.yaml");
   const result = syncSessions(cache, root, () => {});
   assert.equal(result.count, 2);

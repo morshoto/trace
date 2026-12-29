@@ -69,6 +69,23 @@ async function review() {
     const report = [];
     const indexed = process.argv.includes("--indexed");
     const workspaces = [];
+    if (process.argv.includes("--growth")) {
+      const { evaluationSession } = await import("./evaluation-fixture.mjs");
+      const { page } = await evaluationSession({
+        after: (fn) => cleanups.unshift(fn),
+      });
+      for (const variant of [
+        "default",
+        "single",
+        "undated",
+        "empty",
+        "failed",
+        "monthly",
+        "unscored",
+      ]) {
+        workspaces.push({ state: "growth", page, variant });
+      }
+    }
     if (process.argv.includes("--skills")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
       for (const variant of [
@@ -183,6 +200,18 @@ async function review() {
             await page.locator(".language select").selectOption(language);
             await page.evaluate(() => window.scrollTo(0, 0));
           }
+          if (name.startsWith("pages-growth--")) {
+            await page.waitForFunction(
+              (id) =>
+                window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyFinished")?.[0]
+                  ?.storyId === id,
+              name.slice(0, -6),
+            );
+            await page.evaluate(() => {
+              document.activeElement.blur();
+              window.scrollTo(0, 0);
+            });
+          }
           const proof = await pageProof(page);
           assert.equal(proof.language, language);
           if (width === 2326)
@@ -259,6 +288,43 @@ async function review() {
               identical: png.equals(story.png),
               ...proof,
             });
+          }
+          if (state === "growth") {
+            const { example } = await import("./growth-example.ts");
+            const value = example({
+              period: variant === "monthly" ? "month" : "week",
+            });
+            if (variant === "single") value.series[0].periods.length = 1;
+            if (variant === "undated") value.series[0].periods.length = 0;
+            if (variant === "empty") value.series = [];
+            await live.evaluate(
+              (result) => {
+                window.traceLocal.growth = async () => result;
+              },
+              variant === "failed"
+                ? { ok: false, error: "stale" }
+                : { ok: true, value },
+            );
+            await live.locator('nav a[href="#growth"]').click();
+            if (variant === "monthly")
+              await live.locator("main select").first().selectOption("month");
+            if (variant === "unscored")
+              await live
+                .locator("main select:has(option[value=review])")
+                .selectOption("review");
+            await live.evaluate(() => window.scrollTo(0, 0));
+            const ready =
+              variant === "empty"
+                ? "main output"
+                : variant === "failed"
+                  ? "main [role=alert]"
+                  : "main section h2";
+            await pair("growth", "pages-growth--" + variant, ready);
+            assert.equal(
+              await page.locator("main").innerText(),
+              await live.locator("main").innerText(),
+            );
+            continue;
           }
           if (state === "skills") {
             await live.goto("https://trace.invalid/#explorer");

@@ -1,3 +1,4 @@
+import { Growth } from "./Growth/index.js";
 import { DecisionReview } from "./DecisionReview/index.js";
 import { Overview } from "./Overview/index.js";
 import { SessionExplorer } from "./SessionExplorer/index.js";
@@ -8,6 +9,7 @@ import { SkillMap } from "./SkillMap/index.js";
 export const pages = {
   overview: Overview,
   explorer: SessionExplorer,
+  growth: Growth,
   session: SessionSample,
   missing: NotFound,
   review: DecisionReview,

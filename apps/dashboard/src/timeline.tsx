@@ -58,6 +58,7 @@ export function matches(key: Key, value: Replay) {
 type OpenReview = (key: Key) => void;
 export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 type DetailProps = {
+  backLabel?: string;
   onReview?: OpenReview;
   target?: EvidenceSpan;
   onTarget?: (found: boolean) => void;
@@ -73,6 +74,7 @@ export function SessionDetail(props: DetailProps) {
   );
 }
 function ScopedDetail({
+  backLabel,
   onReview,
   target,
   onTarget,
@@ -133,7 +135,11 @@ function ScopedDetail({
   return (
     <section className="timeline" aria-label={m.detail}>
       <button ref={back} type="button" onClick={visit?.back ?? close}>
-        {visit ? (visit.fromSkills ? m.toSkills : m.toDecision) : m.back}
+        {visit
+          ? visit.fromSkills
+            ? m.toSkills
+            : m.toDecision
+          : (backLabel ?? m.back)}
       </button>
       {visit && !visit.target && <p role="alert">{m.originalMissing}</p>}
       {open && typeof state !== "string" && (
