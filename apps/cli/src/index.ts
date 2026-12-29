@@ -2,11 +2,17 @@ import { dashboard } from "./dashboard.js";
 import { query, printRows } from "./query.js";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { localIndex, syncSessions } from "@trace-internal/sdk";
+import {
+  localIndex,
+  syncSessions,
+  readIndexedSessions,
+  sessionStats,
+  validStatsFilters,
+} from "@trace-internal/sdk";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | dashboard\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect: --provider codex|claude --id ID --revision N";
+  "Usage: trace-mentor help | version | sync | sessions | inspect | stats | dashboard\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect: --provider codex|claude --id ID --revision N\n  stats: [--provider codex|claude] [--from DATE] [--to DATE]";
 
 function sync(cache: string, root: string, json: boolean) {
   const { count, warnings } = syncSessions(cache, root, (code) =>
@@ -36,7 +42,7 @@ async function main(args: string[]): Promise<number> {
   let options: Record<string, string | boolean | undefined>;
   let root: string, cache: string, json: boolean;
   try {
-    if (command !== "sync" && command !== "sessions" && command !== "inspect")
+    if (!["sync", "sessions", "inspect", "stats"].includes(command))
       throw Error();
     const { values, tokens } = parseArgs({
       args: rest,
@@ -73,6 +79,28 @@ async function main(args: string[]): Promise<number> {
   }
   try {
     if (command === "sync") return sync(cache, root, json);
+    if (command === "stats") {
+      if (!validStatsFilters(options)) {
+        console.error(usage);
+        return 2;
+      }
+      const stats = sessionStats(readIndexedSessions(cache, root), options);
+      if (json) console.log(JSON.stringify(stats));
+      else {
+        console.log(
+          `Sessions: ${stats.sessions}\nEvents: ${stats.events}\nUnknown date: ${stats.unknownDates}`,
+        );
+        console.log(
+          `Tokens: ${stats.tokens ?? "unknown"}\nUsage coverage: ${stats.observedSessions}/${stats.sessions} sessions`,
+        );
+        console.log("DATE (UTC)\tEVENTS\tTOKENS");
+        for (const day of stats.daily)
+          console.log(
+            [day.date, day.events, day.tokens ?? "unknown"].join("\t"),
+          );
+      }
+      return 0;
+    }
     if (command === "inspect" || Object.keys(options).length) {
       const code = await query(command, cache, root, json, options);
       if (code === 2) console.error(usage);
