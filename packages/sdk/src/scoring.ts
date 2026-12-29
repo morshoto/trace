@@ -194,14 +194,14 @@ export function scoreProfile(
     (rows.size !== parsed.data.length || rows.size !== profile.metrics.length)
   )
     throw Error("Invalid metric set");
-  const metrics = profile.metrics.map(({ id, label, weight, insufficient }) => {
+  const metrics = profile.metrics.map(({ id, label, weight }) => {
     if (empty)
       return {
         id,
         label,
         weight,
         score: null,
-        explanation: insufficient,
+        explanation: "No eligible developer evidence.",
         evidence: [],
       };
     const row = rows.get(id);
