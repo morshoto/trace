@@ -404,6 +404,14 @@ test("keyboard builds an ordered private agenda, visits a source and removes one
   current.focus();
   await user.keyboard("[Space]");
   await screen.findByText("Discuss Notes?");
+  await user.tab();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Go to agenda 1" }),
+  );
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(
+    screen.getByRole("region", { name: "Private agenda" }),
+  );
   await user.click(screen.getByRole("button", { name: /When\?/ }));
   await user.click(screen.getByRole("checkbox"));
   const ids = [data.items[2].id, decisionId];
