@@ -77,6 +77,8 @@ test("pnpm rejects incompatible engines from root and dashboard", async (t) => {
       join(cwd, "package.json"),
       JSON.stringify({
         name: pkg.name,
+        packageManager: JSON.parse(readFileSync("package.json", "utf8"))
+          .packageManager,
         private: true,
         engines: pkg.engines && { node: "20.0.0" },
         scripts: { probe: "node --version" },
