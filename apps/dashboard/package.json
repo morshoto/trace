@@ -11,6 +11,7 @@
     "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
     "timeline": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/timeline.mjs",
     "explorer": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/explorer.mjs",
+    "redraw": "node --test qa/redraw.mjs ../../tests/replay/latency-samples.test.mjs ../../tests/replay/evaluation-paths.test.mjs",
     "overview": "node --test qa/overview.mjs",
     "local": "node --test qa/local.mjs",
     "smoke": "node --test qa/smoke.mjs",
