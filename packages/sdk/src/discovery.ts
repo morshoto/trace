@@ -14,12 +14,26 @@ import type { Provider, Report } from "./ports.js";
 type Input = { provider: Provider; raw: string };
 
 export function* discover(root: string, report: Report): Generator<Input> {
+  for (const { provider, bytes } of sources(root, report)) {
+    try {
+      yield {
+        provider,
+        raw: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      };
+    } catch {
+      report("unreadable", provider);
+    }
+  }
+}
+
+type Source = { provider: Provider; bytes: Buffer };
+export function* sources(root: string, report: Report): Generator<Source> {
   if (!root || root.includes("\0")) {
     report("malformed");
     return;
   }
   const seen = new Set<string>();
-  function* walk(dir: string, owner?: Provider): Generator<Input> {
+  function* walk(dir: string, owner?: Provider): Generator<Source> {
     const names = readdirSync(dir).sort();
     for (const name of names) {
       const path = join(dir, name);
@@ -60,7 +74,7 @@ export function* discover(root: string, report: Report): Generator<Input> {
           path,
           constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
         );
-        let raw: string;
+        let bytes: Buffer;
         try {
           const opened = fstatSync(fd);
           if (
@@ -72,14 +86,12 @@ export function* discover(root: string, report: Report): Generator<Input> {
             report("unsafe", provider);
             continue;
           }
-          raw = new TextDecoder("utf-8", { fatal: true }).decode(
-            readFileSync(fd),
-          );
+          bytes = readFileSync(fd);
         } finally {
           closeSync(fd);
         }
         seen.add(key);
-        yield { provider, raw };
+        yield { provider, bytes };
       } catch {
         report("unreadable", owner);
       }
