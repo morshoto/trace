@@ -41,6 +41,17 @@ dates appear in unfiltered totals and have no chart bar. Usage coverage
 counts sessions with any observation, so token totals may be partial.
 An empty index stays empty. After a resync, reopen the dashboard.
 
-After the workspace build, run `sh tests/browser-suite.sh overview 4`.
+After the workspace build, run `sh tests/browser-suite.sh overview 5`.
 The tests compare visible values to the built CLI, exercise both themes,
 open a day spanning a UTC boundary and reject stale or invalid requests.
+
+The indexed chart shows the full UTC date and exact count on each row.
+It gives nonzero bars a two-pixel minimum so a single event stays visible
+beside 10,000. Use Tab to scroll to another day and Enter to open Explorer.
+
+After building the app and Storybook, run
+`cd apps/dashboard && node qa/page-review.mjs --indexed`. This adds fresh
+synthetic CLI indexes, the offline worker and matching Storybook captures
+to the standard page review. Compare the indexed, empty, multi-month and
+activity-day pairs plus the Japanese and extended-range stories. All
+captures stay local and require manual review.

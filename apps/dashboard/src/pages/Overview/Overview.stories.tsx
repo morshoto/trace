@@ -144,6 +144,43 @@ function snapshot(value: SessionStats) {
     };
   });
 }
+const longDays = Array.from({ length: 42 }, (_, day) => ({
+  date: new Date(Date.UTC(1970, 0, day + 1)).toISOString().slice(0, 10),
+  tokens: null,
+  events: day,
+}));
+export const ExtendedRange: Story = {
+  ...workspace(async () => ({
+    ok: true,
+    value: {
+      ...empty,
+      sessions: 1,
+      events: 861,
+      daily: longDays,
+      recent: [
+        {
+          ...indexed.recent[1],
+          count: 861,
+          lastActivity: Date.UTC(1970, 1, 11),
+        },
+      ],
+    },
+  })),
+  play: async ({ canvas }) => {
+    const zero = await canvas.findByRole("button", {
+      name: "1970-01-01 UTC, 0 events",
+    });
+    await expect(
+      zero.querySelector(".bar")?.getBoundingClientRect().width,
+    ).toBe(0);
+    const last = await canvas.findByRole("button", {
+      name: "1970-02-11 UTC, 41 events",
+    });
+    last.focus();
+    await expect(last).toHaveFocus();
+    await expect(last.parentElement?.scrollTop).toBeGreaterThan(0);
+  },
+};
 export const Indexed: Story = snapshot(indexed);
 export const MultiMonth: Story = snapshot(multi);
 export const IndexedEmpty: Story = snapshot(empty);
