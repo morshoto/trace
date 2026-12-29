@@ -64,6 +64,7 @@ const preview: Preview = {
       return (
         <PageFrame
           current={parameters.route}
+          local={parameters.local === true}
           settings={<ThemePicker key={theme} />}
         >
           <Story />
