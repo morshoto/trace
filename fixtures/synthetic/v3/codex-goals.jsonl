@@ -1,0 +1,6 @@
+{"type":"session_meta","payload":{"id":"garden","revision":1,"cli_version":"0.169.1"}}
+{"type":"response_item","timestamp":10,"payload":{"type":"function_call_output","name":"goal_objective","namespace":"agent","output":"List spring flowers 🌷","id":"first"}}
+{"type":"event_msg","timestamp":11,"payload":{"type":"user_message","message":"<codex_internal_context source=\"goal\"><goal_objective>鉢を比較する</goal_objective>OMIT_INSTRUCTION</codex_internal_context>"}}
+{"type":"response_item","timestamp":12,"payload":{"type":"function_call_output","name":"goal_objective","call_id":"garden_update","output":"Compare watering plans"}}
+{"type":"response_item","timestamp":13,"payload":{"type":"function_call_output","name":"goal_objective","output":"OMIT_PART…42 tokens truncated…END"}}
+{"type":"response_item","timestamp":14,"payload":{"type":"function_call_output","name":"goal_objective"}}
