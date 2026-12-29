@@ -13,7 +13,7 @@ export async function verifyNote(
   audit(png);
   const text = markdown.toString("utf8");
   assert.equal(text, `## ${topic}\n\n${question}\n`);
-  const image = "data:image/png;base64," + png.toString("base64");
+  const image = `data:image/png;base64,${png.toString("base64")}`;
   const file = join(dest, "note.html");
   const escaped = text
     .replaceAll("&", "&amp;")

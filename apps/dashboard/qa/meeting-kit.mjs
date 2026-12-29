@@ -22,7 +22,7 @@ import {
 import { openDashboard } from "../dist/launcher.js";
 import { audit } from "./disclosure-audit.mjs";
 
-export const formats = ["html", "markdown", "mermaid", "png"];
+export { formats } from "./meeting-samples.mjs";
 const fixture = (name) =>
   readFileSync(
     new URL(`../../../fixtures/synthetic/${name}.jsonl`, import.meta.url),
@@ -80,7 +80,7 @@ async function command({ root, cache, key, topic, question }, format, file) {
     assert.equal(choices[0].topic, topic);
     assert.equal(choices[0].question, question);
     child.stdin.write(
-      JSON.stringify({ items: [{ token: choices[0].token }] }) + "\n",
+      `${JSON.stringify({ items: [{ token: choices[0].token }] })}\n`,
     );
     const preview = await next();
     assert.equal(preview.format, format);
@@ -89,7 +89,7 @@ async function command({ root, cache, key, topic, question }, format, file) {
       items: [format === "mermaid" ? { topic } : { topic, question }],
     });
     const approve = performance.now();
-    child.stdin.end(JSON.stringify({ approve: preview.id }) + "\n");
+    child.stdin.end(`${JSON.stringify({ approve: preview.id })}\n`);
     const status = await next();
     const end = performance.now();
     assert.deepEqual(status, { status: "saved" });
@@ -115,9 +115,9 @@ export async function meeting(provider) {
     provider === "codex"
       ? "Which check comes next?"
       : "What should we test first?";
-  const control = fixture("v1/" + provider + "-normal");
-  const controlKey = { provider, id: provider + "-normal", revision: 1 };
-  const controlPath = join(root, provider + "-normal.jsonl");
+  const control = fixture(`v1/${provider}-normal`);
+  const controlKey = { provider, id: `${provider}-normal`, revision: 1 };
+  const controlPath = join(root, `${provider}-normal.jsonl`);
   let view,
     output = null,
     sequence = 0;
@@ -147,6 +147,10 @@ export async function meeting(provider) {
     assert.ok(read.ok);
     const input = {
       bytes: Buffer.byteLength(sources[provider]),
+      indexedBytes: Object.values(sources).reduce(
+        (n, text) => n + Buffer.byteLength(text),
+        Buffer.byteLength(control),
+      ),
       events: read.value.session.events.length,
     };
     view = await openDashboard(
@@ -299,17 +303,40 @@ export async function meeting(provider) {
         el.addEventListener(
           "click",
           () => {
-            window.saveStart = performance.now();
+            const start = performance.now();
+            window.meetingSaved = undefined;
+            const observer = new MutationObserver(() => {
+              if (
+                !Array.from(document.querySelectorAll("output")).some(
+                  (node) =>
+                    node.checkVisibility() && node.textContent === "File saved",
+                )
+              )
+                return;
+              observer.disconnect();
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  const end = performance.now();
+                  window.meetingSaved = {
+                    gui: end - window.meetingStart,
+                    saveMs: end - start,
+                  };
+                }),
+              );
+            });
+            observer.observe(document.body, {
+              childList: true,
+              characterData: true,
+              subtree: true,
+            });
           },
           { once: true },
         ),
       );
       await save.click();
       await page.getByText("File saved", { exact: true }).waitFor();
-      const { gui, saveMs } = await page.evaluate(() => ({
-        gui: performance.now() - window.meetingStart,
-        saveMs: performance.now() - window.saveStart,
-      }));
+      await page.waitForFunction(() => window.meetingSaved !== undefined);
+      const { gui, saveMs } = await page.evaluate(() => window.meetingSaved);
       await revoke();
       const bytes = readFileSync(file);
       assert.ok(bytes.length && bytes.equals(readFileSync(output)));
