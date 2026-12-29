@@ -86,7 +86,7 @@ export function SessionExplorer({
     }
   }
   useLayoutEffect(() => {
-    if (focusPreview.current) {
+    if (selected && focusPreview.current) {
       focusPreview.current = false;
       openPreview.current?.focus();
     }
@@ -127,12 +127,21 @@ export function SessionExplorer({
     );
     change({ filters, pages: [undefined] });
   }
-  useLayoutEffect(() => {
+  // Discard the previous page before querying a replacement workspace. A
+  // passive effect would briefly send its opaque cursor to the new client.
+  const [scope, bind] = useState({ search, detail, facets });
+  if (
+    scope.search !== search ||
+    scope.detail !== detail ||
+    scope.facets !== facets
+  ) {
+    bind({ search, detail, facets });
+    setRequest({ ...initial, filters: initialFilters ?? {} });
     select(undefined);
     setDirectories([]);
     show("loading");
     open(false);
-  }, [search, detail, facets]);
+  }
   useEffect(() => {
     if (invalid) return;
     let active = true;
@@ -161,7 +170,7 @@ export function SessionExplorer({
     return () => {
       active = false;
     };
-  }, [request, invalid, search, facets, detail]);
+  }, [request, invalid, search, facets]);
   useEffect(() => {
     if (focusPage.current && typeof result !== "string") {
       first.current?.focus();
