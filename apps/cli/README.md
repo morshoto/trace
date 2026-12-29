@@ -250,3 +250,20 @@ other sessions. Changed inputs, unknown evidence and malformed results fail
 closed. Adapter code runs in-process and must be trusted to stay offline.
 No remote mode or fallback is available. Any future remote mode would need
 a policy decision, destination and payload preview, and fresh explicit consent.
+
+### Read evaluation history
+
+Repeat the same evaluation to reuse a validated result. Add `--force` to
+run the local rubric again while allowing analysis reuse. Read attempts for
+the exact revision, newest first, with
+
+```sh
+node apps/cli/dist/index.js history --root "$ROOT" --cache "$CACHE" \
+  --provider codex --id codex-normal --revision 1 --json
+```
+
+The JSON object contains an `attempts` array. Each item has the same format
+as the result of `evaluate --json`. A first run on a cold cache reports
+`fresh`, an exact repeat reports `cache` and a forced run on warm analysis
+reports `reuse`. A failed or cancelled attempt has no scores. Earlier results
+remain available. See [attempt storage](../../packages/sdk/attempts.md).
