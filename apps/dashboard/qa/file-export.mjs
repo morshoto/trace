@@ -199,6 +199,11 @@ test("refuse mismatched approvals and existing files across both clients", async
   await approve(page, "markdown");
   await button(page, "Save file").click();
   await page.getByRole("alert").waitFor();
+  assert.ok(
+    await button(page, "Review preview").evaluate(
+      (el) => el === document.activeElement,
+    ),
+  );
   assert.equal(readFileSync(out, "utf8"), "unchanged");
   assert.deepEqual(readdirSync(input.dest), ["existing.md"]);
 });
