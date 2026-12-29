@@ -2,9 +2,11 @@
 name: ♻️ Improvement
 about: Improve existing behavior, reliability, UX, tests, or documentation
 title: "[perf] "
-labels: "Type: Performance, Status: Backlog"
 assignees: ""
+labels: "enhancement"
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## Current behavior
 
@@ -32,7 +34,7 @@ assignees: ""
 
 ## Validation
 
-<!-- Describe deterministic tests and any required live Final Cut validation. -->
+<!-- Describe deterministic tests and any required local validation. -->
 
 ## Notes
 

@@ -2,7 +2,10 @@
 name: Docs
 about: Write or validate documentation and technical decisions
 title: "[Docs] "
+labels: "documentation"
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## Objective
 <!-- What outcome is needed and why? -->

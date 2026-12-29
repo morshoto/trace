@@ -2,9 +2,11 @@
 name: 🎯 Epic
 about: Track a strategic initiative spanning multiple issues or releases
 title: "[Epic] "
-labels: "Type: Epic, Status: Backlog"
 assignees: ""
+labels: ""
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## Objective
 
@@ -68,7 +70,7 @@ and known blockers. Distinguish dependencies from sub-issues. -->
 ## Safety, security and privacy boundaries
 
 <!-- Define constraints that no child issue may bypass.
-Include user data, native operations, compatibility,
+Include user data, data access, compatibility,
 permissions and fail-closed behavior when applicable. -->
 
 ## Success metrics
