@@ -101,3 +101,32 @@ test("incomplete tails resume and failed scans preserve the bound snapshot", ({
   expect(() => run()).toThrow();
   expect(bytes()).toEqual(saved);
 });
+
+test("multiple incomplete UTF-8 writes reuse the last complete offset", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  const spy = vi.spyOn(codexReader, "read");
+  onTestFinished(() => {
+    spy.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const root = join(dir, "input"),
+    cache = join(dir, ".trace");
+  mkdirSync(root);
+  const file = join(root, "codex-example.jsonl");
+  writeFileSync(file, header(1) + line + "\n");
+  const run = () => syncSessions(cache, root, () => {});
+  run();
+  const bytes = Buffer.from(line);
+  const split = bytes.indexOf("🐦") + 1;
+  appendFileSync(file, bytes.subarray(0, split));
+  expect(run().warnings).toBe(1);
+  appendFileSync(file, bytes.subarray(split, split + 1));
+  expect(run().warnings).toBe(1);
+  expect(spy).toHaveBeenCalledTimes(1);
+  appendFileSync(file, bytes.subarray(split + 1));
+  expect(run().warnings).toBe(0);
+  expect(spy).toHaveBeenCalledTimes(2);
+  expect(localIndex(cache, root).list()[0].count).toBe(2);
+});
