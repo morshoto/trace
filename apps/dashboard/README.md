@@ -279,7 +279,7 @@ data is sent to a server.
 ### Integrated evidence rehearsal
 
 From the repository root, run `pnpm build`, then
-`sh tests/browser-suite.sh rehearsal 2`. The cases use offline Chromium
+`sh tests/browser-suite.sh rehearsal 3`. The attribution case checks all 48 item selections, source coordinates and tool links across both routes and locales. The navigation cases use offline Chromium
 with an English keyboard and Japanese emulated touch. They combine the
 synthetic delayed exchange with a missing title, a goal-only start, 120
 folded progress entries and one unrelated successful command.
