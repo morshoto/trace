@@ -39,9 +39,9 @@ export function replay(source) {
       if (seen.get(key) !== line) gap("conflicting duplicate");
       continue;
     }
-    seen.set(key, line);
     if (parent !== null && !seen.has(JSON.stringify([...scope, parent])))
       gap("missing or later parent");
+    seen.set(key, line);
     const blocks =
       typeof message.content === "string"
         ? [{ type: "text", text: message.content }]
