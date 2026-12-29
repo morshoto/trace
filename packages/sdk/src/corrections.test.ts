@@ -172,3 +172,33 @@ test("a damaged or linked overlay fails closed", async () => {
   await expect(read()).rejects.toThrow();
   expect(readFileSync(file, "utf8")).toBe(src);
 });
+
+test("a source change during an edit cannot publish stale corrections", async () => {
+  const { read, cache, root, file, src } = fixture();
+  const { scope } = await read();
+  const pending = writeCorrection(cache, root, key, {
+    scope,
+    decisionId,
+    expectedRevision: 0,
+    op: "exclude",
+  });
+  writeFileSync(file, src.replaceAll("Later", "Early"));
+  await expect(pending).rejects.toThrow();
+  writeFileSync(file, src);
+  expect(await read()).toMatchObject({ revision: 0, entries: [] });
+});
+test("identical evidence in another workspace does not accept the edit", async () => {
+  const first = fixture(),
+    second = fixture();
+  const { scope } = await first.read();
+  expect((await second.read()).scope).not.toBe(scope);
+  await expect(
+    writeCorrection(second.cache, second.root, key, {
+      scope,
+      decisionId,
+      expectedRevision: 0,
+      op: "exclude",
+    }),
+  ).rejects.toThrow();
+  expect((await second.read()).revision).toBe(0);
+});
