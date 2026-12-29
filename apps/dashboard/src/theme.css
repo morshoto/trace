@@ -8,6 +8,7 @@
   --accent: light-dark(#07644e, #78e2be);
   --focus: light-dark(#135ac2, #96c2ff);
   --chart: light-dark(#128568, #5ecba9);
+  --frame-width: clamp(68rem, 44rem + 30vw, 88rem);
   --space: clamp(1rem, 3vw, 2rem);
   --border: 1px solid var(--line);
   font:
@@ -36,7 +37,7 @@ p {
   margin: 0;
 }
 main {
-  max-width: 68rem;
+  max-width: var(--frame-width);
   margin: auto;
   padding: var(--space);
 }

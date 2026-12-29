@@ -95,13 +95,39 @@ async function review() {
         async function capture(url, name, ready) {
           await page.goto(url);
           await page.locator(ready).first().waitFor();
+          if (url.startsWith(app))
+            await page.locator(".theme select").selectOption(theme);
           const proof = await pageProof(page);
+          if (width === 2326)
+            assert.ok(proof.width > width * 0.55, "wide dashboard content");
+
+          if (width === 360 && name.includes("long-labels")) {
+            const label = page.locator("main li strong").first();
+            assert.ok(
+              await label.evaluate(
+                (el) => el.clientWidth > el.parentElement.clientWidth * 0.8,
+              ),
+              "mobile identifier uses full row",
+            );
+          }
           const png = await page.screenshot({
             path: resolve(output, `${name}-${width}-${theme}.png`),
             fullPage: true,
             animations: "disabled",
             caret: "hide",
           });
+          if (!name.startsWith("pages-")) {
+            await page
+              .locator(".theme select")
+              .evaluate((select) => select.blur());
+            await page.keyboard.press("Tab");
+            assert.equal(
+              await page.evaluate(
+                () => getComputedStyle(document.activeElement).outlineStyle,
+              ),
+              "solid",
+            );
+          }
           return { proof, png };
         }
         for (const [route, id, ready] of cases) {
@@ -111,13 +137,6 @@ async function review() {
             story.proof,
             live.proof,
             `${route} ${width} ${theme} shell`,
-          );
-          await page.keyboard.press("Tab");
-          assert.equal(
-            await page.evaluate(
-              () => getComputedStyle(document.activeElement).outlineStyle,
-            ),
-            "solid",
           );
           report.push({
             route,

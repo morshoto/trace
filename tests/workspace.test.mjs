@@ -40,7 +40,7 @@ test("the shipped dashboard omits catalog and test modules", () => {
     const source = readFileSync(root + file, "utf8");
     assert.doesNotMatch(
       source,
-      /@storybook\/|storybook\/test|@testing-library\/|Pages\/NotFound|Long recovery label/,
+      /@storybook\/|storybook\/test|@testing-library\/|Pages\/NotFound|概要に戻って、セッションの一覧/,
     );
   }
 });
