@@ -117,3 +117,58 @@ test("unknown and child responses never claim main actor evidence", () => {
     true,
   );
 });
+
+test("partial questions and malformed replies retain neighboring indices", () => {
+  const input = rows();
+  const args = JSON.parse(input[4].payload.arguments);
+  args.questions[1].options = [{ label: "" }];
+  input[4].payload.arguments = JSON.stringify(args);
+  input[8].payload.message = input[8].payload.message.replace("Where?", "");
+  const data = log(input);
+  expect(matchReplies(data).map((a) => [a.question.index, a.status])).toEqual([
+    [0, "choice"],
+    [2, "free-text"],
+    [3, "pending"],
+  ]);
+  expect(
+    data.events
+      .filter((e) => e.kind === "gap" && e.text === "partial")
+      .map((e) => [e.event, e.item]),
+  ).toEqual([
+    ["line5", 1],
+    ["line9", 2],
+  ]);
+});
+test("hidden phases and malformed internal envelopes are omissions", () => {
+  const input = rows();
+  input[7].payload.phase = "analysis";
+  input[7].payload.message = "OMIT_REASONING";
+  input[2].payload.message =
+    "<environment_context>OMIT_ENV</environment_context>";
+  input.push({
+    type: "response_item",
+    payload: {
+      type: "message",
+      role: "assistant",
+      phase: "analysis",
+      content: [{ type: "output_text", text: "OMIT_HIDDEN" }],
+    },
+  });
+  input.push({
+    type: "response_item",
+    payload: { type: "reasoning", summary: [{ text: "OMIT_SUMMARY" }] },
+  });
+  expect(JSON.stringify(log(input))).not.toMatch(/OMIT_/);
+});
+test("distinct prompts and unlinked answers survive mirrored history", () => {
+  const input = rows();
+  input.push({ ...input[2], timestamp: 12 }, { ...input[8], timestamp: 13 });
+  const data = log(input);
+  expect(data.events.filter((e) => e.kind === "prompt")).toHaveLength(2);
+  expect(
+    matchReplies(data)
+      .slice(0, 3)
+      .map((a) => a.status),
+  ).toEqual(["ambiguous", "ambiguous", "ambiguous"]);
+  expect(unmatchedReplies(data)).toHaveLength(6);
+});
