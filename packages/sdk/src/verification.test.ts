@@ -151,3 +151,33 @@ test("unknown actors, offered options and goals cannot assert a result", () => {
     ).toThrow();
   }
 });
+
+test("a decision ID cannot move to a neighboring proposal", () => {
+  expect(() =>
+    verifyDecision(log, { ...decision, id: "d_suggest_0" }, links),
+  ).toThrow();
+});
+
+test("a report cannot cite a neighboring question even if another item is omitted", () => {
+  const mixed = structuredClone(log);
+  const last = mixed.events.at(-1)!;
+  mixed.events.push({
+    kind: "gap",
+    role: "unknown",
+    confidence: "uncertain",
+    text: "partial",
+    item: 1,
+    source: last.source,
+    event: last.event,
+    agent: null,
+    time: last.time,
+    order: last.order,
+  });
+  const check = {
+    ...links.checks[0],
+    reports: [{ evidence: span("ask"), outcome: "passed" as const }],
+  };
+  expect(() =>
+    verifyDecision(mixed, decision, { ...links, checks: [check] }),
+  ).toThrow();
+});
