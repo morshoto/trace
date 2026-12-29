@@ -340,6 +340,7 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
 export const Confirmations = conversation("normal");
 export const LongProgress = conversation("long");
 export const MissingStart = conversation("missing");
+export const GoalOnly = conversation("goal");
 export const PartialGoal = conversation("partialGoal");
 
 import { EvidenceContext } from "../../evidence.js";
