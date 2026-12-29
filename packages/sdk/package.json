@@ -1,0 +1,9 @@
+{
+  "name": "@trace-internal/sdk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc"
+  },
+  "exports": "./dist/index.js"
+}
