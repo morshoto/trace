@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { openDashboard } from "../dist/launcher.js";
 import { fixture } from "./overview-fixture.mjs";
-export async function facetFixture(t, count = 1) {
+export async function facetFixture(t, count = 1, activity = false) {
   const { root, cache, close } = await fixture(t, true);
   await close();
   const source = readFileSync(
@@ -22,7 +22,13 @@ export async function facetFixture(t, count = 1) {
           .replace('"調査"', `"調査 ${i}"`)
           .replace("/EXCLUDED/team", "/OTHER/team")
       : source;
-    writeFileSync(join(root, `codex-project-${i}.jsonl`), text);
+    const input = activity
+      ? text
+          .replace('"output_tokens":0', '"output_tokens":' + (i + 1) * 120)
+          .replace("01:31:00-04:00", "00:00:00Z")
+          .replace("01:31:00-05:00", "23:00:00Z")
+      : text;
+    writeFileSync(join(root, `codex-project-${i}.jsonl`), input);
   }
   const result = spawnSync(
     process.execPath,
