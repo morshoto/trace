@@ -78,5 +78,8 @@ for (const provider of ["codex", "claude"])
         [provider + "-debugging", 80],
       ],
     );
-    assert.doesNotMatch(JSON.stringify(actual), /PRIVATE_A|OTHER_B/);
+    assert.doesNotMatch(
+      JSON.stringify(actual),
+      /PRIVATE A SENTINEL|OTHER B SENTINEL/,
+    );
   });
