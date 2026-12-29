@@ -51,3 +51,39 @@ proposal span for private navigation. The questions come from offline templates.
 An unanswered proposal remains open for discussion. No transcript, rationale edit, reply or tool result is copied.
 The draft includes private coordinates and must never be sent to a renderer
 as Share v1. Existing contracts and stored records need no migration.
+
+### Save or discard a private agenda
+
+Read `readBriefing(cache, root, key)` before editing. Submit the returned
+`generation`, `draft.scope` and `draft.correctionRevision` unchanged in
+`editBriefing(cache, root, key, edit)`. The dashboard exposes the same
+methods without the two filesystem arguments and wraps results in a Result.
+
+- For `op: "save"`, supply a private `memo` string and the complete ordered
+  `items` array. Each item contains only `decisionId`, `topic` and `question`.
+  Use an empty array and a nonblank memo for an intentional notes-only save.
+  Preserve the user's exact text, including spaces and line breaks.
+- For `op: "discard"`, omit both content fields. This clears saved text and
+  advances the generation. To abandon only unsaved changes, read again.
+- A stale save or discard raises `BriefingConflict` or returns a client
+  conflict. Keep the unsaved text in the original session, load the latest
+  state and let the user reconcile the difference. Never retry automatically.
+
+The private version 1 record uses the exact local source and review scope.
+It requires no migration of earlier caches. It persists edits and the
+correction revision, then resolves private references again on read. A
+correction leaves the edits readable with `needsReview`. Excluded IDs appear
+in `blocked` and cannot be saved again until removed or restored in Decision
+Review. After reviewing changes, explicitly save the current selection.
+An absent or changed source cannot borrow the prior draft.
+
+Only a current, nonempty topic selection receives an `approvalKey`. It
+identifies a generation for a future review and confers no permission.
+Recheck the current state before any future projection. A save, discard
+or correction invalidates the previous binding. Private memos and links
+stay out of Share v1.
+
+Records use a private local file, exclusive writer lock, checked generation
+and atomic replacement. The checksum detects accidental damage. Protect
+the local cache because the saved text is unencrypted. A leftover lock or
+damaged record requires inspection before further writes.
