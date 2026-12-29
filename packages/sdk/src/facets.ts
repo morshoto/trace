@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import type { ProjectionInput } from "./projection.js";
+import type { Inspection } from "./browser.js";
+import type { SessionRow, Key } from "./ports.js";
+import { readWorkspace, readReplay, type WorkspaceV3 } from "./replay-v3.js";
+import type { StatsFilters } from "./stats.js";
 function safe(value: unknown) {
   return typeof value === "string" &&
     value.trim() &&
@@ -43,10 +47,6 @@ export function facets(input: ProjectionInput) {
   return { directory: folder, title };
 }
 
-import type { Inspection } from "./browser.js";
-import type { SessionRow, Key } from "./ports.js";
-import { readWorkspace, readReplay, type WorkspaceV3 } from "./replay-v3.js";
-import type { StatsFilters } from "./stats.js";
 export type Directory = { key: string; label: string };
 export type PreviewRow = SessionRow &
   Partial<{
@@ -72,11 +72,20 @@ export function directoryLabels(items: Iterable<Inspection>) {
       all.set(key, { key, label: d.label + " · " + key.slice(4, 12) });
   return all;
 }
-export function preview(item: Inspection, dirs: Map<string, Directory>) {
+function resolveDirectory(item: Inspection, dirs: Map<string, Directory>) {
+  const directory = dirs.get(item.log?.directory?.key ?? "unknown");
+  if (!directory) throw Error("Missing directory");
+  return directory;
+}
+export function preview(
+  item: Inspection | undefined,
+  dirs: Map<string, Directory>,
+) {
+  if (!item) throw Error("Missing session");
   return {
     label: item.title ?? item.session.id,
     labelSource: item.title ? ("recorded" as const) : ("id" as const),
-    directory: dirs.get(item.log?.directory?.key ?? "unknown")!,
+    directory: resolveDirectory(item, dirs),
     executionCount:
       item.log?.executions?.filter((e) => e.kind === "shell").length ?? null,
   };
@@ -135,7 +144,7 @@ export function workspace(
       !log?.events.some((e) => within(e.time))
     )
       continue;
-    const directory = dirs.get(log?.directory?.key ?? "unknown")!;
+    const directory = resolveDirectory(item, dirs);
     const d = groups.get(directory.key) ?? {
       ...directory,
       sessions: [] as Key[],

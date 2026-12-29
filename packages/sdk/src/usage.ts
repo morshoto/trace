@@ -184,10 +184,9 @@ export function usage(input: ProjectionInput): LogUsage | null {
       if (snapshot.reset) running = {};
       for (const k of fields)
         if (values[k] !== undefined) running[k] = values[k];
-      if (!snapshot.changed) {
-        previous = undefined;
-        continue;
-      }
+      // A repeated snapshot is not a new observation. Keep the original
+      // delta eligible for its single scoped mirror in either channel order.
+      if (!snapshot.changed) continue;
       measurement.delta = snapshot.delta;
       previous = measurement;
     } else {

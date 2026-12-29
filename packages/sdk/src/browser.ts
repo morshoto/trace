@@ -220,12 +220,10 @@ export function createSessionBrowser(cache: string, root: string) {
       return {
         ok: true,
         value: {
-          items: matches
-            .slice(start, start + limit)
-            .map((r) => ({
-              ...r,
-              ...(rich ? preview(found.get(identity(r))!, dirs) : {}),
-            })),
+          items: matches.slice(start, start + limit).map((r) => ({
+            ...r,
+            ...(rich ? preview(found.get(identity(r)), dirs) : {}),
+          })),
           ...(rich ? { directories: [...dirs.values()] } : {}),
           cursor:
             !incomplete && start + limit < matches.length
