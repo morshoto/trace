@@ -4,6 +4,11 @@ import { parentPort, workerData } from "node:worker_threads";
 import {
   createSessionBrowser,
   createBriefing,
+  readBriefing,
+  editBriefing,
+  BriefingConflict,
+  type Key,
+  type BriefingEdit,
   writeCorrection,
   readGrowth,
   readIndexedSessions,
@@ -33,6 +38,21 @@ const stats: LocalClient["stats"] = async (filters) => {
   const after = await browser.search({ limit: 1 });
   return after.ok ? { ok: true, value } : after;
 };
+async function privateDraft(key: Key, edit?: BriefingEdit) {
+  const check = await browser.inspect(key);
+  if (!check.ok) return check;
+  try {
+    const value = edit
+      ? await editBriefing(workerData.cache, workerData.root, key, edit)
+      : await readBriefing(workerData.cache, workerData.root, key);
+    return { ok: true, value } as const;
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof BriefingConflict ? "conflict" : "failed",
+    } as const;
+  }
+}
 port.on("message", async ({ id, input }: { id: number; input: Request }) => {
   port.postMessage({
     id,
@@ -48,6 +68,8 @@ port.on("message", async ({ id, input }: { id: number; input: Request }) => {
           return after.ok ? { ok: true, value } : after;
         },
         stats,
+        readBriefing: privateDraft,
+        editBriefing: privateDraft,
         briefing: async (key, selection) => {
           const before = await browser.inspect(key);
           if (!before.ok) return before;

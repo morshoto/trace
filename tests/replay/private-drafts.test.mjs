@@ -27,12 +27,12 @@ test("two workers restart, reject stale editors and isolate private memo-only se
     ["v3/codex-log", "codex-a"],
   ])
     copyFileSync(
-      new URL("../../fixtures/synthetic/" + source + ".jsonl", import.meta.url),
-      join(root, dest + ".jsonl"),
+      new URL(`../../fixtures/synthetic/${source}.jsonl`, import.meta.url),
+      join(root, `${dest}.jsonl`),
     );
   const sources = () =>
     ["codex-a", "codex-b"].map((name) =>
-      readFileSync(join(root, name + ".jsonl")),
+      readFileSync(join(root, `${name}.jsonl`)),
     );
   const original = sources();
   syncSessions(cache, root, () => {});

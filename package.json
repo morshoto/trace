@@ -7,7 +7,7 @@
   "packageManager": "pnpm@10.28.0",
   "type": "module",
   "scripts": {
-    "build": "pnpm contracts && pnpm -r run build && node --test tests/workspace.test.mjs tests/usage.test.mjs tests/replay/codex-log.test.mjs tests/replay/profile.test.mjs tests/replay/briefing.test.mjs",
+    "build": "pnpm contracts && pnpm -r run build && node --test tests/workspace.test.mjs tests/usage.test.mjs tests/replay/codex-log.test.mjs tests/replay/profile.test.mjs tests/replay/briefing.test.mjs tests/replay/private-drafts.test.mjs",
     "lint": "biome lint .",
     "format:check": "biome format .",
     "typecheck": "tsc -p tsconfig.check.json",

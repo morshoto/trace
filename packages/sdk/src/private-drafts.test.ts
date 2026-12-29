@@ -28,9 +28,9 @@ const a = { provider: "codex", id: "harbor", revision: 2 } as const;
 const b = { ...a, id: "codex-normal", revision: 1 };
 const memo = "  私的なメモ\nOMIT_MEMO  ";
 const items = [2, 0].map((i) => ({
-  decisionId: "d_line5_" + i,
-  topic: "Topic " + i,
-  question: "  聞きたいこと " + i + "？  ",
+  decisionId: `d_line5_${i}`,
+  topic: `Topic ${i}`,
+  question: `  聞きたいこと ${i}？  `,
 }));
 function stamp(s: BriefingState) {
   return {
@@ -193,7 +193,7 @@ test("corrections block stale attempts and keep user edits recoverable until exp
 test("rename interruption and corrupt storage preserve prior bytes and reject unsafe saves", async () => {
   const { read, save, cache } = setup();
   const first = await save(await read());
-  const path = join(cache, "briefings-" + first.draft.scope + ".json");
+  const path = join(cache, `briefings-${first.draft.scope}.json`);
   const bytes = readFileSync(path);
   vi.mocked(renameSync).mockImplementationOnce(() => {
     throw Error("OMIT_IO");
