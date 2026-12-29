@@ -40,6 +40,7 @@ function sanitized<T>(operation: () => T): T {
 }
 export type Checkpoint = {
   fingerprint: string;
+  complete: string;
   offset: number;
   digest: string;
   row: SessionRow;
@@ -50,19 +51,28 @@ type Local = SessionIndex & {
   publish(files: Checkpoint[]): void;
 };
 function normalized(files: Checkpoint[]) {
-  return files.map(({ fingerprint, offset, digest, row, partial }) => {
-    if (
-      ![fingerprint, digest].every(
-        (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
-      ) ||
-      !Number.isSafeInteger(offset) ||
-      offset < 0 ||
-      typeof partial !== "boolean"
-    )
-      throw new IndexError("invalid cache");
-    validate(row);
-    return { fingerprint, offset, digest, row: snapshot([row])[0], partial };
-  });
+  return files.map(
+    ({ fingerprint, complete, offset, digest, row, partial }) => {
+      if (
+        ![fingerprint, complete, digest].every(
+          (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
+        ) ||
+        !Number.isSafeInteger(offset) ||
+        offset < 0 ||
+        typeof partial !== "boolean"
+      )
+        throw new IndexError("invalid cache");
+      validate(row);
+      return {
+        fingerprint,
+        complete,
+        offset,
+        digest,
+        row: snapshot([row])[0],
+        partial,
+      };
+    },
+  );
 }
 
 export function localIndex(

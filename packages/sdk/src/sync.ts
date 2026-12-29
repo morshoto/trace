@@ -25,7 +25,9 @@ function completeOffset(bytes: Buffer) {
 
 export function syncSessions(cache: string, root: string, report: Report) {
   const index = localIndex(cache, root);
-  const previous = new Map(index.checkpoints().map((f) => [f.fingerprint, f]));
+  const checkpoints = index.checkpoints();
+  const previous = new Map(checkpoints.map((f) => [f.fingerprint, f]));
+  const prefixes = new Map(checkpoints.map((f) => [f.complete, f]));
   const files: Checkpoint[] = [];
   const seen = new Map<string, string>();
   let warnings = 0,
@@ -41,7 +43,9 @@ export function syncSessions(cache: string, root: string, report: Report) {
     if (!file) {
       const offset = completeOffset(bytes);
       const prefix = bytes.subarray(0, offset);
-      const prior = previous.get(hash(provider, prefix));
+      const complete =
+        offset === bytes.length ? fingerprint : hash(provider, prefix);
+      const prior = prefixes.get(complete);
       if (prior && prior.offset === offset) {
         file = { ...prior, fingerprint };
       } else {
@@ -71,9 +75,17 @@ export function syncSessions(cache: string, root: string, report: Report) {
         };
         file = {
           fingerprint,
+          complete,
           offset,
           row,
-          digest: hash(provider, JSON.stringify([session, activity])),
+          digest: hash(
+            provider,
+            JSON.stringify([
+              session,
+              activity,
+              "details" in result ? result.details : null,
+            ]),
+          ),
           partial: result.warnings.includes("partial"),
         };
       }
