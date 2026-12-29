@@ -48,3 +48,4 @@ export {
   type PrivateBriefing,
 } from "./briefing.js";
 export * from "./private-drafts.js";
+export * from "./share-gate.js";
