@@ -2,11 +2,12 @@
 
 ## Maintainer decision
 
-Pending. The [initial commit](https://github.com/morshoto/trace/commit/d0d38ea)
-already includes the [MIT license](../LICENSE). Keep it unchanged while the
-maintainer confirms the license, npm package and executable in #7. Link that
-confirmation here before assigning release metadata. All four manifests are
-private, use internal names and expose no executable.
+[Maintainer confirmation](https://github.com/morshoto/trace/issues/7#issuecomment-8181509105) on 2026-12-29.
+
+Retain MIT and the [original license](../LICENSE).
+Use `trace-mentor` for the npm package and CLI executable.
+The CLI manifest records the name and license. Keep all workspace packages
+private and omit the bin entry until a runnable command exists.
 
 ## Name checks on 2026-12-29
 
@@ -17,7 +18,7 @@ private, use internal names and expose no executable.
 | trace-devlog | 404 | No match |
 | @morshoto/trace | 404 | Use a separate unscoped executable |
 
-Recommend **trace-mentor** for both package and command to make the mentoring
+Selected **trace-mentor** for both package and command to make the mentoring
 purpose clear. Use **trace-devlog** as a fallback, or the scoped package
 with trace-mentor if scope access is confirmed. No package was claimed.
 A missing registry entry does not guarantee publication rights. PATH results
@@ -34,7 +35,7 @@ done
 
 ## License comparison and dependency review
 
-Recommend retaining [MIT](https://opensource.org/license/mit) for continuity
+Retain [MIT](https://opensource.org/license/mit) for continuity
 and simple redistribution with the copyright and permission notice.
 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) offers an explicit
 patent grant and termination terms. Redistribution requires the license,

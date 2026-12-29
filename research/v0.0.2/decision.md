@@ -1,10 +1,12 @@
 # Feasibility decision · [#13](https://github.com/morshoto/trace/issues/13)
 
-**R4 · Conditional go for D1 design.** Keep production ingestion and automatic developer credit gated. The evidence supports a synthetic contract exercise. No personal transcript was accessed and no provider release was validated end to end. Require #9, #10 and #12 to land before adopting this record.
+**R4 · Conditional go for D1 design.** Keep production ingestion and automatic developer credit gated. The evidence supports a synthetic contract exercise. A limited read-only compatibility check left source bytes unchanged. No provider release was validated end to end. Published examples and timing workloads are synthetic.
 
 ## Observations
 
-On an M4 Pro with 64 GiB, the synthetic 100-file empty-index p95 was 3.014 ms for Codex and 3.933 ms for Claude. Refreshing one known file among 1,000 took 0.038 and 0.057 ms at p95. The costs exclude discovery, process startup and persistence. Codex positional identity survived exact copies. Claude UUIDs preserved forks. Neither method established authorship from a user envelope alone.
+On an M4 Pro with 64 GiB, the synthetic 100-file empty-index p95 was 2.777 ms for Codex and 4.254 ms for Claude. Refreshing one known file among 1,000 took 0.040 and 0.048 ms at p95. The costs exclude discovery, process startup and persistence. Codex positional identity survived exact copies. Claude UUIDs preserved forks. Neither method established authorship from a user envelope alone.
+
+The Codex vscode label did not establish developer authorship. Structured tool blocks were recoverable, but some user-role transport lacked semantic attribution. Child prompts remain context even without lineage. Claude records provided message identity and usage, with unresolved parents and unverified child linkage. Preserve gaps and allow inspection without developer scoring.
 
 The two offline prompts both excluded the assistant proposal. One mislabeled a revision. The browser's warm rules path took 36.4 ms at p95 over 20 trials. A separate four-finding local model pilot took 1,815.7 ms at p95 over five trials. These workloads differ. Neither establishes hosted Codex latency. Cancellation preserved the displayed result.
 
@@ -13,7 +15,7 @@ The two offline prompts both excluded the assistant proposal. One mislabeled a r
 | Tier | Inputs | Reason |
 | --- | --- | --- |
 | Supported | Synthetic envelopes and explicit IDs exercised by the replay tests, plus reviewed synthetic evidence | Known expectations permit deterministic regression checks |
-| View-only | Authorized unvalidated versions with recognizable fields, incomplete branches, uncertain speakers, child prompts and partial sessions | Show recoverable facts and gaps without assigning developer credit |
+| View-only | Authorized Codex 0.169.1 and Claude Code 2.1.231 records with recognizable fields, incomplete branches, uncertain speakers, child prompts and partial sessions | Show recoverable facts and gaps without assigning developer credit |
 | Unsupported | Unapproved inputs, unrecognized formats, corrupt archives and conflicting identity for scoring | Consent, safe decoding or stable attribution is absent |
 
 Never open unapproved inputs. An unknown record inside a readable approved file should leave a gap while valid neighbors remain inspectable. No blanket support follows from a version string.
@@ -22,8 +24,8 @@ Never open unapproved inputs. An unknown record inside a readable approved file 
 
 | Capability | Verdict | Basis | Owner and next check |
 | --- | --- | --- | --- |
-| Codex | Conditional go | [R1](https://github.com/morshoto/trace/blob/eca8f950d90e2c0f89c7810c368ce84e421925bb972d8f383d5ff04a3efa1ed6/research/v0.0.2/codex.md) positional replay | Research A must validate approved CLI, desktop and IDE samples and rewritten resumes |
-| Claude Code | Conditional go | [R2](https://github.com/morshoto/trace/blob/823353dc8cbfdd319d99422e14c50837862ef64f7f1a25e9e254e953e02f3ba7/research/v0.0.2/claude.md) branch replay | Research B must confirm installed versions, missing agent IDs and spawn linkage |
+| Codex | Conditional go | [R1](https://github.com/morshoto/trace/blob/a9eb7c0b82ad628b8ed75e3251c80b4a04ad4110a939ea41bebb404b781e2cd7/research/v0.0.2/codex.md) positional replay | Research A must verify transport authorship, CLI and desktop records and rewritten resumes |
+| Claude Code | Conditional go | [R2](https://github.com/morshoto/trace/blob/ebe7db3f54b6cb1311556fe9d58c3b73fb9004127fac4ef67243aeec9af2f779/research/v0.0.2/claude.md) branch replay | Research B must confirm unresolved ancestors, missing agent IDs and spawn linkage |
 | Evidence | Conditional go | [R3a](./scoring.md) one label error | Research C must expand adversarial cases and obtain independent correction review |
 | Team scoring | Go | [R3a](./scoring.md) deterministic weighted arithmetic | Team A must retain coverage and missing values in D2 and suppress incompatible comparisons |
 | External inference | No-go | [R3a](./scoring.md) no approved destination or provider trial | Research C must verify consent, allowed payload, token limits, endpoint and latency before activation |
