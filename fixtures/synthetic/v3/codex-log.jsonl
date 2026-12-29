@@ -1,0 +1,10 @@
+{"type":"session_meta","payload":{"id":"harbor","cli_version":"0.169.1","revision":1}}
+{"type":"event_msg","timestamp":1,"payload":{"type":"user_message","message":"<codex_internal_context source=\"goal\"><goal_objective>Plan a visit</goal_objective>OMIT_INSTRUCTION</codex_internal_context>"}}
+{"type":"event_msg","timestamp":2,"payload":{"type":"user_message","message":"Check the dates"}}
+{"type":"response_item","timestamp":2,"payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Check the dates"}]}}
+{"type":"response_item","timestamp":3,"payload":{"type":"function_call","name":"request_user_input_async","call_id":"ask_9","arguments":"{\"questions\":[{\"header\":\"Time\",\"question\":\"When?\",\"options\":[{\"label\":\"Soon\",\"description\":\"Detail 0\"},{\"label\":\"Later\",\"description\":\"Detail 1\"}]},{\"question\":\"Where?\",\"options\":[{\"label\":\"Desk\",\"description\":\"Detail 0\"},{\"label\":\"Desk\",\"description\":\"Detail 1\"}]},{\"question\":\"Notes?\",\"options\":[]},{\"question\":\"Continue?\",\"options\":[{\"label\":\"Yes\",\"description\":\"Detail 0\"},{\"label\":\"No\",\"description\":\"Detail 1\"}]}],\"private\":\"OMIT_ARGUMENT\"}"}}
+{"type":"response_item","timestamp":4,"payload":{"type":"function_call_output","call_id":"ask_9","output":"{\"accepted\":true}"}}
+{"type":"session_meta","payload":{"id":"harbor","cli_version":"0.169.1","revision":2}}
+{"type":"event_msg","timestamp":5,"payload":{"type":"agent_message","phase":"commentary","message":"Checking"}}
+{"type":"event_msg","timestamp":6,"payload":{"type":"user_message","message":"<send_user_message_question_reply>\n[{\"questionItemId\":\"[\\\"request_user_input_async\\\",\\\"ask_9\\\",2]\",\"question\":\"Notes?\",\"answer\":\"午後\"},{\"questionItemId\":\"[\\\"request_user_input_async\\\",\\\"ask_9\\\",0]\",\"question\":\"When?\",\"answer\":\"Later\"},{\"questionItemId\":\"[\\\"request_user_input_async\\\",\\\"ask_9\\\",1]\",\"question\":\"Where?\",\"answer\":\"Desk\"}]\n</send_user_message_question_reply>"}}
+{"type":"event_msg","timestamp":7,"payload":{"type":"agent_message","phase":"final_answer","message":"Ready"}}

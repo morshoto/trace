@@ -1,0 +1,22 @@
+{
+  "key": { "provider": "codex", "id": "harbor", "revision": 2 },
+  "entries": [
+    ["goal", "context", "Plan a visit", 2, 0, 1],
+    ["prompt", "developer", "Check the dates", 3, 0, 2],
+    ["question", "assistant", "When?", 5, 0, 3],
+    ["question", "assistant", "Where?", 5, 1, 3],
+    ["question", "assistant", "Notes?", 5, 2, 3],
+    ["question", "assistant", "Continue?", 5, 3, 3],
+    ["progress", "assistant", "Checking", 8, 0, 5],
+    ["reply", "developer", "午後", 9, 0, 6],
+    ["reply", "developer", "Later", 9, 1, 6],
+    ["reply", "developer", "Desk", 9, 2, 6],
+    ["final", "assistant", "Ready", 10, 0, 7]
+  ],
+  "answers": [
+    ["choice", 1, 1],
+    ["ambiguous", null, 2],
+    ["free-text", null, 0],
+    ["pending", null, null]
+  ]
+}

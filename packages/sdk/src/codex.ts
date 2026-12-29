@@ -1,3 +1,4 @@
+import { project, type ProjectionRow } from "./projection.js";
 import type { Reader, Session, ReplayEvent, ReplayDetail } from "./ports.js";
 import { finish, record, timestamp } from "./replay.js";
 
@@ -113,6 +114,7 @@ export const codexReader: Reader = {
         events: [],
       };
       const times: (number | null)[] = [];
+      const accepted: ProjectionRow[] = [];
       const details: ReplayDetail[] = [];
       const calls = new Map<string, string>();
       const identities = new Map<string, string>();
@@ -157,6 +159,7 @@ export const codexReader: Reader = {
           supported = [null, "synthetic-1", "synthetic-2", "0.169.1"].includes(
             version,
           );
+          accepted.push({ line: i + 1, segment, raw: row, supported, child });
           if (repeatsHistory(history, lines, rows, i + 1, end))
             i += history.length;
           mirrors = semanticCounts(rows, i + 1, end);
@@ -193,6 +196,13 @@ export const codexReader: Reader = {
           identities.set(key, lines[i]);
         }
         history.push(lines[i]);
+        accepted.push({
+          line: i + 1,
+          segment,
+          raw: row,
+          supported,
+          child: child || Boolean(inherited(row)),
+        });
         const source = {
           segment,
           line: i + 1,
@@ -296,10 +306,13 @@ export const codexReader: Reader = {
         times.push(timestamp(row?.timestamp));
       }
       if (deriveRevision) session.revision = history.length + segment;
-      return {
-        ...finish(session, times),
-        ...(details.length ? { details } : {}),
-      };
+      return project(
+        {
+          ...finish(session, times),
+          ...(details.length ? { details } : {}),
+        },
+        accepted,
+      );
     } catch {
       return { ok: false, error: "malformed" };
     }
