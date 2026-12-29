@@ -2,6 +2,34 @@ import type { en } from "./en.js";
 
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  studio: "エクスポートスタジオ",
+  openStudio: "エクスポート",
+  shareFormat: "形式",
+  sharePresent: "プレゼンテーション",
+  shareSelection: "トピックを選択",
+  shareHint: "選んだトピックと質問だけが表示されます。",
+  shareDiagram: "選んだトピックだけが表示されます。質問は含まれません。",
+  sharePrivate: "非公開メモ、セッション情報、会話ログは含まれません。",
+  shareCheck: "プレビューを確認",
+  sharePreview: "エクスポートのプレビュー",
+  shareReview:
+    "機密情報が残っていないか確認してください。自動マスキングには限界があります。",
+  shareConfirm: "プレビューを承認",
+  shareRevoke: "承認を取り消す",
+  shareApproved: "この形式で承認済み",
+  shareSave: "ファイルを保存",
+  shareSaved: "ファイルを保存しました",
+  shareOpen: "プレゼンテーションを開く",
+  shareEmpty: "このセッションには対象の判断がありません。",
+  shareWait: "選択内容を確認中…",
+  shareError:
+    "選択内容を確認できませんでした。文章を確認するか、最新のトピックを再読み込みしてください。",
+  shareReload: "トピックを再読み込み",
+  shareProse: "各項目は240文字以内のプレーンテキストで入力してください。",
+  shareTopic: "トピック",
+  shareQuestion: "質問",
+  shareStart: "トピックを選び、文章を確認してから承認してください。",
+
   runHistory: "評価履歴",
   runEmpty: "評価履歴はありません。",
   runModel: "評価モデル",
