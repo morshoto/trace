@@ -1,3 +1,4 @@
+import { shareAction, type ShareClient } from "./share.js";
 import type { EvaluationClient, RunRecord } from "./evaluation.js";
 import {
   scopedDraft,
@@ -34,6 +35,7 @@ type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
   commandCounts?: ReturnType<typeof commandCounts>;
 };
 type SessionBrowser = {
+  share?: ShareClient;
   evaluation?: EvaluationClient;
   review?: LoadReview;
   briefing?: LoadBriefing;
@@ -112,6 +114,7 @@ const action = z.discriminatedUnion("type", [
   }),
 ]);
 const request = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("share"), key, action: shareAction }),
   z.strictObject({ op: z.literal("evaluation"), key, action }),
   z.strictObject({
     op: z.literal("growth"),
@@ -140,6 +143,7 @@ const request = z.discriminatedUnion("op", [
 ]);
 export type Request = z.infer<typeof request>;
 export type LocalClient = {
+  share?: ShareClient;
   evaluation?: EvaluationClient;
   skills?: import("./skills.js").LoadSkills;
   review?: LoadReview;
@@ -154,6 +158,7 @@ export type LocalClient = {
 };
 
 export interface Send {
+  (request: Extract<Request, { op: "share" }>): ReturnType<ShareClient>;
   (
     request: Extract<Request, { op: "evaluation" }>,
   ): ReturnType<EvaluationClient>;
@@ -214,6 +219,10 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const parsed = request.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid" } as const;
     const q = parsed.data;
+    if (q.op === "share")
+      return browser.share
+        ? await browser.share(q.key, q.action)
+        : ({ ok: false, error: "invalid" } as const);
     if (q.op === "evaluation") {
       if (!browser.evaluation) return { ok: false, error: "invalid" } as const;
       const result = await browser.evaluation(q.key, q.action);
