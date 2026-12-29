@@ -27,3 +27,6 @@ schema and synthetic calibration controls.
 
 See [scoring one session](scoring.md) for evidence eligibility, correction
 handling, observed-weight totals and local weight changes.
+
+See [evaluation attempts](attempts.md) for confirmation, cancellation,
+reuse, local storage and history.
