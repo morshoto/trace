@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": { "@trace-internal/sdk": ["./packages/sdk/src/index.ts"] }
+  },
+  "include": ["apps/*/src", "packages/*/src", "tests/**/*.ts"]
+}

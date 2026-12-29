@@ -4,7 +4,11 @@ import { test } from "node:test";
 
 test("workspace packages stay private", () => {
   for (const dir of [".", "apps/cli", "apps/dashboard", "packages/sdk"]) {
-    assert.equal(JSON.parse(readFileSync(dir + "/package.json")).private, true, dir);
+    assert.equal(
+      JSON.parse(readFileSync(`${dir}/package.json`)).private,
+      true,
+      dir,
+    );
   }
 });
 
