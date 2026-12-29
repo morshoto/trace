@@ -1,10 +1,17 @@
-import type { Key, Reader, SessionSearch } from "@trace-internal/sdk";
+import type {
+  Key,
+  Reader,
+  SessionSearch,
+  SessionStats,
+  StatsFilters,
+} from "@trace-internal/sdk";
 import { z } from "zod";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { privateDetail } from "../../../contracts/v2/detail.mjs";
 
 type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 type SessionBrowser = {
+  stats?: LocalClient["stats"];
   search: SessionSearch;
   inspect: (key: Key) => Promise<Result<Replay>>;
 };
@@ -26,6 +33,10 @@ const query = z.strictObject({
   limit: z.int().positive(),
 });
 const request = z.discriminatedUnion("op", [
+  z.strictObject({
+    op: z.literal("stats"),
+    filters: query.pick({ provider: true, from: true, to: true }),
+  }),
   z.strictObject({ op: z.literal("list"), cursor }),
   z.strictObject({ op: z.literal("detail"), key }),
   z.strictObject({ op: z.literal("search"), query }),
@@ -34,9 +45,13 @@ export type Request = z.infer<typeof request>;
 export type LocalClient = {
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
+  stats: (filters: StatsFilters) => Promise<Result<SessionStats>>;
 };
 
 export interface Send {
+  (
+    request: Extract<Request, { op: "stats" }>,
+  ): ReturnType<LocalClient["stats"]>;
   (
     request: Extract<Request, { op: "search" }>,
   ): ReturnType<LocalClient["search"]>;
@@ -50,6 +65,10 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const parsed = request.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid" } as const;
     const q = parsed.data;
+    if (q.op === "stats")
+      return browser.stats
+        ? await browser.stats(q.filters)
+        : ({ ok: false, error: "invalid" } as const);
     if (q.op === "search") return await browser.search(q.query);
     if (q.op === "list") {
       const page = await browser.search({

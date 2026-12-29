@@ -1,3 +1,4 @@
+import { LocalWorkspace } from "./overview.js";
 import type { LocalClient, Send } from "./bridge.js";
 import { Explorer } from "./explorer.js";
 import { demoSearch, demoDetail } from "./demo-search.js";
@@ -30,18 +31,14 @@ const host = window as Window & {
 const send = host.traceRequest;
 if (send)
   host.traceLocal = {
+    stats: (filters) => send({ op: "stats", filters }),
     search: (query) => send({ op: "search", query }),
     detail: (key) => send({ op: "detail", key }),
   };
 const local = host.traceLocal;
 createRoot(root).render(
   local ? (
-    <Shell
-      local
-      settings={<ThemePicker />}
-      explorer={<Explorer {...local} />}
-      overview={<a href="#explorer">Session Explorer</a>}
-    />
+    <LocalWorkspace client={local} />
   ) : (
     <Shell
       explorer={<DemoExplorer />}
