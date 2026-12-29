@@ -111,9 +111,11 @@ function SessionMap({
   );
 }
 export function SkillChart({
+  headingRef,
   report,
   onEvidence,
 }: {
+  headingRef?: React.Ref<HTMLHeadingElement>;
   report?: SkillReport;
   onEvidence: SkillMapProps["onEvidence"];
 }) {
@@ -135,7 +137,9 @@ export function SkillChart({
   return (
     <>
       <div className={styles.heading}>
-        <h2>{report?.profileLabel ?? profile.label}</h2>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {report?.profileLabel ?? profile.label}
+        </h2>
         <span>
           {m.skillVersion} {report?.profileVersion ?? profile.version}
         </span>

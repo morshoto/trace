@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import type {
   EvaluationClient,
@@ -34,6 +35,7 @@ export function Evaluation({
   const [redraw, setRedraw] = useState<SkillReport>();
   const [editing, edit] = useState(false);
   const [reload, refresh] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const sequence = useRef(0);
   const job = useRef<string | undefined>(undefined);
@@ -321,7 +323,11 @@ export function Evaluation({
         </form>
       )}
       {valid ? (
-        <SkillChart report={report} onEvidence={onEvidence} />
+        <SkillChart
+          headingRef={heading}
+          report={report}
+          onEvidence={onEvidence}
+        />
       ) : (
         <p role="alert">{m.skillUnavailable}</p>
       )}
@@ -329,7 +335,11 @@ export function Evaluation({
         sessionKey,
         applied,
         reports: view.reports,
-        select: update,
+        select: (item) => {
+          if (job.current || !item.report) return;
+          flushSync(() => update(item));
+          heading.current?.focus();
+        },
       })}
     </>
   );
