@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { claudeReader } from "./claude.js";
@@ -106,6 +107,7 @@ export function createSessionBrowser(cache: string, root: string) {
   const index = localIndex(cache, root);
   const files = index.checkpoints();
   const rows = latest(files);
+  const scope = digest(realpathSync(root));
   const pin = digest(files);
   const current = () => digest(index.checkpoints()) === pin;
   const search: SessionSearch = async (q) => {
@@ -117,7 +119,17 @@ export function createSessionBrowser(cache: string, root: string) {
       const cursor = (start: number) =>
         start +
         "." +
-        digest([pin, provider, from, to, limit, dateMode, keyword, start]);
+        digest([
+          scope,
+          pin,
+          provider,
+          from,
+          to,
+          limit,
+          dateMode,
+          keyword,
+          start,
+        ]);
       const start = q.cursor === undefined ? 0 : Number(q.cursor.split(".")[0]);
       if (
         q.cursor !== undefined &&
@@ -140,6 +152,8 @@ export function createSessionBrowser(cache: string, root: string) {
       );
       const need = !!(keyword || dateMode);
       const found = load(root, files, need ? candidates : []);
+      const incomplete = need && found.size !== candidates.length;
+      if (incomplete && start) return { ok: false, error: "stale" };
       const matches = candidates.filter((r) => {
         if (!need) return true;
         const item = found.get(identity(r));
@@ -163,10 +177,13 @@ export function createSessionBrowser(cache: string, root: string) {
         ok: true,
         value: {
           items: matches.slice(start, start + limit).map((r) => ({ ...r })),
-          cursor: start + limit < matches.length ? cursor(start + limit) : null,
+          cursor:
+            !incomplete && start + limit < matches.length
+              ? cursor(start + limit)
+              : null,
           partial:
-            files.some((f) => f.partial) ||
-            (need && found.size !== candidates.length),
+            files.some((f) => f.partial || f.fingerprint !== f.complete) ||
+            incomplete,
         },
       };
     } catch {
