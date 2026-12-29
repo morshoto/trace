@@ -48,6 +48,13 @@ async function show(page) {
 test("a separate offline context contains only the approved prose until revoked", async (t) => {
   const { page } = await prepare(t);
   const shared = await show(page);
+  await shared.setViewportSize({ width: 2326, height: 1300 });
+  await shared.evaluate(() => document.fonts.ready);
+  const bounds = await shared.locator("article").boundingBox();
+  assert.ok(
+    Math.abs(bounds.y + bounds.height / 2 - 650) < 100,
+    "center a single short topic on wide screens",
+  );
   assert.equal(await shared.opener(), null);
   assert.equal(await shared.goBack(), null);
   assert.equal(await shared.locator("nav,a,input,textarea,button").count(), 0);
