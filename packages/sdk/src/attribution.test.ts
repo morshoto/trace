@@ -285,3 +285,46 @@ test("old author projections require sync and same-key provenance loss invalidat
   expect(next.decisions).toMatchObject([{ status: "pending", responses: [] }]);
   expect(readFileSync(file, "utf8")).toBe(changed);
 });
+
+test("content metadata must agree on every block and cannot expose hidden material", () => {
+  const input = rows(),
+    prompt = input[1].payload;
+  prompt.content.push({ type: "input_text", text: "候補" });
+  const meta = prompt[marker];
+  meta.content_item_metadata.push({ provenance: { type: "user" } });
+  meta.content_item_kinds.push("user.text");
+  expect(replay(input).events[0]).toMatchObject({
+    kind: "prompt",
+    text: "Choose one color.\n候補",
+  });
+  meta.content_item_metadata[1].provenance.type = "developer_instructions";
+  prompt.content[1].text = "OMIT_PRIVATE";
+  const mixed = replay(input);
+  expect(mixed.events[0].role).not.toBe("developer");
+  expect(JSON.stringify(mixed)).not.toContain("OMIT_PRIVATE");
+  for (const phase of ["analysis", "reasoning", "hidden"]) {
+    const other = rows();
+    other[1].payload.phase = phase;
+    other[1].payload.content[0].text = "OMIT_HIDDEN";
+    expect(JSON.stringify(replay(other))).not.toContain("OMIT_HIDDEN");
+  }
+});
+test("a child marker cannot borrow the main actor's attribution or cancel their transport", () => {
+  for (const marker of [
+    { agent_id: "child" },
+    { is_meta: true },
+    { source: "subagent" },
+  ]) {
+    const input = rows();
+    const child = { ...semantic(input[5]), ...marker };
+    const log = replay([...input, child]);
+    expect(matchReplies(log)).toMatchObject([
+      { status: "choice", reply: { event: "line6" } },
+    ]);
+    const isolated = rows();
+    Object.assign(isolated[5].payload, marker);
+    expect(matchReplies(replay(isolated))).toMatchObject([
+      { status: "pending" },
+    ]);
+  }
+});
