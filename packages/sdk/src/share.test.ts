@@ -220,13 +220,13 @@ test("mask segmented credential prefixes before private listing and direct edits
   const { save, choices, preview } = setup();
   const demo = "a".repeat(20);
   for (const secret of [
-    "sk-proj-" + demo,
-    "sk-svcacct-" + demo,
-    "sk-ant-api03-" + demo,
-    "sk-live-" + demo,
-    "sk_test_" + demo,
-    "xoxb-" + demo,
-    "Bearer " + demo,
+    `sk-proj-${demo}`,
+    `sk-svcacct-${demo}`,
+    `sk-ant-api03-${demo}`,
+    `sk-live-${demo}`,
+    `sk_test_${demo}`,
+    `xoxb-${demo}`,
+    `Bearer ${demo}`,
     ".env.local",
     "資料／内部",
     "a".repeat(64),
