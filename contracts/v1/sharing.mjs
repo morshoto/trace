@@ -67,6 +67,11 @@ function prepare(input, draft) {
   return { preview, digest };
 }
 
+export function preview(review, draft) {
+  const { items } = prepare(review, draft).preview;
+  return { status: "draft", items };
+}
+
 // Invoke only in response to explicit approval of the private preview.
 export function approve(review, draft) {
   return { version: 1, approved: true, digest: prepare(review, draft).digest };
