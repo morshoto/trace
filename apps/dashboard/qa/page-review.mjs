@@ -114,7 +114,10 @@ async function review() {
             await page.locator(".theme select").selectOption(theme);
           const proof = await pageProof(page);
           if (width === 2326)
-            assert.ok(proof.frameWidth > width * 0.55, "wide dashboard content");
+            assert.ok(
+              proof.frameWidth > width * 0.55,
+              "wide dashboard content",
+            );
 
           if (width === 360 && name.includes("long-labels")) {
             const label = page.locator("main li strong").first();
@@ -228,6 +231,10 @@ async function review() {
             await page.locator("main").innerText(),
             /[ぁ-んァ-ヶ一-龠]/,
           );
+        }
+        if (indexed) {
+          const id = "pages-overview--extended-range";
+          await capture(storyUrl(id), id, "main .plot button:last-child:focus");
         }
         await context.close();
         assert.deepEqual(unexpected, []);

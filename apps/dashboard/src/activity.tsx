@@ -153,10 +153,28 @@ export function ActivityChart({
                 aria-pressed={open ? undefined : active[0] === date}
                 onClick={() => (open ?? select)(date)}
               >
-                <span className="bar" style={{ height: `${(n / peak) * 75}%` }}>
-                  <span>{n}</span>
-                </span>
-                <span className="date">{stats ? date : date.slice(-2)}</span>
+                {stats ? (
+                  <>
+                    <span className="date">{date}</span>
+                    <span
+                      className="bar"
+                      style={{
+                        width: n ? "max(2px, " + (n / peak) * 100 + "%)" : "0",
+                      }}
+                    />
+                    <span className="value">{n}</span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="bar"
+                      style={{ height: `${(n / peak) * 75}%` }}
+                    >
+                      <span>{n}</span>
+                    </span>
+                    <span className="date">{date.slice(-2)}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
