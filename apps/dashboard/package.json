@@ -18,6 +18,7 @@
     "directory-activity": "node --test qa/directory-activity.mjs",
     "facet-preview": "node --test qa/facet-preview.mjs qa/session-summary.mjs",
     "locale": "node --test qa/locale.mjs",
+    "presentation": "node --test qa/presentation.mjs",
     "evidence": "node --test qa/evidence.mjs",
     "goals": "node --test qa/goals.mjs",
     "studio": "node --test qa/studio.mjs",

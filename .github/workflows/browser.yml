@@ -61,6 +61,7 @@ jobs:
       - run: sh tests/browser-suite.sh skills 2
       - run: sh tests/browser-suite.sh evaluation 3
       - run: sh tests/browser-suite.sh rehearsal 3
+      - run: sh tests/browser-suite.sh presentation 4
       - run: sh tests/browser-suite.sh evidence 2
       - run: sh tests/browser-suite.sh goals 1
       - run: sh tests/browser-suite.sh directory-activity 3
