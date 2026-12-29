@@ -42,6 +42,7 @@ export const ja = {
     confirmed: "成功を確認",
     failed: "失敗",
   },
+  executionKind: { shell: "シェル", mcp: "MCP", wrapper: "ラッパー" },
   summaryModels: "モデルとスキル参照",
   summaryModel: "モデル",
   summarySkills: "スキル参照",
