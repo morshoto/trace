@@ -112,9 +112,7 @@ function main(args: string[]): number {
     }
     return 0;
   } catch {
-    console.error(
-      "Local index failed. Check directories and rebuild with sync.",
-    );
+    console.error("Local index failed. Check inputs or use a separate cache.");
     return 1;
   }
 }
