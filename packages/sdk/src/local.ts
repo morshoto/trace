@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
+  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -35,7 +36,15 @@ export function localIndex(
   beforeCommit?: () => void,
 ): SessionIndex {
   if (!cache || !source) throw Error("missing");
-  const root = realpathSync(source);
+  const path = resolve(source);
+  const root = realpathSync(path);
+  const expected =
+    process.platform === "darwin"
+      ? path.replace(/^\/(var|tmp)(?=\/|$)/, "/private/$1")
+      : path;
+  if (root !== expected || lstatSync(path).isSymbolicLink())
+    throw Error("unsafe");
+  const binding = createHash("sha256").update(root).digest("hex");
   const absolute = resolve(cache);
   const parent = realpathSync(dirname(absolute));
   const dir = join(parent, basename(absolute));
@@ -57,32 +66,50 @@ export function localIndex(
     !lstatSync(root).isDirectory()
   )
     throw Error("unsafe");
+  function readSnapshot() {
+    if (!check()) return;
+    const bytes = readFileSync(file, "utf8");
+    let data;
+    try {
+      data = JSON.parse(bytes);
+    } catch {
+      // Only explicit replacement may recover unreadable JSON.
+      return null;
+    }
+    if (data?.binding !== undefined && data.binding !== binding)
+      throw Error("source mismatch");
+    return data;
+  }
+  function encode(rows: SessionRow[]) {
+    return JSON.stringify({ version: 2, binding, rows });
+  }
   return {
     list() {
-      if (!check()) return [];
-      const data = JSON.parse(readFileSync(file, "utf8"));
-      if (data?.version !== 1 || !Array.isArray(data.rows))
+      const data = readSnapshot();
+      if (data === undefined) return [];
+      if (data?.version !== 2 || !Array.isArray(data.rows))
         throw Error("invalid cache");
       data.rows.forEach(validate);
       const rows = snapshot(data.rows);
-      if (JSON.stringify({ version: 1, rows }) !== JSON.stringify(data))
-        throw Error("invalid cache");
+      if (encode(rows) !== JSON.stringify(data)) throw Error("invalid cache");
       return rows;
     },
     replace(input) {
       input.forEach(validate);
       const rows = snapshot(input);
-      check();
+      readSnapshot();
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       const temporary = join(dir, randomUUID() + ".tmp");
       try {
-        writeFileSync(temporary, JSON.stringify({ version: 1, rows }), {
+        writeFileSync(temporary, encode(rows), {
           mode: 0o600,
           flag: "wx",
           flush: true,
         });
         beforeCommit?.();
-        renameSync(temporary, file);
+        // Recheck after staging. Claim a new cache without clobbering a concurrent creator.
+        if (readSnapshot() === undefined) linkSync(temporary, file);
+        else renameSync(temporary, file);
       } finally {
         rmSync(temporary, { force: true });
       }
