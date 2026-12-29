@@ -419,3 +419,18 @@ function evidence(missing: boolean): Story {
 }
 export const EvidenceReply = evidence(false);
 export const MissingEvidence = evidence(true);
+
+export const ExportEntry: Story = {
+  ...ToolResult,
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /shared/ }),
+    );
+    const trigger = await canvas.findByRole("button", {
+      name: /^Export$|^エクスポート$/,
+    });
+    await expect(trigger).toBeVisible();
+    trigger.focus();
+    await expect(trigger).toHaveFocus();
+  },
+};

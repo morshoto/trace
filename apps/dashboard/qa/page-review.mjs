@@ -69,6 +69,22 @@ async function review() {
     const report = [];
     const indexed = process.argv.includes("--indexed");
     const workspaces = [];
+    if (process.argv.includes("--studio")) {
+      const { decisionFixture } = await import("./decision-fixture.mjs");
+      const { page } = await decisionFixture({
+        after: (fn) => cleanups.unshift(fn),
+      });
+      for (const variant of [
+        "default",
+        "redacted",
+        "approved",
+        "mermaid",
+        "overview",
+        "explorer",
+        "growth",
+      ])
+        workspaces.push({ state: "studio", page, variant });
+    }
     if (process.argv.includes("--growth")) {
       const { evaluationSession } = await import("./evaluation-fixture.mjs");
       const { page } = await evaluationSession({
@@ -229,7 +245,11 @@ async function review() {
             await page.locator(".language select").selectOption(language);
             await page.evaluate(() => window.scrollTo(0, 0));
           }
-          if (name.startsWith("pages-growth--")) {
+          if (
+            name.startsWith("pages-growth--") ||
+            name.startsWith("pages-exportstudio--") ||
+            name.includes("--export-entry-")
+          ) {
             await page.waitForFunction(
               (id) =>
                 window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyFinished")?.[0]
@@ -317,6 +337,101 @@ async function review() {
               identical: png.equals(story.png),
               ...proof,
             });
+          }
+          if (state === "studio") {
+            const owner = ["overview", "explorer", "growth"].includes(variant);
+            if (owner) {
+              const { replayExample } = await import("./replay-example.ts");
+              const { example } = await import("./growth-example.ts");
+              const search = await replayExample.search({ limit: 1 });
+              const stats = await replayExample.stats({});
+              const detail = await replayExample.detail({
+                provider: "claude",
+                id: "shared",
+                revision: 5,
+              });
+              await live.evaluate(
+                (data) => {
+                  const local = window.traceLocal;
+                  for (const [key, value] of Object.entries(data))
+                    local[key] = async () => value;
+                },
+                {
+                  search,
+                  stats,
+                  detail,
+                  growth: { ok: true, value: example({ period: "week" }) },
+                },
+              );
+              if (variant === "overview")
+                await live.locator('nav a[href="#explorer"]').click();
+              await live.locator('nav a[href="#' + variant + '"]').click();
+              await live
+                .getByRole("button", { name: /shared/ })
+                .first()
+                .click();
+            } else {
+              await live.locator('nav a[href="#explorer"]').click();
+              await live
+                .getByRole("button", { name: /harbor/ })
+                .first()
+                .click();
+            }
+            const trigger = live.getByRole("button", {
+              name: /^Export$|^エクスポート$/,
+            });
+            await trigger.waitFor();
+            if (!owner) {
+              await trigger.click();
+              const first = live.getByRole("checkbox").first();
+              await first.waitFor();
+              if (variant !== "default") {
+                await first.check();
+                if (variant === "redacted")
+                  await live
+                    .getByRole("textbox")
+                    .first()
+                    .fill("Bearer SYNTHETIC");
+                if (variant === "mermaid")
+                  await live
+                    .getByRole("combobox", { name: /^Format$|^形式$/ })
+                    .selectOption("mermaid");
+                await live
+                  .getByRole("button", {
+                    name: /^Review preview$|^プレビューを確認$/,
+                  })
+                  .click();
+                const approve = live.getByRole("button", {
+                  name: /^Approve preview$|^プレビューを承認$/,
+                });
+                await approve.waitFor();
+                if (variant === "approved") {
+                  await approve.click();
+                  await live
+                    .getByRole("button", {
+                      name: /Revoke approval|承認を取り消す/,
+                    })
+                    .waitFor();
+                }
+              }
+            }
+            await live.evaluate(() => window.scrollTo(0, 0));
+            const id = owner
+              ? "pages-" +
+                (variant === "explorer" ? "sessionexplorer" : variant) +
+                "--export-entry"
+              : "pages-exportstudio--" + variant;
+            await pair(
+              owner ? variant : "studio",
+              id,
+              owner ? "main .timeline article" : 'main input[type="checkbox"]',
+            );
+            assert.equal(
+              await page.locator("main").innerText(),
+              await live.locator("main").innerText(),
+              id,
+            );
+            continue;
           }
           if (state === "growth") {
             const { example, emptyExample, separated, flat } = await import(
