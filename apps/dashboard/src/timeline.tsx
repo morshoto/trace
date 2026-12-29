@@ -1,5 +1,8 @@
 import { useLocale } from "./locale.js";
 import type {
+  Answer,
+  LogEvent,
+  EvidenceSpan,
   Activity,
   Key,
   ReplayEvent,
@@ -12,6 +15,7 @@ import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
 
 type Replay = {
+  answers?: Answer[];
   commandCounts?: ReturnType<
     typeof import("@trace-internal/sdk").commandCounts
   >;
@@ -41,6 +45,8 @@ export function matches(key: Key, value: Replay) {
 }
 
 type DetailProps = {
+  target?: EvidenceSpan;
+  onTarget?: (found: boolean) => void;
   sessionKey: Key;
   detail: Detail;
   close: () => void;
@@ -52,7 +58,14 @@ export function SessionDetail(props: DetailProps) {
     <ScopedDetail key={JSON.stringify([provider, id, revision])} {...props} />
   );
 }
-function ScopedDetail({ onDirectory, sessionKey, detail, close }: DetailProps) {
+function ScopedDetail({
+  target,
+  onTarget,
+  onDirectory,
+  sessionKey,
+  detail,
+  close,
+}: DetailProps) {
   const { m } = useLocale();
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
   const [source, bind] = useState(() => detail);
@@ -119,7 +132,7 @@ function ScopedDetail({ onDirectory, sessionKey, detail, close }: DetailProps) {
       ) : state === "failed" ? (
         <p role="alert">{m.sessionUnavailable}</p>
       ) : state.session.events.length ? (
-        <Timeline replay={state} />
+        <Timeline replay={state} target={target} onTarget={onTarget} />
       ) : (
         <output>{m.noEvents}</output>
       )}
@@ -187,23 +200,114 @@ function content(event: ReplayEvent) {
       : event.output;
 }
 
-const height = 96;
-function Timeline({ replay }: { replay: Replay }) {
+import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
+
+const identity = (e: { event: string; item: number }) => e.event + ":" + e.item;
+function displayRows(replay: Replay) {
+  const links = linkEvents(replay);
+  const items = new Map<string, LogEvent[]>();
+  for (const e of replay.log?.events ?? []) {
+    const values = items.get(e.event) ?? [];
+    values.push(e);
+    items.set(e.event, values);
+  }
+  const answers = new Map<string, Answer>();
+  for (const a of replay.answers ?? []) {
+    answers.set(identity(a.question), a);
+    if (a.reply) answers.set(identity(a.reply), a);
+  }
+  let previous: LogEvent | undefined,
+    group = -1;
+  const groups = new Map<number, number>();
+  const rows = links.rows.map((row, i) => {
+    const contents = items.get(row.event.id) ?? [];
+    const first = contents[0];
+    const progress = contents.length === 1 && first.kind === "progress";
+    if (progress) {
+      if (
+        previous?.kind !== "progress" ||
+        previous.agent !== first.agent ||
+        previous.order + 1 !== first.order ||
+        previous.source.segment !== first.source.segment
+      )
+        group = i;
+      groups.set(group, (groups.get(group) ?? 0) + 1);
+    }
+    previous = first;
+    return { ...row, contents, group: progress ? group : null };
+  });
+  const lookup = new Map(rows.map((r, i) => [r.event.id, i]));
+  return { ...links, rows, groups, answers, lookup };
+}
+type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
+  replay: Replay;
+};
+function Timeline({ replay, target, onTarget }: TimelineProps) {
   const { m, number, value } = useLocale();
+  const {
+    rows,
+    groups,
+    answers,
+    lookup,
+    pairs,
+    firstChild,
+    previousSibling,
+    nextSibling,
+  } = useMemo(() => displayRows(replay), [replay]);
   function describe(label: string) {
     return label === "gap" || label === "toolCall" || label === "toolResult"
       ? m[label]
       : value(label);
   }
-  const { rows, pairs, firstChild, previousSibling, nextSibling } = useMemo(
-    () => linkEvents(replay),
-    [replay],
-  );
-  const [index, select] = useState(0);
+  const phases = {
+    goal: m.logGoal,
+    prompt: m.logPrompt,
+    question: m.logQuestion,
+    reply: m.logReply,
+    progress: m.logProgress,
+    final: m.logFinal,
+  };
+  const statuses = {
+    pending: m.logPending,
+    choice: m.logChoice,
+    ambiguous: m.logAmbiguous,
+    "free-text": m.logFree,
+  };
+  const [index, select] = useState(0),
+    [item, selectItem] = useState(0);
   const [top, setTop] = useState(0);
+  const [folded, fold] = useState<Set<number>>(
+    () => new Set([...groups].filter(([, n]) => n > 1).map(([i]) => i)),
+  );
+  const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
-  const active = useRef<HTMLButtonElement>(null);
-  const pending = useRef(false);
+  const pending = useRef<{ index: number; item: number } | null>(null);
+  const [sizes, resize] = useState(new Map<number, number>());
+  const layout = useMemo(() => {
+    const offsets: number[] = [],
+      shown: number[] = [];
+    let total = 0;
+    for (const [i, row] of rows.entries()) {
+      offsets.push(total);
+      if (row.group !== null && row.group !== i && folded.has(row.group))
+        continue;
+      shown.push(i);
+      total += sizes.get(i) ?? 96;
+    }
+    return { total, offsets, shown };
+  }, [folded, rows, sizes]);
+  const { shown, offsets, total } = layout;
+  let lo = 0,
+    hi = shown.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (offsets[shown[mid]] < top) lo = mid + 1;
+    else hi = mid;
+  }
+  const start = Math.max(0, Math.min(lo - 1, shown.length - 11));
+  const visible = shown.slice(start, start + 11);
+  if (!visible.includes(index)) visible.push(index);
+  visible.sort((a, b) => a - b);
   const current = rows[index];
   const { event, parent, parentUuid } = current;
   const pair = pairs.get(index);
@@ -214,40 +318,193 @@ function Timeline({ replay }: { replay: Replay }) {
     ["nextSibling", nextSibling.get(index)],
     [pair !== undefined && pair < index ? "goCall" : "goResult", pair],
   ] as const;
-  const start = Math.max(0, Math.floor(top / height) - 3);
-  // Pin the selected button so scrolling cannot unmount keyboard focus.
-  const visible = Array.from(
-    { length: Math.min(14, rows.length - start) },
-    (_, j) => start + j,
+  const jumps = useMemo(
+    () =>
+      rows.flatMap((row, i) =>
+        row.contents.flatMap((e) =>
+          e.kind === "prompt" ||
+          e.kind === "goal" ||
+          e.kind === "question" ||
+          e.kind === "reply" ||
+          e.kind === "final"
+            ? [{ i, e }]
+            : [],
+        ),
+      ),
+    [rows],
   );
-  if (index < start) visible.unshift(index);
-  else if (index >= start + visible.length) visible.push(index);
-  function jump(i: number) {
-    const box = viewport.current;
-    if (!box || !rows[i]) return;
-    const y = i * height;
-    if (y < box.scrollTop || y + height > box.scrollTop + box.clientHeight)
-      box.scrollTop = Math.max(0, y - (box.clientHeight - height) / 2);
-    setTop(box.scrollTop);
-    if (index === i && active.current) {
-      active.current.focus();
-      return;
-    }
-    pending.current = true;
+  function jump(i: number, part = 0, full = false) {
+    const row = rows[i];
+    if (!row) return;
+    const g = row.group;
+    if (g !== null)
+      fold((s) => {
+        if (!s.has(g)) return s;
+        const n = new Set(s);
+        n.delete(g);
+        return n;
+      });
+    if (full) expand((s) => new Set(s).add(row.event.id + ":" + part));
+    pending.current = { index: i, item: part };
     select(i);
-  }
-  useLayoutEffect(() => {
-    if (pending.current && active.current) {
-      active.current.focus();
-      pending.current = false;
+    selectItem(part);
+    setTop(offsets[i]);
+    if (
+      i === index &&
+      item === part &&
+      !full &&
+      (g === null || !folded.has(g))
+    ) {
+      pending.current = null;
+      viewport.current
+        ?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+        ?.focus();
     }
+  }
+  const move = useRef(jump);
+  move.current = jump;
+  useLayoutEffect(() => {
+    if (!target) return;
+    const { session } = replay;
+    const i = lookup.get(target.event),
+      entry =
+        i === undefined
+          ? undefined
+          : rows[i].contents.find(
+              (e) => e.item === target.item && e.agent === target.agent,
+            );
+    const text =
+      target.option === null
+        ? entry?.text
+        : entry?.kind === "question"
+          ? entry.options[target.option]
+          : undefined;
+    const valid =
+      target.version === 3 &&
+      target.id === session.id &&
+      target.provider === session.provider &&
+      target.revision === session.revision &&
+      text !== undefined &&
+      Number.isInteger(target.start) &&
+      Number.isInteger(target.end) &&
+      target.start >= 0 &&
+      target.end > target.start &&
+      target.end <= text.length &&
+      !/\p{Surrogate}/u.test(text.slice(target.start, target.end));
+    if (valid && i !== undefined) move.current(i, target.item, true);
+    onTarget?.(valid);
+  }, [target, replay, lookup, rows, onTarget]);
+  useLayoutEffect(() => {
+    const box = viewport.current;
+    if (!box) return;
+    if (pending.current?.index === index && pending.current.item === item) {
+      const button = box.querySelector<HTMLButtonElement>(
+        '[aria-pressed="true"]',
+      );
+      if (button) {
+        pending.current = null;
+        const y =
+          button.getBoundingClientRect().top -
+          box.getBoundingClientRect().top +
+          box.scrollTop;
+        if (
+          y < box.scrollTop ||
+          y + button.offsetHeight > box.scrollTop + box.clientHeight
+        )
+          box.scrollTop = Math.max(0, y - 12);
+        button.focus({ preventScroll: true });
+        setTop(box.scrollTop);
+      }
+    }
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const changes = new Map<number, number>();
+      let shift = 0;
+      for (const { target: node } of entries) {
+        const i = Number(node.getAttribute("data-position")),
+          h = Math.ceil(node.getBoundingClientRect().height);
+        const old = sizes.get(i) ?? 96;
+        if (!h || old === h) continue;
+        changes.set(i, h);
+        if (offsets[i] + old <= box.scrollTop) shift += h - old;
+      }
+      if (changes.size) {
+        resize((prev) => new Map([...prev, ...changes]));
+        if (shift) {
+          box.scrollTop += shift;
+          setTop(box.scrollTop);
+        }
+      }
+    });
+    for (const node of box.querySelectorAll("[data-position]"))
+      observer.observe(node);
+    return () => observer.disconnect();
   });
+  function toggle(group: number) {
+    const next = new Set(folded);
+    if (next.has(group)) next.delete(group);
+    else {
+      next.add(group);
+      if (current.group === group) {
+        select(group);
+        selectItem(0);
+      }
+    }
+    fold(next);
+  }
+  const selected = current.contents.find((e) => e.item === item);
+  const body = (entry: LogEvent | undefined, raw: ReplayEvent) =>
+    entry?.kind === "gap" && entry.text === "omitted"
+      ? m.gap
+      : entry && entry.kind !== "tool" && entry.kind !== "gap"
+        ? entry.text
+        : content(raw);
   return (
     <>
+      {replay.log && rows[0].contents[0]?.kind === "gap" && (
+        <p>{m.logMissing}</p>
+      )}
       <div className="jump">
         <h3>
-          {number(rows.length)} {m.timelineCount}
+          {number(rows.length)} {m.timelineCount(rows.length)}
         </h3>
+        {groups.size > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              if (folded.size) fold(new Set());
+              else {
+                fold(new Set(groups.keys()));
+                if (current.group !== null) {
+                  select(current.group);
+                  selectItem(0);
+                }
+              }
+            }}
+          >
+            {folded.size ? m.logShowAll : m.logHideAll}
+          </button>
+        )}
+        {jumps.length > 0 && (
+          <select
+            className={styles.jumpSelect}
+            aria-label={m.logJump}
+            value=""
+            onChange={(e) => {
+              const next = jumps[Number(e.target.value)];
+              if (e.target.value && next) jump(next.i, next.e.item, true);
+            }}
+          >
+            <option value="">{m.logJump}</option>
+            {jumps.map(({ i, e }, n) => (
+              <option value={n} key={identity(e)}>
+                {i + 1} ·{" "}
+                {e.kind in phases ? phases[e.kind as keyof typeof phases] : ""}{" "}
+                · {e.text.slice(0, 48)}
+              </option>
+            ))}
+          </select>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -268,46 +525,178 @@ function Timeline({ replay }: { replay: Replay }) {
         </form>
       </div>
       <div
-        className="viewport"
+        className={"viewport " + styles.reading}
         ref={viewport}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       >
-        <ol aria-label={m.timeline} style={{ height: rows.length * height }}>
+        <ol aria-label={m.timeline} style={{ height: total }}>
           {visible.map((i) => {
-            const { event: row, label, stamp } = rows[i];
+            const row = rows[i],
+              g = row.group;
             return (
               <li
-                key={row.id}
-                style={{ top: i * height, height }}
+                key={row.event.id}
+                data-position={i}
+                style={{ top: offsets[i] }}
                 aria-posinset={i + 1}
                 aria-setsize={rows.length}
               >
-                <button
-                  type="button"
-                  ref={i === index ? active : undefined}
-                  data-event={row.id}
-                  tabIndex={i === index ? 0 : -1}
-                  aria-pressed={i === index}
-                  onClick={() => jump(i)}
-                  onKeyDown={(e) => {
-                    const target = {
-                      ArrowDown: i + 1,
-                      ArrowUp: i - 1,
-                      Home: 0,
-                      End: rows.length - 1,
-                    }[e.key];
-                    if (target !== undefined) {
-                      e.preventDefault();
-                      jump(target);
-                    }
-                  }}
-                >
-                  <strong>
-                    {i + 1} · {describe(label)}
-                  </strong>
-                  <span>{stamp ?? m.unknownDate}</span>
-                  <span>{content(row)}</span>
-                </button>
+                {g === i && (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    aria-expanded={!folded.has(i)}
+                    onClick={() => toggle(i)}
+                  >
+                    {folded.has(i) ? m.logShow : m.logHide} · {groups.get(i)}
+                  </button>
+                )}
+                {(row.contents.length ? row.contents : [undefined]).map(
+                  (entry) => {
+                    const part = entry?.item ?? 0;
+                    const k = row.event.id + ":" + part;
+                    const text = body(entry, row.event);
+                    const collapsed = g !== null && folded.has(g);
+                    const long = text.length > 420;
+                    const answer = answers.get(k);
+                    const linked =
+                      entry?.kind === "question"
+                        ? answer?.reply
+                        : entry?.kind === "reply"
+                          ? answer?.question
+                          : null;
+                    const phase =
+                      entry && entry.kind in phases
+                        ? phases[entry.kind as keyof typeof phases]
+                        : null;
+                    const active = i === index && part === item;
+                    return (
+                      <div key={k}>
+                        <button
+                          type="button"
+                          data-event={row.event.id}
+                          data-item={part}
+                          className={styles.message}
+                          tabIndex={active ? 0 : -1}
+                          aria-pressed={active}
+                          onClick={() => jump(i, part)}
+                          onKeyDown={(e) => {
+                            const pos = shown.indexOf(i);
+                            if (
+                              e.key === "ArrowDown" &&
+                              part + 1 < row.contents.length
+                            ) {
+                              e.preventDefault();
+                              jump(i, part + 1);
+                              return;
+                            }
+                            if (e.key === "ArrowUp" && part > 0) {
+                              e.preventDefault();
+                              jump(i, part - 1);
+                              return;
+                            }
+                            const dest = {
+                              ArrowDown: shown[pos + 1],
+                              ArrowUp: shown[pos - 1],
+                              Home: 0,
+                              End: shown.at(-1),
+                            }[e.key];
+                            if (dest !== undefined) {
+                              e.preventDefault();
+                              jump(
+                                dest,
+                                e.key === "ArrowUp" || e.key === "End"
+                                  ? (rows[dest].contents.at(-1)?.item ?? 0)
+                                  : 0,
+                              );
+                            }
+                          }}
+                        >
+                          <strong>
+                            {i + 1} ·{" "}
+                            {phase && entry
+                              ? value(entry.role) + " · " + phase
+                              : describe(row.label)}
+                          </strong>
+                          <span>{row.stamp ?? m.unknownDate}</span>
+                          {!collapsed && (
+                            <span className={styles.prose}>
+                              {long && !expanded.has(k)
+                                ? text.slice(0, 420) + "…"
+                                : text}
+                            </span>
+                          )}
+                          {!collapsed && entry?.kind === "question" && (
+                            <>
+                              {entry.header && <small>{entry.header}</small>}
+                              {entry.options.map((option, n) => {
+                                const chosen =
+                                  answer?.status === "choice" &&
+                                  answer.selected === n;
+                                return (
+                                  <span
+                                    key={JSON.stringify([
+                                      entry.event,
+                                      entry.item,
+                                      n,
+                                    ])}
+                                    data-chosen={chosen}
+                                    className={styles.option}
+                                  >
+                                    {chosen ? "✓ " : ""}
+                                    {option}
+                                    {entry.descriptions?.[n] && (
+                                      <small>{entry.descriptions[n]}</small>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                              <small>
+                                {answer
+                                  ? statuses[answer.status]
+                                  : m.logPending}
+                              </small>
+                            </>
+                          )}
+                          {entry?.kind === "reply" && !linked && (
+                            <small>{m.logUnlinked}</small>
+                          )}
+                        </button>
+                        {long && !collapsed && (
+                          <button
+                            className={styles.action}
+                            type="button"
+                            aria-expanded={expanded.has(k)}
+                            onClick={() =>
+                              expand((s) => {
+                                const copy = new Set(s);
+                                if (!copy.delete(k)) copy.add(k);
+                                return copy;
+                              })
+                            }
+                          >
+                            {expanded.has(k) ? m.logLess : m.logMore}
+                          </button>
+                        )}
+                        {linked && (
+                          <button
+                            type="button"
+                            className={styles.action}
+                            onClick={() => {
+                              const dest = lookup.get(linked.event);
+                              if (dest !== undefined)
+                                jump(dest, linked.item, true);
+                            }}
+                          >
+                            {entry?.kind === "reply"
+                              ? m.logOriginal
+                              : m.logResponded}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  },
+                )}
               </li>
             );
           })}
@@ -323,16 +712,16 @@ function Timeline({ replay }: { replay: Replay }) {
         <p>
           {m.segment} {event.source.segment} · {m.line} {event.source.line}
           {event.source.block !== undefined &&
-            ` · ${m.block} ${event.source.block}`}
-          {event.kind === "tool" && ` · ${m.callId} ${event.callId}`}
-          {event.source.agent && ` · ${m.agent} ${event.source.agent}`}
-          {parentUuid && ` · ${m.parent} ${parentUuid}`}
+            " · " + m.block + " " + event.source.block}
+          {event.kind === "tool" && " · " + m.callId + " " + event.callId}
+          {event.source.agent && " · " + m.agent + " " + event.source.agent}
+          {parentUuid && " · " + m.parent + " " + parentUuid}
         </p>
-        <p className="event-content">{content(event)}</p>
+        <p className="event-content">{body(selected, event)}</p>
         {links.map(
-          ([label, target]) =>
-            target !== undefined && (
-              <button key={label} type="button" onClick={() => jump(target)}>
+          ([label, dest]) =>
+            dest !== undefined && (
+              <button key={label} type="button" onClick={() => jump(dest)}>
                 {m[label]}
               </button>
             ),

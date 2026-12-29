@@ -189,3 +189,67 @@ test("foreign revisions never expose detail", async () => {
     "dist/qa",
   );
 });
+
+import { fixture } from "./overview-fixture.mjs";
+import { copyFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { openDashboard } from "../dist/launcher.js";
+
+test("keyboard returns through delayed replies without skipping a sibling", async (t) => {
+  const { root, cache, close } = await fixture(t, true);
+  await close();
+  copyFileSync(
+    new URL("../../../fixtures/synthetic/v3/codex-log.jsonl", import.meta.url),
+    join(root, "codex-harbor.jsonl"),
+  );
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url)),
+      "sync",
+      "--root",
+      root,
+      "--cache",
+      cache,
+      "--json",
+    ],
+    { env: { HOME: cache } },
+  );
+  const view = await openDashboard(cache, root, true);
+  t.after(() => view.close());
+  const { page } = view;
+  page.setDefaultTimeout(5000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole("button", { name: /harbor/ }).click();
+  await page
+    .getByRole("combobox", { name: "Jump to exchange" })
+    .selectOption("9");
+  const active = page.locator("[data-event]:focus");
+  assert.match(await active.innerText(), /Ready/);
+  assert.ok(
+    await page
+      .locator(".viewport")
+      .evaluate((n) => n.clientHeight >= innerHeight * 0.6),
+  );
+  await page.waitForFunction(
+    () => document.querySelector(".viewport").scrollTop > 0,
+  );
+  assert.equal(await page.locator("[data-position]").count(), 7);
+  await page.keyboard.press("ArrowUp");
+  assert.match(await active.innerText(), /Desk/);
+  await page.keyboard.press("ArrowUp");
+  assert.match(await active.innerText(), /Later/);
+  await active
+    .locator("..")
+    .getByRole("button", { name: "Original question" })
+    .click();
+  assert.match(await active.innerText(), /When\?/);
+  assert.equal(await page.locator("[data-chosen=true]").count(), 1);
+  assert.match(await page.locator('[data-event="line6"]').innerText(), /Gap/);
+  assert.doesNotMatch(
+    await page.locator("main").innerText(),
+    /OMIT_|accepted|send_user_message/,
+  );
+});

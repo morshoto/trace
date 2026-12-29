@@ -317,3 +317,31 @@ test("a recent session breadcrumb opens its opaque project with the active range
     scroll.mockRestore();
   }
 });
+
+import { exchange } from "../../../qa/exchange-example.js";
+test("goal-only recent sessions keep context distinct from developer actions", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    render(
+      <Overview
+        indexed={{
+          ...exchange("goal"),
+          filters: {},
+          change: () => {},
+          open: () => {},
+        }}
+      />,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /harbor/ }),
+    );
+    const timeline = await screen.findByRole("list", {
+      name: "Event timeline",
+    });
+    expect(timeline.textContent).toContain("Goal");
+    expect(screen.getByRole("heading", { name: "1 event" })).toBeTruthy();
+    expect(timeline.textContent).not.toContain("Prompt");
+  } finally {
+    scroll.mockRestore();
+  }
+});
