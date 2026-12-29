@@ -34,3 +34,31 @@ Both commands reject a snapshot bound to a different canonical input
 directory. Use the original root or a separate cache. An explicit sync
 can rebuild legacy or corrupt snapshots from the selected input. If the
 original source is uncertain, choose a fresh cache to preserve the old one.
+
+## Open an indexed workspace offline
+
+Install the pinned Chromium build during setup. Run the following from
+the workspace root with Node 22.24.0 and pnpm 10.28.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @trace-internal/dashboard exec playwright install chromium
+pnpm build
+dir=$(mktemp -d)
+mkdir "$dir/input"
+cp fixtures/synthetic/v1/*-normal.jsonl "$dir/input/"
+node apps/cli/dist/index.js sync --root "$dir/input" --cache "$dir/.trace"
+node apps/cli/dist/index.js dashboard --root "$dir/input" --cache "$dir/.trace"
+```
+
+The command opens Session Explorer in a temporary Chromium profile.
+Close its window or stop the command with Ctrl+C. Add `--headless` for
+automation. Wait for `Dashboard ready.` before sending SIGTERM.
+The launcher needs the built dashboard and the workspace Playwright
+installation. No HTTP listener, browser extension or provider credentials
+are needed. The static Vite preview remains a separate synthetic demo.
+
+The worker reads only the chosen index snapshot and source root. After
+sync, close and reopen the dashboard to load a changed snapshot. An empty
+index stays empty. Source changes can make detail unavailable until sync.
+Do not pass real sessions without explicit, separate authorization.
