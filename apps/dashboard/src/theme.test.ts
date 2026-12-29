@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { preference } from "./theme.js";
+
+test("system follows the OS until a valid preference is stored", () => {
+  expect(preference(null)).toBe("system");
+  expect(preference("auto")).toBe("system");
+  expect(preference("light")).toBe("light");
+  expect(preference("dark")).toBe("dark");
+});
+
+function luminance(hex: string) {
+  const [r, g, b] = (hex.match(/../g) ?? []).map((pair) => {
+    const v = Number.parseInt(pair, 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+test.each(["light", "dark"])("%s labels and focus contrast", (theme) => {
+  const css = readFileSync("apps/dashboard/src/theme.css", "utf8");
+  const tokens = Object.fromEntries(
+    [...css.matchAll(/--([\w-]+):\s*light-dark\(#(\w{6}),\s*#(\w{6})\)/g)].map(
+      (m) => [m[1], luminance(m[theme === "light" ? 2 : 3])],
+    ),
+  );
+  for (const bg of ["page", "surface"]) {
+    for (const fg of ["ink", "muted", "accent", "focus", "chart"]) {
+      const a = tokens[bg],
+        b = tokens[fg];
+      expect(
+        (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        fg,
+      ).toBeGreaterThanOrEqual(["focus", "chart"].includes(fg) ? 3 : 4.5);
+    }
+  }
+});
