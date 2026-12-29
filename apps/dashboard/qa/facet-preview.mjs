@@ -37,6 +37,11 @@ test("touch preview is independent of opening detail", async (t) => {
   const page = await facetFixture(t);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByLabel("Language").selectOption("ja");
+  const directory = page.getByLabel("ディレクトリ");
+  assert.equal(await directory.locator("option:checked").innerText(), "すべて");
+  await directory.selectOption({ label: "team" });
+  await page.getByRole("button", { name: "解除 · team ×" }).click();
+  assert.equal(await directory.inputValue(), "");
   const client = await page.context().newCDPSession(page);
   await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   const button = page.getByRole("button", { name: "プレビューを開く 1" });
