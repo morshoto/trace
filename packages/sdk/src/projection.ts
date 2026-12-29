@@ -1,3 +1,4 @@
+import { usage } from "./usage.js";
 import type { Activity, Session, ReplayDetail, Reader } from "./ports.js";
 import { legacyReplay, readReplay, type LogEvent } from "./replay-v3.js";
 import { timestamp } from "./replay.js";
@@ -55,5 +56,6 @@ export function project(
   };
   const log = legacyReplay(input.session, input.activity);
   log.events = anchors(input, log.events);
+  log.usage = usage(input);
   return { ...result, log: readReplay(result.session, log) };
 }
