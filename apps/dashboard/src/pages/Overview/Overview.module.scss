@@ -193,3 +193,35 @@
   min-width: 0;
   align-items: center;
 }
+
+.distribution {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  figure {
+    flex: 1 0 8rem;
+    margin: 0;
+    text-align: center;
+  }
+  svg {
+    display: block;
+    margin: 0 auto 0.5rem;
+    width: min(100%, 9rem);
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  small {
+    display: block;
+    font-weight: 400;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .legend {
+    flex: 3 1 16rem;
+    min-width: min(100%, 14rem);
+    margin: 0;
+  }
+}

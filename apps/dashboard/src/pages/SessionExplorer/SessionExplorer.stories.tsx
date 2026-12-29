@@ -285,6 +285,14 @@ function summary(mode: Parameters<typeof summaryExample>[0]): Story {
           name: /Common commands|よく使うコマンド/,
         }),
       ).toBeVisible();
+      if (mode !== "missing") {
+        await expect(
+          canvas.getByRole("button", { name: /^rg 1/ }),
+        ).toBeVisible();
+        await expect(
+          canvas.getByText(/One execution can include|1 回の実行に複数/),
+        ).toBeVisible();
+      }
       await expect(
         canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
       ).toBeVisible();

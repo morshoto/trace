@@ -29,6 +29,15 @@ for (const width of [360, 1280, 2326]) {
       const button = output.getByRole("button").nth(index);
       assert.ok((await button.innerText()).includes(d.label));
       assert.ok((await button.innerText()).includes(String(d.output)));
+      const percent = (d.output / 720) * 100;
+      assert.ok((await button.innerText()).includes(percent.toFixed(1) + "%"));
+      const arc = output.locator("circle").nth(index);
+      assert.ok(
+        Math.abs(
+          Number((await arc.getAttribute("stroke-dasharray")).split(" ")[0]) -
+            percent,
+        ) < 0.001,
+      );
       assert.equal(
         await button.locator("i").evaluate(color),
         await first.locator("i").nth(index).evaluate(color),
@@ -36,11 +45,10 @@ for (const width of [360, 1280, 2326]) {
       assert.equal(
         await button.locator("i").evaluate(color),
         await output
-          .locator(":scope > div")
-          .first()
-          .locator("i")
+          .getByRole("img", { name: "Share of recorded output" })
+          .locator("circle")
           .nth(index)
-          .evaluate(color),
+          .evaluate((el) => getComputedStyle(el).stroke),
       );
     }
     assert.deepEqual(

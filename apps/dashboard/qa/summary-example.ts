@@ -47,7 +47,7 @@ export function summaryExample(
           event: event(i + 1),
           kind: "shell",
           match: "observed",
-          names: [name],
+          names: mixed && i === 1 ? [name, "git"] : [name],
           time: activity.events[i + 1].time,
           exit: mixed ? i : null,
           durationMs: mixed ? 120 + i : null,
@@ -86,7 +86,9 @@ export function summaryExample(
           commandCounts:
             log.executions?.map((e) => ({
               name: e.names[0],
-              count: 1,
+              count:
+                log.executions?.filter((row) => row.names.includes(e.names[0]))
+                  .length ?? 0,
               heuristic: 0,
             })) ?? null,
         },
