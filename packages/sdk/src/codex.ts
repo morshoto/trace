@@ -8,11 +8,23 @@ function identifier(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]+$/.test(value);
 }
 
+function actor(row: ReturnType<typeof record>) {
+  return (
+    row?.agentId ??
+    row?.payload?.agentId ??
+    row?.agent_id ??
+    row?.payload?.agent_id
+  );
+}
 function inherited(row: ReturnType<typeof record>) {
   const body = row?.payload;
   return (
     row?.agentId !== undefined ||
     body?.agentId !== undefined ||
+    row?.agent_id !== undefined ||
+    body?.agent_id !== undefined ||
+    row?.is_meta ||
+    body?.is_meta ||
     row?.isMeta ||
     body?.isMeta ||
     [body?.source, row?.source].some(
@@ -48,6 +60,29 @@ const authored = z
       content.length === meta.content_item_kinds.length &&
       content.length === meta.content_item_metadata.length,
   );
+
+// A mixed message cannot safely be flattened to one speaker. Keep historical
+// user-role records without provenance uncertain, never reconstruct a prefix.
+function hiddenUserContent(body: ReturnType<typeof record>) {
+  if (body.phase != null || body.encrypted_content != null) return true;
+  const metadata =
+    body.internal_chat_message_metadata_passthrough?.content_item_metadata;
+  return (
+    Array.isArray(metadata) &&
+    metadata.some(
+      (part) =>
+        [
+          "developer_instructions",
+          "skills",
+          "agents_md",
+          "harness",
+          "tool",
+        ].includes(part?.provenance?.type) ||
+        part?.harness_injected === true ||
+        part?.source_tool_namespace != null,
+    )
+  );
+}
 
 function text(output: unknown, format = "input_text") {
   if (typeof output === "string") return output;
@@ -87,7 +122,8 @@ function mirrorKey(
   value: string,
 ) {
   return JSON.stringify([
-    row.agentId ?? row.payload.agentId,
+    actor(row),
+    Boolean(inherited(row)),
     row.id ?? row.payload.id,
     role,
     value,
@@ -199,7 +235,8 @@ export const codexReader: Reader = {
           row?.type === "response_item" &&
           body?.type === "message" &&
           ["user", "assistant", "system", "developer"].includes(body.role) &&
-          Array.isArray(body.content)
+          Array.isArray(body.content) &&
+          !(body.role === "user" && hiddenUserContent(body))
             ? text(
                 body.content,
                 body.role === "assistant" ? "output_text" : "input_text",
@@ -214,7 +251,7 @@ export const codexReader: Reader = {
             continue;
           }
         }
-        const agent = row?.agentId ?? body?.agentId;
+        const agent = actor(row);
         const providerId = row?.id ?? body?.id;
         if (identifier(providerId)) {
           const key = JSON.stringify([agent, providerId]);
