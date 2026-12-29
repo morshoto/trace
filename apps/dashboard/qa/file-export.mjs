@@ -157,6 +157,7 @@ test("host cancellation, stale dialogs and browser-supplied destinations cannot 
   const pending = Promise.withResolvers(),
     aborted = Promise.withResolvers();
   const page = await studio(t, input, async (format, signal) => {
+    assert.equal(format, "html");
     if (++count === 1) return null;
     pending.resolve();
     await new Promise((resolve) =>
@@ -175,13 +176,9 @@ test("host cancellation, stale dialogs and browser-supplied destinations cannot 
     false,
   );
   await button(page, "Save file").click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector("output") &&
-      [...document.querySelectorAll("button")].some(
-        (b) => b.textContent === "Save file" && !b.disabled,
-      ),
-  );
+  await page
+    .getByText("Save cancelled. You can try again.", { exact: true })
+    .waitFor();
   await button(page, "Save file").click();
   await pending.promise;
   await button(page, "Revoke approval").click();
@@ -266,7 +263,7 @@ test("a partial staging write leaves no final file or temporary debris", async (
 
 test("plain CLI requires deliberate approval of the displayed topics", async (t) => {
   const { root, cache, dest } = fixture(t);
-  for (const response of ["cancel", "approve"]) {
+  for (const response of ["cancel", "approve", "fresh"]) {
     const output = join(dest, "topics.md");
     const child = spawn(
       process.execPath,
@@ -295,10 +292,17 @@ test("plain CLI requires deliberate approval of the displayed topics", async (t)
     child.stdout.on("data", (chunk) => {
       shown += chunk;
     });
-    child.stdin.end("3,1\n" + response + "\n");
+    if (response === "fresh") {
+      child.stdout.on("data", () => {
+        const challenge = shown.match(/Type (approve [a-f0-9-]{36}) to save/);
+        if (challenge && !child.stdin.writableEnded)
+          child.stdin.end(challenge[1] + "\n");
+      });
+      child.stdin.write("3,1\n");
+    } else child.stdin.end("3,1\n" + response + "\n");
     const [status] = await exit;
-    assert.equal(status === 0, response === "approve");
-    assert.equal(existsSync(output), response === "approve");
+    assert.equal(status === 0, response === "fresh");
+    assert.equal(existsSync(output), response === "fresh");
     assert.match(
       shown,
       /Review markdown[\s\S]*Open proposal 3[\s\S]*Open proposal 1/,
