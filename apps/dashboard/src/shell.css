@@ -152,7 +152,8 @@ main h1 {
     flex-wrap: wrap;
     justify-content: space-between;
   }
-  .workspace-shell main, .workspace-shell .language {
+  .workspace-shell main,
+  .workspace-shell .language {
     width: 100%;
     margin-block: 0;
   }
