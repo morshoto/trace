@@ -35,5 +35,5 @@ export async function decisionFixture(t, prepare) {
   const { page, close } = await openDashboard(cache, root, true);
   page.setDefaultTimeout(6000);
   t.after(close);
-  return { page, run };
+  return { page, run, root, cache, close, file: join(root, "codex-log.jsonl") };
 }

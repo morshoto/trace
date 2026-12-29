@@ -40,6 +40,23 @@ for (const touch of [false, true]) {
   test(`offline exchange and filter return by ${touch ? "touch" : "keyboard"}`, async (t) => {
     const { page, run, file } = await decisionFixture(t, prepare);
     const source = readFileSync(file);
+    let unexpectedTraffic = false;
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (
+        url.origin !== "https://trace.invalid" ||
+        url.search ||
+        request.method() !== "GET" ||
+        !/^\/assets\/[\w.-]+\.(js|css|woff2)$/.test(url.pathname)
+      )
+        unexpectedTraffic = true;
+    });
+    page.on("download", () => {
+      unexpectedTraffic = true;
+    });
+    page.on("websocket", () => {
+      unexpectedTraffic = true;
+    });
     const client = await page.context().newCDPSession(page);
     await page.setViewportSize({ width: touch ? 360 : 1280, height: 800 });
     if (touch) {
@@ -143,6 +160,7 @@ for (const touch of [false, true]) {
     await row.waitFor();
     assert.equal(await page.evaluate(() => navigator.onLine), false);
     assert.equal(page.url(), "https://trace.invalid/#explorer");
+    assert.equal(unexpectedTraffic, false);
     assert.ok(readFileSync(file).equals(source));
   });
 }
