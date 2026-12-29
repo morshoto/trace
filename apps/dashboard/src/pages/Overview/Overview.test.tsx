@@ -277,3 +277,9 @@ test("separates session total usage from output-only observations", async () => 
   expect(await screen.findByText("Total tokens")).toBeTruthy();
   expect(screen.getByText(/Output-only records can contribute/)).toBeTruthy();
 });
+
+test("rejects hours attributed outside the supplied directory set",async()=>{
+ show({...activity,workspace:{...activity.workspace,directories:[]}});
+ expect(await screen.findByRole("alert")).toBeTruthy();
+ expect(screen.queryByText("Review")).toBeNull();
+});
