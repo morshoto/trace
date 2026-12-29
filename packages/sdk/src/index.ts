@@ -25,3 +25,4 @@ export {
   type VerificationLinks,
   type DecisionVerification,
 } from "./verification.js";
+export { analyzeDecisions, readDecisions, type Decision } from "./decisions.js";
