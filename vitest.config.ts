@@ -1,12 +1,12 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
     alias: {
-      "@trace-internal/sdk": new URL(
-        "./packages/sdk/src/index.ts",
-        import.meta.url,
-      ).pathname,
+      "@trace-internal/sdk": fileURLToPath(
+        new URL("./packages/sdk/src/index.ts", import.meta.url),
+      ),
     },
   },
   esbuild: { jsx: "automatic" },
