@@ -71,6 +71,7 @@ const indexed: SessionStats = {
   recent: (["claude", "codex"] as const).map((provider) => ({
     provider,
     id: provider + "-normal",
+    directory: { key: "unknown", label: "Unknown" },
     count: 3,
     revision: 1,
     startedAt: 0,
@@ -136,6 +137,32 @@ function snapshot(value: SessionStats) {
       ok: true,
       value: {
         recent,
+        executionCoverage:
+          recent.length === 2
+            ? "partial"
+            : recent[0].provider === "codex"
+              ? "complete"
+              : "unknown",
+        workspace: {
+          version: 3,
+          timezone: "UTC",
+          fromDate: from ?? null,
+          toDate: to ?? null,
+          hours: [],
+          directories: [
+            {
+              key: "unknown",
+              label: "Unknown",
+              output: observed ? 0 : null,
+              coverage: observed ? "partial" : "unknown",
+              sessions: recent.map(({ id, provider, revision }) => ({
+                id,
+                provider,
+                revision,
+              })),
+            },
+          ],
+        },
         daily,
         sessions: recent.length,
         unknownDates,
@@ -226,6 +253,77 @@ export const RecentReplay: Story = {
 };
 
 export const Japanese: Story = { globals: { locale: "ja" } };
+
+// Three invented projects in two same-name directories, like qa/facet-fixture.mjs.
+function projects(count: number): SessionStats {
+  const recent = Array.from({ length: count }, (_, i) => ({
+    provider: "codex" as const,
+    id: i ? "project-" + i : "project",
+    revision: 1,
+    count: 4,
+    startedAt: Date.parse("2026-11-01T05:30:00Z"),
+    lastActivity: Date.parse("2026-11-01T23:00:00Z"),
+    label: i ? "調査 " + i : "調査",
+    labelSource: "recorded" as const,
+    directory:
+      count === 3
+        ? {
+            key: i ? "second" : "first",
+            label: i ? "team · 72d492be" : "team · 34949b0e",
+          }
+        : { key: "d" + i, label: "作業ディレクトリ " + i },
+  }));
+  const directories = Array.from(
+    new Map(recent.map((r) => [r.directory.key, r.directory])).values(),
+  ).map((dir, i) => {
+    const sessions = recent
+      .filter((r) => r.directory.key === dir.key)
+      .map(({ provider, id, revision }) => ({ provider, id, revision }));
+    return {
+      ...dir,
+      sessions,
+      coverage: "partial" as const,
+      output: count === 3 ? (i ? 600 : 120) : 120 * (i + 1),
+    };
+  });
+  return {
+    ...empty,
+    sessions: count,
+    events: count * 4,
+    recent: recent.slice(0, 5),
+    daily: [{ date: "2026-11-01", events: count * 4, tokens: null }],
+    executionCoverage: "complete",
+    workspace: {
+      version: 3,
+      timezone: "UTC",
+      fromDate: null,
+      toDate: null,
+      directories,
+      hours: [0, 23].flatMap((hour) =>
+        directories.map((d) => ({
+          hour,
+          directory: d.key,
+          count: d.sessions.length,
+          sessions: d.sessions,
+        })),
+      ),
+    },
+  };
+}
+export const DirectoryActivity: Story = {
+  ...workspace(async () => ({ ok: true, value: projects(3) })),
+  play: async ({ canvas }) => {
+    const hour = await canvas.findByRole("button", {
+      name: /00:00 UTC.*team · 34949b0e/,
+    });
+    await expect(hour).toHaveTextContent("3");
+    await expect(canvas.getByText(/720 · /)).toBeVisible();
+  },
+};
+export const ManyDirectories: Story = workspace(async () => ({
+  ok: true,
+  value: projects(20),
+}));
 
 import { summaryExample } from "../../../qa/summary-example.js";
 export const RecentSummary: Story = {
