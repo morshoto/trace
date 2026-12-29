@@ -214,3 +214,17 @@ test("empty reports explain each counted exclusion even without a series", async
   ])
     expect(region.textContent).toContain(label);
 });
+
+test("weight changes can shift coverage without changing the scored metrics",async()=>{
+ const value=separated(["weight"]);
+ render(<Growth load={async()=>({ok:true,value})} detail={vi.fn()}/>);
+ const rows=within(await screen.findByRole("table")).getAllByRole("row");
+ expect(rows[1].textContent).toContain("Coverage");
+ expect(rows[1].textContent).not.toContain("Scored metrics");
+});
+test("tiny changes stay distinct from flat scores",async()=>{
+ const value=example({period:"week"});
+ value.series[0].periods[1].total=0.00001;
+ render(<Growth load={async()=>({ok:true,value})} detail={vi.fn()}/>);
+ expect(await screen.findByText("+0.00001")).toBeTruthy();
+});
