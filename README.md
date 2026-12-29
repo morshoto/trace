@@ -3,10 +3,9 @@
 Trace is a local-first workspace for reflecting on AI-assisted development
 and preparing engineering mentoring conversations.
 
-**Project status** — v0.0.1 is a contributor checkpoint. The CLI and
-dashboard currently build as TypeScript entry points importing a shared SDK.
-No public package or runnable product is available. Session sync, inspection,
-evaluation, dashboard launch and export are planned. See the
+**Project status** — The local development build includes a CLI and an
+offline dashboard. Both can [review and save selected topics](apps/cli/README.md#review-and-save-a-local-file)
+using the shared SDK. There is no public package. See the
 [product requirements](docs/PRD.md) and [roadmap](docs/ROADMAP.md).
 
 ## Start from a clean clone
