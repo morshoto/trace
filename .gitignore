@@ -155,3 +155,23 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Local provider history, research inputs and derived indexes
+.codex/
+.claude/
+.trace/
+raw/
+sessions/
+transcripts/
+*.sqlite*
+*.db
+*.jsonl
+!fixtures/synthetic/**/*.jsonl
+
+# Credentials and machine configuration
+.npmrc
+auth.json
+credentials*.json
+secrets/
+*.key
+*.pem
