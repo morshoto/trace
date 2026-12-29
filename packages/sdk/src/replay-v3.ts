@@ -232,7 +232,8 @@ export function matchReplies(data: ReplayV3): Answer[] {
       e.kind === "reply" &&
       e.role === "developer" &&
       e.confidence === "observed" &&
-      e.agent === null
+      e.agent === null &&
+      e.text.trim() !== ""
     ) {
       const k = token(e);
       const group = replies.get(k) ?? [];
@@ -244,6 +245,8 @@ export function matchReplies(data: ReplayV3): Answer[] {
     const k = token(question);
     const pending = { question, reply: null, selected: null };
     if (duplicates.has(k)) return { ...pending, status: "ambiguous" };
+    if (question.confidence !== "observed" || !question.text.trim())
+      return { ...pending, status: "pending" };
     const candidates = (replies.get(k) ?? []).filter(
       (r) => r.order > question.order && r.question === question.text,
     );
@@ -265,6 +268,13 @@ export function matchReplies(data: ReplayV3): Answer[] {
       selected: matches.length === 1 ? matches[0] : null,
     };
   });
+}
+
+export function unmatchedReplies(data: ReplayV3): Reply[] {
+  const linked = new Set(matchReplies(data).map((a) => a.reply));
+  return data.events.filter(
+    (e): e is Reply => e.kind === "reply" && !linked.has(e),
+  );
 }
 
 const workspace = z.strictObject({
@@ -297,10 +307,30 @@ export function readWorkspace(input: unknown): WorkspaceV3 {
   requireValid(!data.fromDate || !data.toDate || data.fromDate <= data.toDate);
   const rows = new Map(data.directories.map((d) => [d.key, d]));
   requireValid(rows.size === data.directories.length);
+  const identity = (s: Key) => JSON.stringify([s.provider, s.id, s.revision]);
+  const membership = new Map<string, string>();
+  for (const d of data.directories) {
+    requireValid((d.coverage === "unknown") === (d.output === null));
+    for (const session of d.sessions) {
+      const k = identity(session);
+      requireValid(!membership.has(k));
+      membership.set(k, d.key);
+    }
+  }
+  const seen = new Set<string>();
   for (const bucket of data.hours) {
-    const d = rows.get(bucket.directory);
-    if (!d || !bucket.sessions.every((s) => d.sessions.some((r) => same(r, s))))
-      throw Error("Invalid directory scope");
+    const k = JSON.stringify([bucket.directory, bucket.hour]);
+    requireValid(rows.has(bucket.directory) && !seen.has(k));
+    seen.add(k);
+    const sessions = bucket.sessions.map(identity);
+    requireValid(
+      new Set(sessions).size === sessions.length &&
+        sessions.every((s) => membership.get(s) === bucket.directory),
+    );
+    requireValid(
+      bucket.count >= sessions.length &&
+        (bucket.count === 0) === (sessions.length === 0),
+    );
   }
   return data;
 }
