@@ -2,7 +2,7 @@
 
 [Product requirements](PRD.md) · [Milestones](https://github.com/morshoto/trace/milestones) · [Open issues](https://github.com/morshoto/trace/issues)
 
-The first public npm release is v0.1.0. Earlier versions are engineering checkpoints. A closed milestone does not imply a published package. Dates and package names remain open.
+The first public npm release is v0.1.0. Earlier versions are engineering checkpoints. A closed milestone does not imply a published package. The [distribution decision](distribution.md) selects trace-mentor. Dates remain open.
 
 ## Release sequence
 
