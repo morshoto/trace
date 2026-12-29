@@ -203,3 +203,23 @@ test("history hides foreign sessions and never redirects stale evidence", () => 
   expect(screen.queryByText(/unrelated-model/)).toBeNull();
   expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
 });
+test("old revisions cannot present a comparable change or a live evidence link", async () => {
+  const select = vi.fn(),
+    older = historyExample(1, 20),
+    latest = historyExample(2);
+  const user = userEvent.setup();
+  render(
+    <EvaluationHistory
+      reports={[latest, older]}
+      sessionKey={{ ...base.sessionKey, revision: 3 }}
+      select={select}
+    />,
+  );
+  expect(screen.queryByText(/\+60/)).toBeNull();
+  await user.click(screen.getAllByRole("button")[1]);
+  expect(select).toHaveBeenCalledExactlyOnceWith({
+    ...older,
+    report: null,
+    evidenceAvailable: false,
+  });
+});
