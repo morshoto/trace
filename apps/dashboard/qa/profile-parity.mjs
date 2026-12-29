@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -189,4 +189,65 @@ test("CLI, persisted history and offline Skill Map agree after a cancelled and a
   );
   verify();
   assert.deepEqual(external, []);
+});
+
+import { copyFileSync } from "node:fs";
+import {
+  createSessionBrowser,
+  readCorrections,
+  scoringEvidence,
+} from "../../../packages/sdk/dist/index.js";
+import { decisionFixture } from "./decision-fixture.mjs";
+
+test("assistant-only input stays unscored across locale changes and CLI refusal", async (t) => {
+  const id = "codex-insufficient",
+    key = { provider: "codex", id, revision: 1 };
+  const { page, root, cache, run } = await decisionFixture(t, (root) => {
+    copyFileSync(
+      new URL(
+        "../../../fixtures/synthetic/v1/codex-insufficient.jsonl",
+        import.meta.url,
+      ),
+      join(root, id + ".jsonl"),
+    );
+  });
+  const file = join(root, id + ".jsonl"),
+    before = readFileSync(file);
+  const read = await createSessionBrowser(cache, root).inspect(key);
+  assert.ok(read.ok && read.value.log);
+  assert.deepEqual(
+    scoringEvidence(read.value.log, await readCorrections(cache, root, key)),
+    [],
+  );
+  await page.locator('nav a[href="#explorer"]').click();
+  await page
+    .getByRole("button", { name: /codex-insufficient/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Skill Map", exact: true }).click();
+  await page.getByText("Trace default", { exact: true }).waitFor();
+  for (const locale of ["en", "ja", "en"]) {
+    await page.locator(".language select").selectOption(locale);
+    assert.equal(await page.getByRole("meter").count(), 0);
+    assert.equal(
+      await page.getByRole("button", { name: /^Evaluate$|^評価する$/ }).count(),
+      0,
+    );
+    assert.equal(await page.getByRole("figure").getByRole("button").count(), 0);
+  }
+  const denied = run(
+    "evaluate",
+    "--provider",
+    key.provider,
+    "--id",
+    id,
+    "--revision",
+    "1",
+    "--evaluator",
+    localRubric.model,
+  );
+  assert.equal(denied.status, 1);
+  assert.equal(denied.stdout, "");
+  assert.deepEqual(readEvaluations(cache, root, key), []);
+  assert.deepEqual(readFileSync(file), before);
 });
