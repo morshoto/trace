@@ -1,0 +1,103 @@
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, vi } from "vitest";
+import { codexReader, localIndex, syncSessions } from "./index.js";
+
+const header = (id: number) =>
+  JSON.stringify({
+    type: "session_meta",
+    payload: { id: "demo" + id, cli_version: "synthetic-1" },
+  }) + "\n";
+const line = JSON.stringify({
+  type: "event_msg",
+  payload: { type: "user_message", message: "synthetic 🐦" },
+});
+
+test("one append reparses one of 1000 files across restarts", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  const spy = vi.spyOn(codexReader, "read");
+  onTestFinished(() => {
+    spy.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const root = join(dir, "input"),
+    cache = join(dir, ".trace");
+  mkdirSync(root);
+  const file = (i: number) => join(root, "codex-" + i + ".jsonl");
+  for (let i = 0; i < 1000; i++)
+    writeFileSync(file(i), header(i) + line + "\n");
+  const run = (dest = cache) => syncSessions(dest, root, () => {});
+  const cold = performance.now();
+  expect(run()).toEqual({ count: 1000, warnings: 0 });
+  const elapsed = performance.now() - cold;
+  expect(spy).toHaveBeenCalledTimes(1000);
+  spy.mockClear();
+  appendFileSync(file(2), line + "\n");
+  const warm = performance.now();
+  expect(run()).toEqual({ count: 1000, warnings: 0 });
+  console.info(
+    "1000 files cold/warm ms",
+    Math.round(elapsed),
+    Math.round(performance.now() - warm),
+  );
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(
+    localIndex(cache, root)
+      .list()
+      .find((r) => r.id === "demo2")?.count,
+  ).toBe(2);
+  const saved = readFileSync(join(cache, "index.json"), "utf8");
+  expect(saved).not.toContain("synthetic");
+  expect(saved).not.toContain(root);
+  renameSync(file(2), file(1001));
+  writeFileSync(file(3), header(3));
+  rmSync(file(4));
+  writeFileSync(file(5), header(5005) + line);
+  run();
+  const clean = join(dir, "clean");
+  run(clean);
+  expect(localIndex(cache, root).list()).toEqual(
+    localIndex(clean, root).list(),
+  );
+});
+
+test("incomplete tails resume and failed scans preserve the bound snapshot", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, ".trace"),
+    other = join(dir, "other");
+  mkdirSync(root);
+  mkdirSync(other);
+  const file = join(root, "codex-one.jsonl");
+  writeFileSync(file, header(1) + line + "\n");
+  const run = () => syncSessions(cache, root, () => {});
+  run();
+  const rows = () => localIndex(cache, root).list();
+  const before = rows();
+  appendFileSync(file, line.slice(0, -3));
+  expect(run().warnings).toBe(1);
+  expect(rows()).toEqual(before);
+  appendFileSync(file, line.slice(-3));
+  expect(run().warnings).toBe(0);
+  expect(rows()[0].count).toBe(2);
+  const bytes = () => readFileSync(join(cache, "index.json"));
+  const saved = bytes();
+  expect(() => syncSessions(cache, other, () => {})).toThrow();
+  writeFileSync(join(root, "codex-conflict.jsonl"), header(1) + line);
+  expect(() => run()).toThrow();
+  expect(bytes()).toEqual(saved);
+});
