@@ -45,9 +45,9 @@ function Studio({
   const [format, setFormat] = useState<ShareFormat>("html");
   const [preview, show] = useState<SharePreview>();
   const [receipt, approve] = useState<ShareReceipt>();
-  const [status, setStatus] = useState<"pending" | "ready" | "error" | "saved">(
-    "pending",
-  );
+  const [status, setStatus] = useState<
+    "pending" | "ready" | "error" | "saved" | "cancelled" | "writeError"
+  >("pending");
   const panel = useRef<HTMLElement>(null);
   const outcome = useRef<HTMLOutputElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
@@ -160,15 +160,11 @@ function Studio({
       const result = await writer(key, receipt);
       if (id !== ticket.current) return;
       if (!result.ok) throw Error();
-      setStatus(
-        result.value === "saved" && format !== "presentation"
-          ? "saved"
-          : "ready",
-      );
+      setStatus(format === "presentation" ? "ready" : result.value);
     } catch {
       if (id === ticket.current) {
         reset();
-        setStatus("error");
+        setStatus(format === "presentation" ? "error" : "writeError");
       }
     }
   }
@@ -297,9 +293,11 @@ function Studio({
           </section>
           <small>{m.sharePrivate}</small>
           {pending && <output>{m.shareWait}</output>}
-          {status === "error" && (
+          {(status === "error" || status === "writeError") && (
             <>
-              <p role="alert">{m.shareError}</p>
+              <p role="alert">
+                {status === "writeError" ? m.shareWriteError : m.shareError}
+              </p>
               <button type="button" onClick={reload}>
                 {m.shareReload}
               </button>
@@ -321,7 +319,11 @@ function Studio({
           {receipt && (
             <>
               <output ref={outcome} tabIndex={-1}>
-                {status === "saved" ? m.shareSaved : m.shareApproved}
+                {status === "cancelled"
+                  ? m.shareCancelled
+                  : status === "saved"
+                    ? m.shareSaved
+                    : m.shareApproved}
               </output>
               {writer && (
                 <button

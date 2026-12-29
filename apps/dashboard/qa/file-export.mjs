@@ -117,11 +117,11 @@ async function cli(
   const { choices } = await next();
   const fields = format === "mermaid" ? { topic } : { topic, question };
   child.stdin.write(
-    JSON.stringify({ items: [{ token: choices[0].token, ...fields }] }) + "\n",
+    `${JSON.stringify({ items: [{ token: choices[0].token, ...fields }] })}\n`,
   );
   const { id, projection } = await next();
   assert.deepEqual(projection, { version: 1, items: [fields] });
-  child.stdin.end(JSON.stringify(answer(id)) + "\n");
+  child.stdin.end(`${JSON.stringify(answer(id))}\n`);
   const [code] = await exit;
   assert.ok(!diagnostic.includes(output) && !diagnostic.includes(root));
   if (code === 0) assert.deepEqual(await next(), { status: "saved" });
@@ -130,16 +130,16 @@ async function cli(
 test("CLI and the production studio write identical approved files in four formats", async (t) => {
   const input = fixture(t);
   const page = await studio(t, input, async (format) =>
-    join(input.dest, "ui-" + format),
+    join(input.dest, `ui-${format}`),
   );
   for (const format of ["html", "markdown", "mermaid", "png"]) {
-    const out = join(input.dest, "cli-" + format);
+    const out = join(input.dest, `cli-${format}`);
     assert.equal(await cli(t, input, format, out), 0);
     await approve(page, format);
     await button(page, "Save file").click();
     await page.getByText("File saved", { exact: true }).waitFor();
     const bytes = readFileSync(out);
-    assert.ok(bytes.equals(readFileSync(join(input.dest, "ui-" + format))));
+    assert.ok(bytes.equals(readFileSync(join(input.dest, `ui-${format}`))));
     if (format === "png")
       assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     else {
@@ -157,6 +157,7 @@ test("host cancellation, stale dialogs and browser-supplied destinations cannot 
   const pending = Promise.withResolvers(),
     aborted = Promise.withResolvers();
   const page = await studio(t, input, async (format, signal) => {
+    assert.equal(format, "html");
     if (++count === 1) return null;
     pending.resolve();
     await new Promise((resolve) =>
@@ -175,13 +176,9 @@ test("host cancellation, stale dialogs and browser-supplied destinations cannot 
     false,
   );
   await button(page, "Save file").click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector("output") &&
-      [...document.querySelectorAll("button")].some(
-        (b) => b.textContent === "Save file" && !b.disabled,
-      ),
-  );
+  await page
+    .getByText("Save cancelled. You can try again.", { exact: true })
+    .waitFor();
   await button(page, "Save file").click();
   await pending.promise;
   await button(page, "Revoke approval").click();
@@ -230,4 +227,85 @@ test("revocation during the writer prevents staging or publication", async (t) =
   );
   assert.ok(started);
   assert.deepEqual(readdirSync(dest), []);
+});
+
+test("a partial staging write leaves no final file or temporary debris", async (t) => {
+  const { default: fs } = await import("node:fs");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { writeExport } = await import("../dist/export-file.js");
+  const { root, cache, dest } = fixture(t);
+  const gate = createShareGate(cache, root);
+  const [{ token }] = await gate.options(key);
+  const receipt = await gate.approve(
+    key,
+    await gate.preview(key, { format: "html", items: [{ token }] }),
+  );
+  const original = fs.writeFileSync;
+  let interrupted = false;
+  const mock = t.mock.method(fs, "writeFileSync", (fd, bytes) => {
+    if (typeof fd !== "number") throw Error();
+    original(fd, bytes.subarray(0, 10));
+    interrupted = true;
+    throw Error("Synthetic disk failure");
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(
+      writeExport(gate, key, receipt, join(dest, "result.html")),
+    );
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.ok(interrupted);
+  assert.deepEqual(readdirSync(dest), []);
+});
+
+test("plain CLI requires deliberate approval of the displayed topics", async (t) => {
+  const { root, cache, dest } = fixture(t);
+  for (const response of ["cancel", "approve", "fresh"]) {
+    const output = join(dest, "topics.md");
+    const child = spawn(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url)),
+        "export",
+        "--root",
+        root,
+        "--cache",
+        cache,
+        "--provider",
+        key.provider,
+        "--id",
+        key.id,
+        "--revision",
+        "2",
+        "--format",
+        "markdown",
+        "--output",
+        output,
+      ],
+      { timeout: 10000 },
+    );
+    const exit = once(child, "close");
+    let shown = "";
+    child.stdout.on("data", (chunk) => {
+      shown += chunk;
+    });
+    if (response === "fresh") {
+      child.stdout.on("data", () => {
+        const challenge = shown.match(/Type (approve [a-f0-9-]{36}) to save/);
+        if (challenge && !child.stdin.writableEnded)
+          child.stdin.end(`${challenge[1]}\n`);
+      });
+      child.stdin.write("3,1\n");
+    } else child.stdin.end(`3,1\n${response}\n`);
+    const [status] = await exit;
+    assert.equal(status === 0, response === "fresh");
+    assert.equal(existsSync(output), response === "fresh");
+    assert.match(
+      shown,
+      /Review markdown[\s\S]*Open proposal 3[\s\S]*Open proposal 1/,
+    );
+  }
 });

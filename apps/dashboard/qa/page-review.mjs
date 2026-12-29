@@ -77,12 +77,24 @@ async function review() {
       for (const variant of ["default", "long"])
         workspaces.push({ state: "presentation", page, variant });
     }
+    let fileOutcome;
     if (process.argv.includes("--studio")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
-      const { page } = await decisionFixture({
-        after: (fn) => cleanups.unshift(fn),
-      });
+      const { page } = await decisionFixture(
+        {
+          after: (fn) => cleanups.unshift(fn),
+        },
+        undefined,
+        async () => {
+          if (fileOutcome === "cancelled") return null;
+          if (fileOutcome === "save-failed") return output;
+          return resolve(output, "example-" + report.length + ".html");
+        },
+      );
       for (const variant of [
+        "saved",
+        "cancelled",
+        "save-failed",
         "default",
         "redacted",
         "approved",
@@ -484,13 +496,34 @@ async function review() {
                   name: /^Approve preview$|^プレビューを承認$/,
                 });
                 await approve.waitFor();
-                if (variant === "approved") {
+                const save = ["saved", "cancelled", "save-failed"].includes(
+                  variant,
+                );
+                if (variant === "approved" || save) {
                   await approve.click();
                   await live
                     .getByRole("button", {
                       name: /Revoke approval|承認を取り消す/,
                     })
                     .waitFor();
+                  if (save) {
+                    fileOutcome = variant;
+                    await live
+                      .getByRole("button", {
+                        name: /^Save file$|^ファイルを保存$/,
+                      })
+                      .click();
+                    if (variant === "save-failed")
+                      await live.getByRole("alert").waitFor();
+                    else
+                      await live
+                        .getByText(
+                          variant === "saved"
+                            ? /^File saved$|^ファイルを保存しました$/
+                            : /Save cancelled|保存をキャンセル/,
+                        )
+                        .waitFor();
+                  }
                 }
               }
             }

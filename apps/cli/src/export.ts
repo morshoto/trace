@@ -52,7 +52,7 @@ export async function exportCommand(args: string[]) {
   try {
     input = parse(args);
   } catch {
-    console.error("Usage: trace-mentor " + exportUsage);
+    console.error(`Usage: trace-mentor ${exportUsage}`);
     return 2;
   }
   const { root, cache, key, format, output, json } = input;
@@ -101,14 +101,20 @@ export async function exportCommand(args: string[]) {
     )
       throw Error();
     const preview = await gate.preview(key, { format, items: value.items });
+    const expected =
+      process.stdin.isTTY && process.stdout.isTTY
+        ? "approve"
+        : `approve ${preview.id}`;
     if (json) console.log(JSON.stringify(preview));
     else {
-      console.log("Review " + format);
+      console.log(`Review ${format}`);
       for (const { topic, ...rest } of preview.projection.items) {
         console.log(topic);
         if ("question" in rest) console.log(rest.question);
       }
-      console.log("Type approve to save this preview. Anything else cancels.");
+      console.log(
+        `Type ${expected} to save this preview. Anything else cancels.`,
+      );
     }
     const reply = await answer();
     if (json) {
@@ -119,7 +125,7 @@ export async function exportCommand(args: string[]) {
         approval.approve !== preview.id
       )
         throw Error();
-    } else if (reply !== "approve") throw Error();
+    } else if (reply !== expected) throw Error();
     const receipt = await gate.approve(key, preview);
     const { writeExport } = await import(
       new URL("../../dashboard/dist/export-file.js", import.meta.url).href
