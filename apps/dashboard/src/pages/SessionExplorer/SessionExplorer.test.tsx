@@ -546,10 +546,12 @@ test("a partial objective remains a gap and has no jump target", async () => {
   const user = userEvent.setup();
   render(<SessionExplorer facets {...exchange("partialGoal")} />);
   await user.click(await screen.findByText("harbor"));
-  const menu = await screen.findByRole("combobox", {name:"Jump to exchange"});
+  const menu = await screen.findByRole("combobox", {
+    name: "Jump to exchange",
+  });
   expect(menu.querySelectorAll("option")).toHaveLength(2);
   expect(menu.textContent).toContain("Goal Prompt · Plan a visit");
-  const list = await screen.findByRole("list",{name:"Event timeline"});
-  expect(list.textContent).toContain("partial");
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(list.textContent).toContain("Partial");
   expect(list.textContent).not.toContain("developer");
 });

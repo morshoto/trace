@@ -2,7 +2,7 @@ import type { LocalClient } from "../src/bridge.js";
 import type { LogEvent, Answer, ReplayEvent } from "@trace-internal/sdk";
 export const harbor = { id: "harbor", revision: 2, provider: "codex" } as const;
 export function exchange(
-  mode: "normal" | "long" | "missing" | "goal" = "normal",
+  mode: "normal" | "long" | "missing" | "goal" | "partialGoal" = "normal",
 ): LocalClient {
   const entries: LogEvent[] = [];
   function anchor(line: number, time: number, order: number, item = 0) {
@@ -79,36 +79,47 @@ export function exchange(
     role: "assistant",
     text: "Ready",
   });
-  if (mode === "goal") entries.splice(1);
-  const answers: Answer[] =
-    mode === "goal"
-      ? []
-      : questions.map((question, i) => ({
-          question,
-          reply: [replies[1], replies[2], replies[0], null][i],
-          status: (["choice", "ambiguous", "free-text", "pending"] as const)[i],
-          selected: i === 0 ? 1 : null,
-        }));
+  const goalsOnly = mode === "goal" || mode === "partialGoal";
+  if (goalsOnly) entries.splice(1);
+  if (mode === "partialGoal")
+    entries.push({
+      ...anchor(3, 2, 1),
+      kind: "gap",
+      role: "unknown",
+      confidence: "uncertain",
+      text: "partial",
+    });
+  const answers: Answer[] = goalsOnly
+    ? []
+    : questions.map((question, i) => ({
+        question,
+        reply: [replies[1], replies[2], replies[0], null][i],
+        status: (["choice", "ambiguous", "free-text", "pending"] as const)[i],
+        selected: i === 0 ? 1 : null,
+      }));
   const physical = entries.filter((e) => !e.item);
   const events: ReplayEvent[] = physical.map((e, order) => ({
     id: e.event,
     order,
     source: { segment: e.source.segment, line: e.source.line },
-    ...(e.event === "line5" || e.event === "line6"
-      ? {
-          kind: "tool" as const,
-          speaker: "tool" as const,
-          callId: "ask_9",
-          output: "",
-        }
-      : {
-          kind: "message" as const,
-          speaker:
-            e.kind === "reply" || e.role === "tool"
-              ? ("context" as const)
-              : e.role,
-          text: e.kind === "reply" || e.kind === "goal" ? "[omitted]" : e.text,
-        }),
+    ...(e.kind === "gap" && e.text === "partial"
+      ? { kind: "gap" as const, reason: "partial" as const }
+      : e.event === "line5" || e.event === "line6"
+        ? {
+            kind: "tool" as const,
+            speaker: "tool" as const,
+            callId: "ask_9",
+            output: "",
+          }
+        : {
+            kind: "message" as const,
+            speaker:
+              e.kind === "reply" || e.role === "tool"
+                ? ("context" as const)
+                : e.role,
+            text:
+              e.kind === "reply" || e.kind === "goal" ? "[omitted]" : e.text,
+          }),
   }));
   const row = {
     ...harbor,
@@ -137,15 +148,14 @@ export function exchange(
       ok: true,
       value: {
         ok: true,
-        warnings: [],
+        warnings: mode === "partialGoal" ? ["partial"] : [],
         session: { ...harbor, version: 1, providerVersion: "0.169.1", events },
-        details:
-          mode === "goal"
-            ? []
-            : [
-                { id: "line5", tool: { kind: "call", callId: "ask_9" } },
-                { id: "line6", tool: { kind: "result", callId: "ask_9" } },
-              ],
+        details: goalsOnly
+          ? []
+          : [
+              { id: "line5", tool: { kind: "call", callId: "ask_9" } },
+              { id: "line6", tool: { kind: "result", callId: "ask_9" } },
+            ],
         activity: {
           ...harbor,
           version: 2,
@@ -159,22 +169,21 @@ export function exchange(
           version: 3,
           directory: null,
           usage: null,
-          executions:
-            mode === "goal"
-              ? []
-              : [
-                  {
-                    kind: "wrapper",
-                    event: "line6",
-                    id: "exec_line6",
-                    time: 4,
-                    exit: null,
-                    durationMs: null,
-                    skills: [],
-                    names: [],
-                    match: "unknown",
-                  },
-                ],
+          executions: goalsOnly
+            ? []
+            : [
+                {
+                  kind: "wrapper",
+                  event: "line6",
+                  id: "exec_line6",
+                  time: 4,
+                  exit: null,
+                  durationMs: null,
+                  skills: [],
+                  names: [],
+                  match: "unknown",
+                },
+              ],
         },
         answers,
         commandCounts: [],
