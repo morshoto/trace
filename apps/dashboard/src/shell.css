@@ -158,3 +158,9 @@ main h1 {
     margin-block: 0;
   }
 }
+@media (max-width: 42rem) {
+  .workspace-shell .mast nav {
+    column-gap: 0.9rem;
+    row-gap: 0;
+  }
+}

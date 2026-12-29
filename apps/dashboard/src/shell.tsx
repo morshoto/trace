@@ -32,6 +32,7 @@ import "./shell.css";
 
 export function route(hash: string): Route {
   if (!hash || hash === "#" || hash === "#overview") return "overview";
+  if (hash === "#growth") return "growth";
   if (hash === "#explorer") return "explorer";
   return hash === "#session" ? "session" : "missing";
 }
@@ -51,7 +52,11 @@ export function Shell({
   explorer: () => SessionExplorerProps;
 }) {
   const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
-  const current = local && routeKey === "session" ? "missing" : routeKey;
+  const current =
+    (local && routeKey === "session") ||
+    (routeKey === "growth" && !local?.growth)
+      ? "missing"
+      : routeKey;
   const [review, showReview] = useState<{
     key: Key;
     owner: Route;
@@ -173,6 +178,9 @@ export function Shell({
       ) : (
         <pages.session {...session} />
       ),
+    growth: local?.growth ? (
+      <pages.growth load={local.growth} detail={local.detail} />
+    ) : null,
     explorer: (
       <pages.explorer
         {...explorer()}
@@ -317,7 +325,7 @@ function Frame({
           </strong>
           <nav aria-label={m.dashboard}>
             {(local
-              ? (["overview", "explorer"] as const)
+              ? (["overview", "explorer", "growth"] as const)
               : (["overview", "session"] as const)
             ).map((id) => (
               <a
@@ -342,7 +350,9 @@ function Frame({
                       d={
                         id === "overview"
                           ? "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"
-                          : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
+                          : id === "growth"
+                            ? "M3 4v16h18M6 15l5-6 4 3 6-8"
+                            : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
                       }
                     />
                   </svg>

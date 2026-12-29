@@ -108,6 +108,25 @@ ring, previous profile, unchanged evidence labels and weighted coverage.
 Use `sh tests/browser-suite.sh evaluation 3` from the repository root to
 verify changed prompt refusal, recovery, late results and cancellation.
 
+### Growth
+
+Open the local `#growth` route and compare it to `pages-growth--default`.
+After the production and Storybook builds, run these commands in
+`apps/dashboard`.
+
+```sh
+node qa/page-review.mjs --growth
+node qa/page-review.mjs --growth --japanese
+```
+
+The paired harness supplies identical synthetic score reports to the
+application and the stories. Check the gap between January and February,
+the observed zero, the monthly mean, the unscored axis, the separate
+undated sessions and empty and unavailable results. Inspect the date
+columns and the keyboard focus on each session link. Run
+`sh tests/browser-suite.sh growth 1` from the repository root to verify
+persisted runs through the production worker without report substitution.
+
 ### Selected discussion topics
 
 Run `node qa/page-review.mjs --decisions` and repeat with `--japanese`.
