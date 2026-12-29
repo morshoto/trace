@@ -42,6 +42,13 @@ function Studio({
   const [status, setStatus] = useState<"pending" | "ready" | "error" | "saved">(
     "pending",
   );
+  const panel = useRef<HTMLElement>(null);
+  const outcome = useRef<HTMLOutputElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (receipt) outcome.current?.focus();
+    else if (preview) panel.current?.focus();
+  }, [preview, receipt]);
   const ticket = useRef(0);
   const previous = useRef(locale);
   const diagram = format === "mermaid";
@@ -213,6 +220,7 @@ function Studio({
               {!preview && (
                 <button
                   className={styles.primary}
+                  ref={retry}
                   disabled={
                     pending ||
                     !selected.length ||
@@ -245,7 +253,7 @@ function Studio({
           )}
         </section>
         <div className={styles.panel}>
-          <section aria-label={m.sharePreview}>
+          <section ref={panel} tabIndex={-1} aria-label={m.sharePreview}>
             <h2>{m.sharePreview}</h2>
             <strong>{formats[format]}</strong>
             {preview ? (
@@ -286,7 +294,7 @@ function Studio({
           )}
           {receipt && (
             <>
-              <output>
+              <output ref={outcome} tabIndex={-1}>
                 {status === "saved" ? m.shareSaved : m.shareApproved}
               </output>
               {writer && (
@@ -299,7 +307,13 @@ function Studio({
                   {format === "presentation" ? m.shareOpen : m.shareSave}
                 </button>
               )}
-              <button type="button" onClick={reset}>
+              <button
+                type="button"
+                onClick={() => {
+                  reset();
+                  requestAnimationFrame(() => retry.current?.focus());
+                }}
+              >
                 {m.shareRevoke}
               </button>
             </>
