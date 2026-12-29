@@ -14,6 +14,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
+  readBriefing,
+  readEvaluations,
   createSessionBrowser,
   syncSessions,
 } from "../../../packages/sdk/dist/index.js";
@@ -28,10 +30,9 @@ const fixture = (name) =>
   );
 const sources = {
   codex: fixture("v3/codex-log"),
-  claude: fixture("v1/claude-normal").replace(
-    "We could test the boundary.",
-    "I propose a length check.",
-  ),
+  claude: fixture("v1/claude-normal")
+    .replaceAll("claude-normal", "coral")
+    .replace("We could test the boundary.", "I propose a length check."),
 };
 const cli = fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url));
 
@@ -108,12 +109,15 @@ export async function meeting(provider) {
   const key =
     provider === "codex"
       ? { provider, id: "harbor", revision: 2 }
-      : { provider, id: "claude-normal", revision: 1 };
+      : { provider, id: "coral", revision: 1 };
   const topic = provider === "codex" ? "比較した選択肢" : "検証の境界";
   const question =
     provider === "codex"
       ? "Which check comes next?"
       : "What should we test first?";
+  const control = fixture("v1/" + provider + "-normal");
+  const controlKey = { provider, id: provider + "-normal", revision: 1 };
+  const controlPath = join(root, provider + "-normal.jsonl");
   let view,
     output = null,
     sequence = 0;
@@ -122,7 +126,8 @@ export async function meeting(provider) {
     try {
       await view?.close();
       assert.deepEqual([...unexpected], []);
-      assert.equal(readdirSync(root).length, 2);
+      assert.equal(readdirSync(root).length, 3);
+      assert.ok(readFileSync(controlPath).equals(Buffer.from(control)));
       for (const [p, text] of Object.entries(sources))
         assert.ok(
           readFileSync(join(root, `${p}-a.jsonl`)).equals(Buffer.from(text)),
@@ -136,6 +141,7 @@ export async function meeting(provider) {
     mkdirSync(dest);
     for (const [p, text] of Object.entries(sources))
       writeFileSync(join(root, `${p}-a.jsonl`), text);
+    writeFileSync(controlPath, control);
     syncSessions(cache, root, () => {});
     const read = await createSessionBrowser(cache, root).inspect(key);
     assert.ok(read.ok);
@@ -163,18 +169,42 @@ export async function meeting(provider) {
     const button = (name) => page.getByRole("button", { name, exact: true });
     const field = (name) => page.getByRole("textbox", { name, exact: true });
     const studio = page.getByRole("region", { name: "Export preview" });
+    // Only the original v2 controls are eligible. Exercise the real evaluator
+    // without attributing its score to the separate agenda session.
+    await page
+      .getByRole("button", { name: new RegExp(controlKey.id) })
+      .first()
+      .click();
+    await page.locator(".timeline article").first().waitFor();
+    await button("Skill Map").click();
+    await button("Evaluate").click();
+    await button("Run evaluation").click();
+    await page.locator("[data-applied]").waitFor();
+    const [evaluated] = readEvaluations(cache, root, controlKey);
+    await page.keyboard.press("Escape");
+    await button("Back to sessions").click();
     await page
       .getByRole("button", { name: new RegExp(key.id) })
       .first()
       .click();
+    await page.locator(".timeline article").first().waitFor();
+    await button("Skill Map").click();
+    await page.getByText("Trace default", { exact: true }).waitFor();
+    assert.equal(await button("Evaluate").count(), 0);
+    assert.deepEqual(readEvaluations(cache, root, key), []);
+    await page.keyboard.press("Escape");
     await button("Decision Review").click();
     await page.getByRole("checkbox").check();
     await button("Open 1on1").click();
     await field("Topic 1").fill(topic);
-    await field("Question 1").fill(question);
+    await field("Question 1").fill("Initial private wording");
     await field("Private memo").fill("OmitMemo");
     await button("Save private agenda").click();
     await page.getByText("Saved locally", { exact: true }).waitFor();
+    await field("Question 1").fill(question);
+    await button("Save private agenda").click();
+    await page.getByText("Saved locally", { exact: true }).waitFor();
+    const saved = await readBriefing(cache, root, key);
     await page.keyboard.press("Escape");
     await button("Open 1on1").waitFor();
     await page.keyboard.press("Escape");
@@ -198,6 +228,18 @@ export async function meeting(provider) {
       await button("Review preview").waitFor();
       assert.equal(await button("Save file").count(), 0);
     }
+    async function capture(window, name) {
+      if (process.env.TRACE_MEETING_REVIEW !== "1") return;
+      const folder = fileURLToPath(
+        new URL("../.trace/meeting-review/", import.meta.url),
+      );
+      mkdirSync(folder, { recursive: true });
+      await window.evaluate(() => document.fonts.ready);
+      await window.screenshot({
+        path: join(folder, `${provider}-${name}.png`),
+        fullPage: true,
+      });
+    }
     async function present() {
       await preview("presentation");
       await button("Approve preview").click();
@@ -216,6 +258,7 @@ export async function meeting(provider) {
       ]);
       audit(await shared.content());
       assert.equal(await shared.opener(), null);
+      await capture(shared, "presentation");
       const closed = shared.waitForEvent("close", { timeout: 10000 });
       await revoke();
       await closed;
@@ -273,7 +316,20 @@ export async function meeting(provider) {
       audit(bytes);
       return { file, bytes: bytes.length, ...times, gui, saveMs };
     }
-    return { input, topic, question, page, dest, run, cancel, present, close };
+    return {
+      input,
+      topic,
+      question,
+      page,
+      dest,
+      run,
+      cancel,
+      present,
+      close,
+      evaluated,
+      saved,
+      capture,
+    };
   } catch (error) {
     await close();
     throw error;

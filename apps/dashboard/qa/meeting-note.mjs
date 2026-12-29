@@ -6,7 +6,7 @@ import { audit } from "./disclosure-audit.mjs";
 
 // A disposable local note. Transfer the exported bytes, not the source session.
 export async function verifyNote(
-  { topic, question, page, dest },
+  { topic, question, page, dest, capture },
   { markdown, png },
 ) {
   audit(markdown);
@@ -46,6 +46,7 @@ export async function verifyNote(
       }, image),
     );
     assert.ok(requests.every((r) => r === url));
+    await capture(local, "note");
   } finally {
     await context.close();
   }
