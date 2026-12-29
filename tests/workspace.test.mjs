@@ -108,3 +108,4 @@ test("pnpm rejects incompatible engines from root and dashboard", async (t) => {
     assert.match(r.stdout + r.stderr, /20\.0\.0/);
   }
 });
+import "./ledger.mjs";
