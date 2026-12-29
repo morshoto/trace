@@ -123,3 +123,35 @@ fails the entire preview. Refresh the choices and ask the user to select again.
 Keep tokens local. A recorded answer, draft, preview or schema check grants no
 permission to render, publish or send content. Previewing writes no receipt
 and requires no cache or contract migration.
+
+### Authorize a renderer
+
+Create one `createShareGate(cache, root)` per private interaction. The dashboard
+worker also supplies its pinned session inspector. Call `gate.options(key)`,
+then `gate.preview(key, selection)` and display the returned format and exact
+projection. Only an explicit user confirmation may call
+`gate.approve(key, displayedPreview)`. The receipt stays private in that
+process. A copied projection, token, approval from another gate or saved
+briefing cannot grant permission.
+
+Call `gate.revoke()` immediately on edits, locale changes that affect reviewed
+content, cancellation, closing or switching sessions. A new options request
+or preview also supersedes pending and approved work. Source, draft and
+correction changes require another preview. Repeated renders are allowed
+while approval remains current. Presentation must recheck the worker and
+clear the window on denial.
+
+Use `gate.render(key, receipt, format, writer)` for every output. Writers
+receive a frozen projection with only the reviewed Share v1 fields. Call
+`await assertApproved(share, format)` at entry and again after asynchronous
+work. Return the result in memory and wait for the gate's final check before
+publishing it. A failed source check retires the receipt. The writer argument
+loses authority when the callback settles. Never write a destination or open
+a window inside a callback before the gate returns.
+
+This API trusts local code to display the exact preview and respect explicit
+user actions. It cannot recall an already released file or authenticate a
+recipient. No private approval state is persisted.
+
+Run `pnpm exec vitest run packages/sdk/src/share-gate.test.ts` for the five
+format boundaries, then `pnpm build` for the isolated worker checks.
