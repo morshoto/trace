@@ -1,7 +1,12 @@
 import { parseArgs } from "node:util";
 
 export async function dashboard(args: string[]) {
-  let options: { root: string; cache: string; headless?: boolean };
+  let options: {
+    root: string;
+    cache: string;
+    headless?: boolean;
+    profile?: string;
+  };
   try {
     const { values, tokens } = parseArgs({
       args,
@@ -9,12 +14,14 @@ export async function dashboard(args: string[]) {
       options: {
         root: { type: "string" },
         cache: { type: "string" },
+        profile: { type: "string" },
         headless: { type: "boolean" },
       },
     });
     if (
       !values.root ||
       !values.cache ||
+      values.profile === "" ||
       tokens.length !== Object.keys(values).length
     )
       throw Error();
@@ -22,10 +29,11 @@ export async function dashboard(args: string[]) {
       root: values.root,
       cache: values.cache,
       headless: values.headless,
+      profile: values.profile,
     };
   } catch {
     console.error(
-      "Usage: trace-mentor dashboard --root DIR --cache DIR [--headless]",
+      "Usage: trace-mentor dashboard --root DIR --cache DIR [--headless] [--profile FILE]",
     );
     return 2;
   }
@@ -39,6 +47,7 @@ export async function dashboard(args: string[]) {
       options.cache,
       options.root,
       options.headless,
+      options.profile,
     );
     const stop = () => void app.close();
     process.once("SIGINT", stop);
