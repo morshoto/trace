@@ -1,0 +1,64 @@
+.selectors {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.selectors label,
+.scope,
+.checkpoint dt {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.selectors select {
+  display: block;
+  margin-top: 0.35rem;
+  min-width: min(10rem, 100%);
+  font-size: 1rem;
+}
+.scope {
+  margin: 1rem 0;
+}
+.checkpoint {
+  border: var(--border);
+  background: var(--surface);
+  padding: var(--space);
+  border-radius: 1rem;
+}
+.checkpoint dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+.checkpoint dd {
+  margin: 0;
+}
+.checkpoint h3 {
+  font-size: 1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.checkpoint ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkpoint li {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 0.5rem;
+  padding: 0.85rem 0;
+  border-top: var(--border);
+  align-items: center;
+}
+.checkpoint li :last-child {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+@media (max-width: 42rem) {
+  .checkpoint li {
+    grid-template-columns: 1fr 1fr;
+  }
+  .checkpoint li :last-child {
+    grid-column: 1 / -1;
+  }
+}
