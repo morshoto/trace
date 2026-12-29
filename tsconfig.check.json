@@ -3,7 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "paths": {
-      "@trace-internal/sdk": ["./packages/sdk/src/index.ts"]
+      "@trace-internal/sdk": ["./packages/sdk/src/index.ts"],
+      "@trace-internal/sdk/profile": ["./packages/sdk/src/profile.ts"]
     },
     "jsx": "react-jsx"
   },

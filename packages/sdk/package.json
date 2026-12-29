@@ -8,7 +8,13 @@
   "scripts": {
     "build": "tsc"
   },
-  "exports": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./profile": {
+      "browser": "./src/profile.ts",
+      "default": "./dist/profile.js"
+    }
+  },
   "dependencies": {
     "zod": "^4.6.7"
   }
