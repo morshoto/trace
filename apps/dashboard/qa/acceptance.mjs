@@ -216,6 +216,12 @@ for (const provider of ["codex", "claude"])
                 ids[i],
             ),
           );
+          if (provider === "claude" && i >= 2)
+            assert.ok(
+              text.includes("Line 4 · Block " + (i - 2)),
+              "Show the zero-based source block for each event on line 4",
+            );
+          else assert.ok(!text.includes(" · Block "));
           if (i === 3)
             assert.ok(text.includes(detail.session.events[i].reason));
           if (i === 1 || i === 2)
