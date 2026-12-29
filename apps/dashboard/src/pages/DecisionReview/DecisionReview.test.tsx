@@ -122,3 +122,14 @@ test("each lifecycle label remains readable with keyboard alone", async () => {
     expect(detail.getByText("No observed result")).toBeTruthy();
   }
 });
+
+test("duplicate questions have distinct accessible positions", async () => {
+  const value = decisionsExample();
+  value.items[1].proposal.text = "When?";
+  render(
+    <DecisionReview {...props} load={async () => ({ ok: true, value })} />,
+  );
+  const list = await screen.findByRole("list", { name: "Decisions" });
+  expect(within(list).getByRole("button", { name: /1.*When\?/ })).toBeTruthy();
+  expect(within(list).getByRole("button", { name: /2.*When\?/ })).toBeTruthy();
+});
