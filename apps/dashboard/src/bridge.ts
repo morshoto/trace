@@ -1,4 +1,4 @@
-import { readReplay } from "@trace-internal/sdk";
+import { commandCounts, readReplay } from "@trace-internal/sdk";
 import type {
   Key,
   Reader,
@@ -10,7 +10,9 @@ import { z } from "zod";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { privateDetail } from "../../../contracts/v2/detail.mjs";
 
-type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }>;
+type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
+  commandCounts?: ReturnType<typeof commandCounts>;
+};
 type SessionBrowser = {
   stats?: LocalClient["stats"];
   search: SessionSearch;
@@ -104,7 +106,16 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const { key, capability } = detail.value;
     return {
       ok: true,
-      value: { ...metadata, session, activity, key, capability },
+      value: {
+        ...metadata,
+        ...(metadata.log
+          ? { commandCounts: commandCounts(metadata.log.executions) }
+          : {}),
+        session,
+        activity,
+        key,
+        capability,
+      },
     } as const;
   } catch {
     return { ok: false, error: "failed" } as const;

@@ -1,6 +1,36 @@
 import type { en } from "./en.js";
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  summaryModels: "モデルとスキル参照",
+  summaryModel: "モデル",
+  summarySkills: "スキル参照",
+  summarySkillNote:
+    "ファイルへの参照はスキルの実行を証明しません。ワイルドカードの一致は不確かです。",
+  summaryPattern: "ワイルドカード",
+  summaryOutput: "出力トークン",
+  summaryCommands: "よく使うコマンド",
+  summaryUsage: "使用量の詳細",
+  summaryBins:
+    "記録順に連続する測定値をまとめた棒グラフです。幅は経過時間を表しません。",
+  summaryHistory: "実行履歴",
+  summaryCounts:
+    "同じコマンドは実行ごとに1回だけ数えます。パイプラインでは複数の名前に集計されます。終了コードが0以外の場合はプロセスの失敗のみを示します。",
+  summaryMissing: "実行データがありません。",
+  summaryNone: "完了した実行はありません。",
+  summaryEmpty: "記録なし",
+  summaryClose: "閉じる",
+  summaryEstimate: "推定",
+  summaryExit: "終了コード",
+  summaryDuration: "所要時間",
+  summaryInput: "入力",
+  summaryCached: "キャッシュ済み入力（内数）",
+  summaryTotal: "合計",
+  summaryPartial: "一部のみ記録",
+  summarySample: "測定番号",
+  summaryAll: "すべてのコマンド",
+  summaryNames: "識別できたコマンドはありません。",
+  summaryModelNote: "ターン順のモデル",
+  summarySource: "イベント",
   codes: {
     developer: "開発者",
     assistant: "アシスタント",

@@ -9,8 +9,12 @@ import type {
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./timeline.css";
+import { SessionSummary } from "./session-summary.js";
 
 type Replay = {
+  commandCounts?: ReturnType<
+    typeof import("@trace-internal/sdk").commandCounts
+  >;
   log?: ReplayV3;
   session: Session;
   activity: Activity;
@@ -36,15 +40,19 @@ export function matches(key: Key, value: Replay) {
   );
 }
 
-export function SessionDetail({
-  sessionKey,
-  detail,
-  close,
-}: {
+type DetailProps = {
   sessionKey: Key;
   detail: Detail;
   close: () => void;
-}) {
+  onDirectory?: (directory: string) => void;
+};
+export function SessionDetail(props: DetailProps) {
+  const { provider, id, revision } = props.sessionKey;
+  return (
+    <ScopedDetail key={JSON.stringify([provider, id, revision])} {...props} />
+  );
+}
+function ScopedDetail({ onDirectory, sessionKey, detail, close }: DetailProps) {
   const { m } = useLocale();
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
   const back = useRef<HTMLButtonElement>(null);
@@ -69,7 +77,12 @@ export function SessionDetail({
         if (active) setState("failed");
       });
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      )
+        close();
     };
     window.addEventListener("keydown", onEscape);
     return () => {
@@ -82,10 +95,20 @@ export function SessionDetail({
       <button ref={back} type="button" onClick={close}>
         {m.back}
       </button>
-      <h2>{sessionKey.id}</h2>
-      <p>
-        {sessionKey.provider} · {m.revision} {sessionKey.revision}
-      </p>
+      {typeof state !== "string" && state.log ? (
+        <SessionSummary
+          log={state.log}
+          counts={state.commandCounts}
+          onDirectory={onDirectory}
+        />
+      ) : (
+        <>
+          <h2>{sessionKey.id}</h2>
+          <p>
+            {sessionKey.provider} · {m.revision} {sessionKey.revision}
+          </p>
+        </>
+      )}
       {state === "loading" ? (
         <output>{m.loadingEvents}</output>
       ) : state === "failed" ? (
