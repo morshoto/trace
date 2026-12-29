@@ -118,3 +118,22 @@ test("unknown record shapes signal a gap without guessing a speaker", () => {
   assert.equal(result.gaps.length, 1);
   assert.equal(result.events.length, 1);
 });
+
+test('capture source and version per event across surfaces',()=>{
+  for (const source of ['cli','vscode','desktop']) {
+    const record=row('session_meta',{id:'A',cli_version:'synthetic-2',source})
+    const [event]=replayLines(record,user).events
+    assert.equal(event.surface,source)
+    assert.equal(event.version,'synthetic-2')
+  }
+})
+test('zstd archive survives an unrelated unreadable source',async t=>{
+  const {zstdCompressSync}=await import('node:zlib')
+  const dir = mkdtempSync(join(tmpdir(),'trace-'))
+  t.after(()=>rmSync(dir,{recursive:true}))
+  const archive=join(dir,'archive.jsonl.zst')
+  writeFileSync(archive,zstdCompressSync([meta,user].join('\n')))
+  const result=probe([join(dir,'missing'),archive])
+  assert.equal(result.events.length,1)
+  assert.equal(result.gaps.length,1)
+})
