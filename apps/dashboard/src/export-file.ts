@@ -49,7 +49,7 @@ export async function writeExport(
   destination: string,
 ) {
   const bytes = await render(gate, key, receipt);
-  const stage = join(dirname(destination), ".trace-" + randomUUID() + ".tmp");
+  const stage = join(dirname(destination), `.trace-${randomUUID()}.tmp`);
   const fd = openSync(stage, "wx", 0o600);
   try {
     try {

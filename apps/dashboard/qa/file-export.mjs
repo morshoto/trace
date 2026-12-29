@@ -117,11 +117,11 @@ async function cli(
   const { choices } = await next();
   const fields = format === "mermaid" ? { topic } : { topic, question };
   child.stdin.write(
-    JSON.stringify({ items: [{ token: choices[0].token, ...fields }] }) + "\n",
+    `${JSON.stringify({ items: [{ token: choices[0].token, ...fields }] })}\n`,
   );
   const { id, projection } = await next();
   assert.deepEqual(projection, { version: 1, items: [fields] });
-  child.stdin.end(JSON.stringify(answer(id)) + "\n");
+  child.stdin.end(`${JSON.stringify(answer(id))}\n`);
   const [code] = await exit;
   assert.ok(!diagnostic.includes(output) && !diagnostic.includes(root));
   if (code === 0) assert.deepEqual(await next(), { status: "saved" });
@@ -130,16 +130,16 @@ async function cli(
 test("CLI and the production studio write identical approved files in four formats", async (t) => {
   const input = fixture(t);
   const page = await studio(t, input, async (format) =>
-    join(input.dest, "ui-" + format),
+    join(input.dest, `ui-${format}`),
   );
   for (const format of ["html", "markdown", "mermaid", "png"]) {
-    const out = join(input.dest, "cli-" + format);
+    const out = join(input.dest, `cli-${format}`);
     assert.equal(await cli(t, input, format, out), 0);
     await approve(page, format);
     await button(page, "Save file").click();
     await page.getByText("File saved", { exact: true }).waitFor();
     const bytes = readFileSync(out);
-    assert.ok(bytes.equals(readFileSync(join(input.dest, "ui-" + format))));
+    assert.ok(bytes.equals(readFileSync(join(input.dest, `ui-${format}`))));
     if (format === "png")
       assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     else {
@@ -296,10 +296,10 @@ test("plain CLI requires deliberate approval of the displayed topics", async (t)
       child.stdout.on("data", () => {
         const challenge = shown.match(/Type (approve [a-f0-9-]{36}) to save/);
         if (challenge && !child.stdin.writableEnded)
-          child.stdin.end(challenge[1] + "\n");
+          child.stdin.end(`${challenge[1]}\n`);
       });
       child.stdin.write("3,1\n");
-    } else child.stdin.end("3,1\n" + response + "\n");
+    } else child.stdin.end(`3,1\n${response}\n`);
     const [status] = await exit;
     assert.equal(status === 0, response === "fresh");
     assert.equal(existsSync(output), response === "fresh");

@@ -19,7 +19,7 @@ const run = promisify(execFile);
 // Only fixed application strings enter the native dialog. No preview content,
 // record identifier or browser-supplied path is passed to a system command.
 export const chooseDestination: DestinationPicker = async (format, signal) => {
-  const name = "discussion." + extensions[format];
+  const name = `discussion.${extensions[format]}`;
   let output: string;
   const options = { signal, encoding: "utf8" as const, windowsHide: true };
   if (process.platform === "darwin") {
@@ -56,7 +56,7 @@ end try`,
       output = (
         await run(
           "zenity",
-          ["--file-selection", "--save", "--filename=" + name],
+          ["--file-selection", "--save", `--filename=${name}`],
           options,
         )
       ).stdout;
