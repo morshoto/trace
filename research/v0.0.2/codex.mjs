@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, zstdDecompressSync } from "node:zlib";
 
 // Prefer semantic messages over mirrored transport, which also carries context.
 export function replay(source) {
   const events = [],
     gaps = [];
-  let session, version, model, parent, totalTokens;
+  let session, surface, version, model, parent, totalTokens;
   for (const [offset, line] of source.split("\n").entries()) {
     if (!line.trim()) continue;
     const position = offset + 1;
@@ -25,6 +25,7 @@ export function replay(source) {
     if (record.type === "session_meta") {
       session = typeof p.id === "string" ? p.id : undefined;
       version = p.cli_version;
+      surface = typeof p.source === "string" ? p.source : undefined;
       parent = p.source?.subagent?.thread_spawn?.parent_thread_id;
       model = undefined;
       totalTokens = undefined;
@@ -45,6 +46,7 @@ export function replay(source) {
         session,
         position,
         version,
+        surface,
         parent,
         model,
         actor,
@@ -94,7 +96,12 @@ export function probe(paths) {
     try {
       const bytes = readFileSync(path);
       data = replay(
-        (path.endsWith(".gz") ? gunzipSync(bytes) : bytes).toString("utf8"),
+        (path.endsWith(".gz")
+          ? gunzipSync(bytes)
+          : path.endsWith(".zst")
+            ? zstdDecompressSync(bytes)
+            : bytes
+        ).toString("utf8"),
       );
     } catch {
       gaps.push({ reason: "unreadable source" });
