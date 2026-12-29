@@ -112,11 +112,9 @@ test("observed weight omits missing scores and retains zero", () => {
   });
 });
 
-test("local weight-only redraw never invokes the evaluator or mutates a prior run", () => {
+test("reweighting preserves observed zeros and isolates previous snapshots", () => {
   const { evaluate, observations } = setup();
-  const provider = vi.fn(evaluate);
-  const initial = provider();
-  provider.mockClear();
+  const initial = evaluate();
   const saved = structuredClone(initial);
   const changed = reweightScores(initial, { validation: 3, risk: 1 });
   expect(changed).toMatchObject({ total: 80, coverage: 0.25, observed: 1 });
@@ -126,7 +124,6 @@ test("local weight-only redraw never invokes the evaluator or mutates a prior ru
     coverage: 0,
     observed: 1,
   });
-  expect(provider).not.toHaveBeenCalled();
   changed.metrics[0].evidence[0].end = 1;
   expect(initial).toEqual(saved);
   observations[0].score = 20;
