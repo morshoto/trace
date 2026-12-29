@@ -1,18 +1,70 @@
 import type { Reader, Session, ReplayEvent } from "./ports.js";
 import { finish, record, timestamp } from "./replay.js";
 
-export const claudeReader: Reader = {
+function validId(value: unknown): value is string {
+  return typeof value === "string" && /^[a-zA-Z0-9_-]+$/.test(value);
+}
+
+function observation(usage: Record<string, unknown> | undefined) {
+  if (!usage) return;
+  const counts = [
+    usage.input_tokens,
+    usage.output_tokens,
+    "cache_creation_input_tokens" in usage
+      ? usage.cache_creation_input_tokens
+      : 0,
+    "cache_read_input_tokens" in usage ? usage.cache_read_input_tokens : 0,
+  ];
+  let tokens = 0;
+  for (const count of counts) {
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0)
+      return;
+    tokens += count;
+  }
+  if (Number.isSafeInteger(tokens))
+    return { scope: "message" as const, tokens };
+}
+
+type Detail = {
+  id: string;
+  parentUuid?: string | null;
+  tool?: { kind: "call" | "result"; callId: string };
+  usage?: ReturnType<typeof observation>;
+};
+
+function toolText(content: unknown) {
+  if (typeof content === "string") return content;
+  if (
+    Array.isArray(content) &&
+    content.length &&
+    content.every(
+      (item) => item?.type === "text" && typeof item.text === "string",
+    )
+  )
+    return content.map((item) => item.text).join("\n");
+}
+
+export const claudeReader = {
   provider: "claude",
   read(raw) {
     try {
       const lines = raw.trimEnd().split("\n");
-      const header = record(lines[0]);
-      if (header?.type !== "summary") throw Error();
+      const rows = lines.map(record);
+      const header = rows.find(
+        (row) =>
+          validId(row?.sessionId) &&
+          ["summary", "user", "assistant"].includes(row.type),
+      );
+      if (!header) throw Error();
+      const summarized = header === rows[0] && header.type === "summary";
+      const synthetic = summarized && header.version === "synthetic-1";
+      const details: Detail[] = [];
       const session: Session = {
         version: 1,
         provider: "claude",
         id: header.sessionId,
-        providerVersion: header.version ?? null,
+        providerVersion:
+          (typeof header.version === "string" && header.version) || null,
         revision: header.revision ?? 1,
         events: [],
       };
@@ -30,8 +82,8 @@ export const claudeReader: Reader = {
         session.events.push(event);
         times.push(time);
       }
-      for (let i = 1; i < lines.length; i++) {
-        const row = record(lines[i]);
+      for (let i = summarized ? 1 : 0; i < lines.length; i++) {
+        const row = rows[i];
         const source = { segment: 1, line: i + 1 };
         function gap(reason: "partial" | "missing-parent" | "unknown") {
           append(
@@ -49,6 +101,10 @@ export const claudeReader: Reader = {
           gap("partial");
           continue;
         }
+        if (row.sessionId == null) {
+          gap("unknown");
+          continue;
+        }
         if (row.sessionId !== session.id)
           return { ok: false, error: "conflict" };
         if (row.version !== session.providerVersion)
@@ -62,7 +118,8 @@ export const claudeReader: Reader = {
         }
         const { agentId: agent, uuid, parentUuid, message, type } = row;
         if (
-          !uuid ||
+          !validId(uuid) ||
+          (agent != null && !validId(agent)) ||
           !["user", "assistant"].includes(type) ||
           message?.role !== type
         ) {
@@ -91,6 +148,14 @@ export const claudeReader: Reader = {
           if (!missingParent) gap("unknown");
           continue;
         }
+        const known =
+          row.version === "2.1.231" ||
+          (synthetic && row.version === "synthetic-1");
+        const mixed = blocks.some((block) => block?.type !== "text");
+        let usage =
+          type === "assistant" && known && typeof message.usage === "object"
+            ? observation(message.usage)
+            : undefined;
         for (const [index, block] of blocks.entries()) {
           const id = unique(index === 0 ? uuid : uuid + "_b" + index);
           const base = {
@@ -105,19 +170,25 @@ export const claudeReader: Reader = {
             },
           };
           const time = timestamp(row.timestamp);
-          if (
-            block?.type === "tool_result" &&
-            block.tool_use_id &&
-            typeof block.content === "string"
-          ) {
+          const detail: Detail = { id };
+          if (parentUuid === null || validId(parentUuid))
+            detail.parentUuid = parentUuid;
+          details.push(detail);
+          const call = block?.type === "tool_use" && type === "assistant";
+          const result = block?.type === "tool_result" && type === "user";
+          const callId = call ? block.id : block?.tool_use_id;
+          const output =
+            call && typeof block.name === "string" && block.name
+              ? block.name
+              : result
+                ? toolText(block.content)
+                : undefined;
+          if (validId(callId) && output !== undefined) {
+            detail.tool = { kind: call ? "call" : "result", callId };
+            if (usage) detail.usage = usage;
+            usage = undefined;
             append(
-              {
-                ...base,
-                kind: "tool",
-                speaker: "tool",
-                callId: block.tool_use_id,
-                output: block.content,
-              },
+              { ...base, kind: "tool", speaker: "tool", callId, output },
               time,
             );
           } else if (
@@ -126,22 +197,40 @@ export const claudeReader: Reader = {
             block.text
           ) {
             const speaker =
-              type === "assistant"
-                ? "assistant"
-                : agent || row.isMeta || row.isSidechain
-                  ? "context"
-                  : "developer";
+              type === "user" &&
+              (agent ||
+                row.isMeta ||
+                row.isSidechain ||
+                row.isCompactSummary ||
+                row.isVisibleInTranscriptOnly ||
+                row.sourceToolAssistantUUID)
+                ? "context"
+                : !known
+                  ? "unknown"
+                  : type === "assistant"
+                    ? "assistant"
+                    : !synthetic && (mixed || missingParent)
+                      ? "unknown"
+                      : "developer";
             append(
-              { ...base, kind: "message", speaker, text: block.text },
+              {
+                ...base,
+                kind: "message",
+                speaker,
+                text: block.text,
+                ...(usage ? { usage } : {}),
+              },
               time,
             );
+            usage = undefined;
           } else append({ ...base, kind: "gap", reason: "unknown" }, time);
           parents.set(key, id);
         }
       }
-      return finish(session, times);
+      const replay = finish(session, times);
+      return replay.ok ? { ...replay, details } : replay;
     } catch {
       return { ok: false, error: "malformed" };
     }
   },
-};
+} satisfies Reader;
