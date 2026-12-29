@@ -4,6 +4,11 @@ const config: StorybookConfig = {
   framework: "@storybook/react-vite",
   stories: ["../src/pages/**/*.stories.tsx"],
   addons: ["@storybook/addon-docs"],
-  core: { disableTelemetry: true },
+  core: {
+    disableTelemetry: true,
+    disableProjectJson: true,
+    disableWhatsNewNotifications: true,
+    enableCrashReports: false,
+  },
 };
 export default config;
