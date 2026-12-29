@@ -1,3 +1,4 @@
+import { useLocale } from "./locale.js";
 import "./theme.css";
 
 const storageKey = "trace.theme";
@@ -14,9 +15,10 @@ export function readPreference() {
 }
 
 export function ThemePicker() {
+  const { m } = useLocale();
   return (
     <label className="theme">
-      Theme
+      {m.theme}
       <select
         defaultValue={document.documentElement.dataset.theme}
         onChange={(event) => {
@@ -29,9 +31,9 @@ export function ThemePicker() {
           }
         }}
       >
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
+        <option value="system">{m.system}</option>
+        <option value="light">{m.light}</option>
+        <option value="dark">{m.dark}</option>
       </select>
     </label>
   );

@@ -1,3 +1,5 @@
+import { useLocale } from "./locale.js";
+import { LocaleProvider, LanguagePicker, type Locale } from "./locale.js";
 import type { LocalClient } from "./bridge.js";
 import type { StatsFilters } from "@trace-internal/sdk";
 import {
@@ -21,12 +23,6 @@ function subscribe(update: () => void) {
   window.addEventListener("hashchange", update);
   return () => window.removeEventListener("hashchange", update);
 }
-const titles = {
-  overview: "Overview",
-  session: "Session sample",
-  explorer: "Session Explorer",
-  missing: "Page not found",
-} satisfies Record<Route, string>;
 export function Shell({
   local,
   settings,
@@ -78,24 +74,30 @@ export function Shell({
   );
 }
 
-export function PageFrame({
-  current,
-  settings,
-  local,
-  children,
-}: {
-  current: keyof typeof titles;
+type FrameProps = {
+  current: Route;
   settings?: ReactNode;
   local?: boolean;
   children: ReactNode;
-}) {
+  previewLocale?: Locale;
+};
+export function PageFrame({ previewLocale, ...props }: FrameProps) {
+  return (
+    <LocaleProvider initial={previewLocale}>
+      <Frame {...props} />
+    </LocaleProvider>
+  );
+}
+function Frame({ current, settings, local, children }: FrameProps) {
+  const { m } = useLocale();
+  const picker = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(current);
   useLayoutEffect(() => {
-    document.title = `${titles[current]} · Trace`;
+    document.title = `${m[current]} · Trace`;
     if (previous.current !== current) heading.current?.focus();
     previous.current = current;
-  }, [current]);
+  }, [current, m]);
   return (
     <>
       <header className="mast">
@@ -111,7 +113,7 @@ export function PageFrame({
             </svg>
             Trace
           </strong>
-          <nav aria-label="Dashboard">
+          <nav aria-label={m.dashboard}>
             {(local
               ? (["overview", "explorer"] as const)
               : (["overview", "session"] as const)
@@ -121,24 +123,32 @@ export function PageFrame({
                 href={`#${id}`}
                 aria-current={current === id ? "page" : undefined}
               >
-                {titles[id]}
+                {m[id]}
               </a>
             ))}
           </nav>
           {settings}
         </div>
       </header>
+      <button
+        type="button"
+        className="language-skip"
+        onClick={() => picker.current?.querySelector("select")?.focus()}
+      >
+        {m.language}
+      </button>
       <main key={current}>
         <p className="context">
-          {local
-            ? "Local workspace · Private"
-            : "Synthetic workspace · Private"}
+          {local ? m.localWorkspace : m.syntheticWorkspace}
         </p>
         <h1 ref={heading} tabIndex={-1}>
-          {titles[current]}
+          {m[current]}
         </h1>
         {children}
       </main>
+      <footer ref={picker} className="language">
+        <LanguagePicker />
+      </footer>
     </>
   );
 }
