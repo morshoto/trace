@@ -3,13 +3,29 @@ import { Dashboard as Legacy } from "../v1/golden.mjs";
 import { Review } from "../v1/evaluation.mjs";
 import { Briefing, approve, preview, project } from "../v1/sharing.mjs";
 
+import { createHash } from "node:crypto";
+function bind(review, s) {
+  const { digest } = approve(review, s.briefing);
+  return {
+    version: 2,
+    digest: createHash("sha256")
+      .update(JSON.stringify([2, s.generation, digest]))
+      .digest("hex"),
+  };
+}
 const generation = z.int().nonnegative();
 const Sharing = z.strictObject({
   state: z.enum(["private", "draft", "approved", "revoked"]),
   generation,
   briefing: Briefing.nullable(),
   receipt: z
-    .strictObject({ generation, approval: Legacy.shape.approval.unwrap() })
+    .strictObject({
+      generation,
+      approval: z.strictObject({
+        version: z.literal(2),
+        digest: z.string().regex(/^[a-f0-9]{64}$/),
+      }),
+    })
     .nullable(),
 });
 export const Dashboard = z
@@ -24,7 +40,7 @@ export const Dashboard = z
       if (s.briefing) preview(review, s.briefing);
       if (s.receipt) {
         if (s.receipt.generation !== s.generation) return false;
-        project([review], s.briefing, s.receipt.approval);
+        return bind(review, s).digest === s.receipt.approval.digest;
       }
       return true;
     } catch {
@@ -55,7 +71,7 @@ export function transition(input, action, selection) {
   if (action === "approve" && s.state === "draft") {
     s.receipt = {
       generation: s.generation,
-      approval: approve(copy.review, s.briefing),
+      approval: bind(copy.review, s),
     };
     s.state = "approved";
   } else if (
@@ -73,5 +89,7 @@ export function transition(input, action, selection) {
 }
 export function projection(input) {
   const { review, sharing: s } = Dashboard.parse(input);
-  return s.receipt ? project([review], s.briefing, s.receipt.approval) : null;
+  return s.receipt
+    ? project([review], s.briefing, approve(review, s.briefing))
+    : null;
 }

@@ -72,3 +72,18 @@ test("only current approval projects, including after undo", () => {
     transition(initial, "edit", { ...legacy.briefing, session: "foreign" }),
   );
 });
+test("rewrapping a revoked or legacy receipt cannot restore consent", () => {
+  const approved = transition(
+    transition(migrate(legacy), "edit", legacy.briefing),
+    "approve",
+  );
+  const revoked = transition(approved, "revoke");
+  for (const approval of [approved.sharing.receipt.approval, legacy.approval]) {
+    const sharing = {
+      ...revoked.sharing,
+      state: "approved",
+      receipt: { generation: revoked.sharing.generation, approval },
+    };
+    assert.throws(() => projection({ ...revoked, sharing }));
+  }
+});
