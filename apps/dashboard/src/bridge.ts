@@ -1,5 +1,13 @@
 import type { EvaluationClient, RunRecord } from "./evaluation.js";
-import { briefingSelectionSchema } from "@trace-internal/sdk";
+import {
+  scopedDraft,
+  type ReadBriefing,
+  type EditBriefing,
+} from "./private-drafts.js";
+import {
+  briefingEditSchema,
+  briefingSelectionSchema,
+} from "@trace-internal/sdk";
 import { scopedBriefing, type LoadBriefing } from "./briefing.js";
 import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
 import {
@@ -29,6 +37,8 @@ type SessionBrowser = {
   evaluation?: EvaluationClient;
   review?: LoadReview;
   briefing?: LoadBriefing;
+  readBriefing?: ReadBriefing;
+  editBriefing?: EditBriefing;
   save?: SaveCorrection;
   growth?: LocalClient["growth"];
   stats?: LocalClient["stats"];
@@ -117,6 +127,12 @@ const request = z.discriminatedUnion("op", [
     key,
     selection: briefingSelectionSchema.optional(),
   }),
+  z.strictObject({ op: z.literal("read-briefing"), key }),
+  z.strictObject({
+    op: z.literal("edit-briefing"),
+    key,
+    edit: briefingEditSchema,
+  }),
   z.strictObject({ op: z.literal("correct"), key, edit }),
   z.strictObject({ op: z.literal("list"), cursor }),
   z.strictObject({ op: z.literal("detail"), key }),
@@ -128,6 +144,8 @@ export type LocalClient = {
   skills?: import("./skills.js").LoadSkills;
   review?: LoadReview;
   briefing?: LoadBriefing;
+  readBriefing?: ReadBriefing;
+  editBriefing?: EditBriefing;
   save?: SaveCorrection;
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
@@ -140,6 +158,12 @@ export interface Send {
     request: Extract<Request, { op: "evaluation" }>,
   ): ReturnType<EvaluationClient>;
   (request: Extract<Request, { op: "briefing" }>): ReturnType<LoadBriefing>;
+  (
+    request: Extract<Request, { op: "read-briefing" }>,
+  ): ReturnType<ReadBriefing>;
+  (
+    request: Extract<Request, { op: "edit-briefing" }>,
+  ): ReturnType<EditBriefing>;
   (request: Extract<Request, { op: "correct" }>): ReturnType<SaveCorrection>;
   (request: Extract<Request, { op: "review" }>): ReturnType<LoadReview>;
   (request: Extract<Request, { op: "growth" }>): Promise<Result<GrowthReport>>;
@@ -198,6 +222,23 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
         (!sameKey(q.key, result.value.key) ||
           result.value.reports.some((r) => !scopedAttempt(q.key, r)) ||
           (result.value.redraw && !sameKey(q.key, result.value.redraw.key)))
+      )
+        return { ok: false, error: "conflict" } as const;
+      return result;
+    }
+    if (q.op === "read-briefing" || q.op === "edit-briefing") {
+      const result =
+        q.op === "read-briefing"
+          ? await browser.readBriefing?.(q.key)
+          : await browser.editBriefing?.(q.key, q.edit);
+      if (!result) return { ok: false, error: "invalid" } as const;
+      if (
+        result.ok &&
+        !scopedDraft(
+          q.key,
+          result.value,
+          q.op === "edit-briefing" ? q.edit : undefined,
+        )
       )
         return { ok: false, error: "conflict" } as const;
       return result;

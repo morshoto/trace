@@ -28,6 +28,8 @@ const send = host.traceRequest;
 if (send)
   host.traceLocal = {
     evaluation: (key, action) => send({ op: "evaluation", key, action }),
+    readBriefing: (key) => send({ op: "read-briefing", key }),
+    editBriefing: (key, edit) => send({ op: "edit-briefing", key, edit }),
     briefing: (key, selection) => send({ op: "briefing", key, selection }),
     save: (key, edit) => send({ op: "correct", key, edit }),
     review: (key) => send({ op: "review", key }),
