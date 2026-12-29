@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runBrowser } from "./browser.mjs";
+
+async function setup(page) {
+  await page.evaluate(() => {
+    window.detailProbe = async (key) => {
+      const events = Array.from({ length: 10000 }, (_, order) => ({
+        id: `e${order}`,
+        order,
+        source: { segment: 1, line: order + 1 },
+        kind: "message",
+        speaker: "developer",
+        text: "Repeated choice",
+      }));
+      const details = [];
+      for (const [index, kind] of [
+        [3, "call"],
+        [8999, "result"],
+      ]) {
+        events[index] = {
+          id: `e${index}`,
+          order: index,
+          source: { segment: 2, line: index + 1, agent: "branch" },
+          kind: "tool",
+          speaker: "tool",
+          callId: "pair",
+          output: kind === "call" ? "Check" : "Success",
+          parent: "e2",
+        };
+        details.push({ id: `e${index}`, tool: { kind, callId: "pair" } });
+      }
+      events[4] = {
+        id: "e4",
+        order: 4,
+        source: { segment: 1, line: 5 },
+        kind: "gap",
+        reason: "missing-parent",
+      };
+      return {
+        ok: true,
+        value: {
+          session: { ...key, version: 1, providerVersion: null, events },
+          activity: {
+            ...key,
+            version: 2,
+            startedAt: 0,
+            lastActivity: 9999,
+            events: events.map(({ id, order }) => ({
+              id,
+              time: order === 4 ? null : order,
+            })),
+          },
+          details,
+        },
+      };
+    };
+  });
+  await page.getByRole("link", { name: "Session Explorer" }).click();
+  const row = page
+    .getByRole("list", { name: "Sessions" })
+    .getByRole("button")
+    .last();
+  await row.focus();
+  const scroll = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "10,000 events" }).waitFor();
+  return { row, scroll };
+}
+
+for (const [width, theme] of [
+  [360, "dark"],
+  [1280, "light"],
+]) {
+  test(`bounded timeline, event identity, links and focus at ${width}`, async () => {
+    await runBrowser(
+      width,
+      theme,
+      async (page) => {
+        const { row, scroll } = await setup(page);
+        const list = page.getByRole("list", { name: "Event timeline" });
+        const rows = list.getByRole("listitem");
+        assert.ok((await rows.count()) < 30);
+        assert.deepEqual(
+          await rows
+            .locator("button")
+            .evaluateAll((nodes) =>
+              nodes.slice(0, 2).map((n) => n.dataset.event),
+            ),
+          ["e0", "e1"],
+        );
+        const jump = async (n) => {
+          await page.getByLabel("Event number").fill(String(n));
+          await page.keyboard.press("Enter");
+          await page.waitForFunction(
+            (id) => document.activeElement.dataset.event === id,
+            "e" + (n - 1),
+          );
+        };
+        await jump(5);
+        const detail = page.getByRole("article");
+        assert.match(await detail.innerText(), /missing-parent/);
+        assert.match(await detail.innerText(), /Unknown date/);
+        await jump(4);
+        assert.match(await detail.innerText(), /branch/);
+        await page.getByRole("button", { name: "Go to result" }).click();
+        await page.waitForFunction(
+          () => document.activeElement.dataset.event === "e8999",
+        );
+        assert.match(await detail.innerText(), /Success/);
+        assert.match(await detail.innerText(), /1970-01-01T00:00:08.999Z/);
+        await page.getByRole("button", { name: "Go to parent" }).click();
+        await page.waitForFunction(
+          () => document.activeElement.dataset.event === "e2",
+        );
+        await jump(10000);
+        await page.keyboard.press("ArrowUp");
+        await page.waitForFunction(
+          () => document.activeElement.dataset.event === "e9998",
+        );
+        assert.ok((await rows.count()) < 30);
+        await list.evaluate((e) => {
+          e.parentElement.scrollTop = e.parentElement.scrollHeight / 2;
+        });
+        await page.locator('[data-event="e5000"]').waitFor();
+        assert.ok((await rows.count()) < 30);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(
+          () => document.activeElement.getAttribute("aria-pressed") === "true",
+        );
+        assert.ok(await row.evaluate((e) => e === document.activeElement));
+        assert.equal(await page.evaluate(() => scrollY), scroll);
+      },
+      "dist/qa",
+    );
+  });
+}
+
+test("foreign revisions never expose detail", async () => {
+  await runBrowser(
+    1280,
+    "light",
+    async (page) => {
+      await page.evaluate(() => {
+        window.detailProbe = async (key) => ({
+          ok: true,
+          value: {
+            session: {
+              ...key,
+              revision: key.revision + 1,
+              events: [{ text: "synthetic-excluded" }],
+            },
+            activity: { ...key, events: [] },
+          },
+        });
+      });
+      await page.getByRole("link", { name: "Session Explorer" }).click();
+      await page
+        .getByRole("list", { name: "Sessions" })
+        .getByRole("button")
+        .first()
+        .click();
+      await page.getByRole("alert").waitFor();
+      assert.ok(!(await page.content()).includes("synthetic-excluded"));
+      await page.getByRole("button", { name: "Back to sessions" }).click();
+      await page.getByLabel("Keyword").waitFor();
+    },
+    "dist/qa",
+  );
+});
