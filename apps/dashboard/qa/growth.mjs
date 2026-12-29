@@ -22,12 +22,17 @@ test("the local Growth route uses persisted results and preserves the selected p
   const report = readGrowth(cache, root, { period: "month" });
   assert.equal(report.series[0].periods[0].count, 1);
   assert.equal(report.excluded.rerun, 1);
+
   await page.locator('nav a[href="#growth"]').click();
   await page
     .getByRole("combobox", { name: "Period", exact: true })
     .selectOption("month");
   const table = page.getByRole("table");
   await table.getByText("1", { exact: true }).waitFor();
+  await page
+    .getByRole("region", { name: "Excluded attempts" })
+    .getByText("Earlier runs")
+    .waitFor();
   assert.equal(await table.getByRole("row").count(), 2);
   await page.setViewportSize({ width: 360, height: 800 });
   for (const language of ["ja", "en"]) {

@@ -88,3 +88,58 @@ export function example({ period }: GrowthQuery): GrowthReport {
     ],
   };
 }
+
+export const differences = [
+  "profile",
+  "version",
+  "model",
+  "prompt",
+  "config",
+  "metrics",
+  "weight",
+  "coverage",
+] as const;
+export function separated(
+  changes: readonly (typeof differences)[number][] = differences,
+) {
+  const value = example({ period: "week" });
+  const selected = value.series[0];
+  const previous = structuredClone(selected);
+  previous.id = "prior";
+  previous.periods = previous.periods.slice(0, 1);
+  previous.undated = [];
+  selected.periods = selected.periods.slice(1);
+  selected.excluded = { ...selected.excluded, incompatible: 1 };
+  previous.excluded = {
+    ...previous.excluded,
+    incompatible: 5,
+    undated: 0,
+    rerun: 0,
+  };
+  if (changes.includes("profile"))
+    previous.profile = { ...previous.profile, id: "field", label: "Field" };
+  if (changes.includes("version")) previous.profile.version = "0.8.0";
+  if (changes.includes("model")) previous.model = "local-rubric-v0";
+  if (changes.includes("config")) previous.configHash = "c".repeat(64);
+  if (changes.includes("prompt")) previous.promptHash = "d".repeat(64);
+  if (changes.includes("metrics")) previous.metrics[1].id = "checks";
+  if (changes.includes("weight")) {
+    previous.metrics[0].weight = 3;
+    previous.coverage = 0.75;
+  }
+  if (changes.includes("coverage")) {
+    previous.metrics[0].observed = false;
+    previous.metrics[1].observed = true;
+    previous.coverage = changes.includes("weight") ? 0.25 : 0.5;
+  }
+  for (const row of previous.periods) {
+    row.metrics = previous.metrics.map((m) => ({
+      id: m.id,
+      score: m.observed ? 0 : null,
+    }));
+    row.points[0].metrics = row.metrics;
+  }
+  value.series.push(previous);
+  value.profiles.push(previous.profile);
+  return value;
+}
