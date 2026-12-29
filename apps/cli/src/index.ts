@@ -1,10 +1,11 @@
+import { dashboard } from "./dashboard.js";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { localIndex, syncSessions } from "@trace-internal/sdk";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions\n  sync, sessions: --root DIR --cache DIR [--json]";
+  "Usage: trace-mentor help | version | sync | sessions | dashboard\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions: --root DIR --cache DIR [--json]";
 
 function sync(cache: string, root: string, json: boolean) {
   const { count, warnings } = syncSessions(cache, root, (code) =>
@@ -71,4 +72,7 @@ function main(args: string[]): number {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode =
+    process.argv[2] === "dashboard"
+      ? await dashboard(process.argv.slice(3))
+      : main(process.argv.slice(2));

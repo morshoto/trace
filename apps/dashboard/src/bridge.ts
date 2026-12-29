@@ -19,6 +19,7 @@ const key = z.strictObject({
 const query = z.strictObject({
   provider: provider.optional(),
   keyword: z.string().optional(),
+  dateMode: z.literal("activity").optional(),
   from: z.string().optional(),
   to: z.string().optional(),
   cursor,
@@ -34,6 +35,15 @@ export type LocalClient = {
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
 };
+
+export interface Send {
+  (
+    request: Extract<Request, { op: "search" }>,
+  ): ReturnType<LocalClient["search"]>;
+  (
+    request: Extract<Request, { op: "detail" }>,
+  ): ReturnType<LocalClient["detail"]>;
+}
 
 export async function dispatch(browser: SessionBrowser, input: unknown) {
   try {
