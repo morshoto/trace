@@ -184,7 +184,9 @@ function Overview({
                               .toISOString()
                               .slice(0, 10)}
                       </span>
-                      <span>{row.count} total events</span>
+                      <span>
+                        {row.count} total {row.count === 1 ? "event" : "events"}
+                      </span>
                     </button>
                   </li>
                 ))}
