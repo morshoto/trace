@@ -1,6 +1,17 @@
 import { Checkpoint } from "./checkpoint.js";
 import type { Scenario } from "./scenarios.js";
 declare const __SYNTHETIC_CASES__: Scenario[];
+declare const __QA__: boolean;
+function waitForProbe() {
+  const probe = window as Window & {
+    holdSample?: boolean;
+    releaseSample?: () => void;
+  };
+  return new Promise<void>((resolve) => {
+    if (probe.holdSample) probe.releaseSample = resolve;
+    else resolve();
+  });
+}
 import { Activity, demo } from "./activity.js";
 import { createRoot } from "react-dom/client";
 import { ThemePicker, readPreference } from "./theme.js";
@@ -11,7 +22,12 @@ if (!root) throw new Error("Dashboard root missing");
 document.documentElement.dataset.theme = readPreference();
 createRoot(root).render(
   <Shell
-    session={<Checkpoint rows={__SYNTHETIC_CASES__} />}
+    session={
+      <Checkpoint
+        wait={__QA__ ? waitForProbe : undefined}
+        rows={__SYNTHETIC_CASES__}
+      />
+    }
     overview={
       <>
         <Activity samples={demo} />

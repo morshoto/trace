@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { preview } from "vite";
 
-export async function runBrowser(width, theme, check) {
+export async function runBrowser(width, theme, check, outDir = "dist/web") {
   const server = await preview({
     configFile: false,
-    build: { outDir: "dist/web" },
+    build: { outDir },
     preview: { host: "127.0.0.1", port: 0 },
   });
   let browser;
