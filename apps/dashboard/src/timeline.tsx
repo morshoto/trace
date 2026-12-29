@@ -55,11 +55,16 @@ export function SessionDetail(props: DetailProps) {
 function ScopedDetail({ onDirectory, sessionKey, detail, close }: DetailProps) {
   const { m } = useLocale();
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
+  const [source, bind] = useState(() => detail);
+  if (source !== detail) {
+    bind(() => detail);
+    setState("loading");
+  }
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, []);
+  }, [detail]);
   useEffect(() => {
     let active = true;
     const { provider, id, revision } = sessionKey;
