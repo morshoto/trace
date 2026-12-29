@@ -14,6 +14,14 @@ function signature(run) {
   ]);
 }
 export function growth(inputs) {
+  const seen = new Map();
+  function remember(key, value) {
+    const id = JSON.stringify(key);
+    const bytes = JSON.stringify(value);
+    if (seen.has(id) && seen.get(id) !== bytes)
+      throw Error("conflicting " + key[0]);
+    seen.set(id, bytes);
+  }
   const groups = new Map(),
     dates = new Map();
   for (const input of inputs) {
@@ -24,12 +32,15 @@ export function growth(inputs) {
     );
     const key = JSON.stringify([provider, id]);
     const date = dates.get(key);
-    if (date?.revision === revision && date.lastActivity !== lastActivity)
-      throw Error("conflicting activity");
+    remember(
+      ["activity", key, revision],
+      [session, input.activity.events.map((e) => e.time)],
+    );
     if (!date || revision > date.revision)
       dates.set(key, { lastActivity, revision });
     for (const run of runs) {
       if (run.status !== "complete") continue;
+      remember(["run", key, revision, run.id], run);
       const series = signature(run);
       if (!groups.has(series)) groups.set(series, new Map());
       const latest = groups.get(series);
@@ -47,8 +58,7 @@ export function growth(inputs) {
           revision - prior.revision ||
           compare(run.id, prior.run)
         : 1;
-      if (rank === 0 && prior.total !== point.total)
-        throw Error("conflicting run");
+
       if (rank > 0) latest.set(key, point);
     }
   }
