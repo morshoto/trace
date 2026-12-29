@@ -29,7 +29,7 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
   const [overlay, update] = useState<CorrectionOverlay>();
   const [pending, busy] = useState(false);
   const [failed, fail] = useState(false);
-  const [reload, refresh] = useState(0);
+  const [reload, refresh] = useState<{ decisionId: string }>();
   const [draft, edit] = useState<string>();
   const controls = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
@@ -68,6 +68,13 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
           (r.value.overlay && !sameKey(r.value.overlay.key, sessionKey))
         )
           return set("failed");
+        if (reload)
+          select(
+            Math.max(
+              0,
+              r.value.items.findIndex((item) => item.id === reload.decisionId),
+            ),
+          );
         update(r.value.overlay);
         set(r.value.items);
       })
@@ -263,7 +270,10 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
                 {failed ? (
                   <>
                     <p role="alert">{m.staleEdit}</p>
-                    <button type="button" onClick={() => refresh((n) => n + 1)}>
+                    <button
+                      type="button"
+                      onClick={() => refresh({ decisionId: d.id })}
+                    >
                       {m.reloadDecisions}
                     </button>
                   </>
