@@ -22,6 +22,7 @@
     "decisions": "node --test qa/decisions.mjs qa/title-parity.mjs",
     "corrections": "node --test qa/corrections.mjs",
     "history": "node --test qa/history.mjs",
+    "evaluation": "node --test qa/evaluation.mjs",
     "skills": "node --test qa/skills.mjs",
     "rehearsal": "node --test qa/rehearsal.mjs qa/attribution.mjs",
     "acceptance": "node --test qa/acceptance.mjs",
