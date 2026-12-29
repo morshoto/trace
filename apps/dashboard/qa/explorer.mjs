@@ -171,3 +171,56 @@ test("new queries clear selection and ignore late results, partial and failed re
     "dist/qa",
   );
 });
+
+test("clear omits optional fields and stale cursors restart on page one", async () => {
+  await runBrowser(
+    1280,
+    "dark",
+    async (page) => {
+      await page.evaluate(() => {
+        window.queries = [];
+        window.searchProbe = async (query) => {
+          window.queries.push(query);
+          if (query.cursor) return { ok: false, error: "stale" };
+          return {
+            ok: true,
+            value: {
+              items: [
+                {
+                  provider: "codex",
+                  id: "resume",
+                  revision: 1,
+                  count: 2,
+                  startedAt: 0,
+                  lastActivity: 9,
+                },
+              ],
+              partial: false,
+              cursor: "next",
+            },
+          };
+        };
+      });
+      await open(page);
+      const keyword = page.getByLabel("Keyword");
+      await keyword.fill("resume");
+      await keyword.fill("");
+      await page.getByRole("button", { name: "Next page" }).click();
+      await page.getByRole("button", { name: "Restart search" }).click();
+      await results(page).first().waitFor();
+      assert.deepEqual(
+        await page.evaluate(() =>
+          window.queries.map((q) => Object.keys(q).sort()),
+        ),
+        [
+          ["limit"],
+          ["keyword", "limit"],
+          ["limit"],
+          ["cursor", "limit"],
+          ["limit"],
+        ],
+      );
+    },
+    "dist/qa",
+  );
+});
