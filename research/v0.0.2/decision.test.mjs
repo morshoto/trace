@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync } from 'node:fs'
+const report = readFileSync(new URL('./decision.md',import.meta.url),'utf8')
+const rows = report.split('\n').filter(line=>line.startsWith('|')).map(line=>line.split('|').map(cell=>cell.trim()))
+for (const area of ['Codex','Claude Code','Evidence','Team scoring','External inference','Evaluate']){
+  test(area+' has a decision, evidence and follow-up owner',()=>{
+    const row = rows.find(cols=>cols[1]===area)
+    assert.ok(row)
+    assert.match(row[2],/^(Go|Conditional go|No-go)$/)
+    assert.match(row[3],/\]\(\.\/.+\.md\)/)
+    assert.ok(row[4]?.length>10)
+  })
+}
+for(const tier of ['Supported','View-only','Unsupported']){
+  test(tier+' identifies inputs and reasons',()=>{
+    assert.ok(rows.some(cols=>cols[1]===tier && cols[2]?.length>10 && cols[3]?.length>10))
+  })
+}
+test('D1 receives actionable compatibility guidance',()=>{
+  const handoff = report.split('## D1')[1]??''
+  for(const concept of ['identity','order','unknown','partial','version','usage','parent']){
+    assert.ok(handoff.toLowerCase().includes(concept),concept)
+  }
+})
