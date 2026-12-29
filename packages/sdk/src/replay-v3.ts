@@ -198,7 +198,7 @@ export function readReplay(scope: Key, input: unknown): ReplayV3 {
   }
   return data;
 }
-const excerpt = z.strictObject({
+export const evidenceSpanSchema = z.strictObject({
   version: z.literal(3),
   ...key.shape,
   ...identity,
@@ -206,9 +206,9 @@ const excerpt = z.strictObject({
   end: count,
   option: count.nullable(),
 });
-export type EvidenceSpan = z.infer<typeof excerpt>;
+export type EvidenceSpan = z.infer<typeof evidenceSpanSchema>;
 export function resolveExcerpt(input: unknown, span: EvidenceSpan) {
-  const ref = excerpt.safeParse(span);
+  const ref = evidenceSpanSchema.safeParse(span);
   if (!ref.success) throw Error("Invalid evidence span");
   const { event, agent, item, start, end, option } = ref.data;
   const data = readReplay(ref.data, input);
