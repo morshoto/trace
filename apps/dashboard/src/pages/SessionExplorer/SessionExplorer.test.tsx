@@ -320,7 +320,12 @@ test("ranked commands open a scoped ledger and Escape restores the trigger", asy
   render(<SessionExplorer facets {...client} />);
   await user.click(await screen.findByText("調査"));
   const trigger = await screen.findByRole("button", { name: /^rg 1/ });
-  await user.click(trigger);
+  expect(trigger.querySelector("meter")?.value).toBe(1);
+  expect(
+    screen.getByText(/execution can include several commands/i),
+  ).toBeTruthy();
+  trigger.focus();
+  await user.keyboard("{Enter}");
   const dialog = screen.getByRole("dialog");
   expect(dialog.textContent).toContain("121 ms");
   expect(dialog.textContent).toContain("Exit 1");
