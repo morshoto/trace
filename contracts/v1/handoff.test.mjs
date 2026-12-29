@@ -69,11 +69,18 @@ test("technical design covers roadmap and links resolve", () => {
       assert.ok(existsSync(resolve("docs", path)), path);
 });
 
-test("handoff identifies the frozen baseline and joint review record",()=>{
- const doc=readFileSync("docs/TRD.md","utf8")
- assert.match(doc,/baseline\.json/)
- assert.match(doc,/github\.com\/morshoto\/trace\/pull\/39/)
- for(const path of ["docs/TRD.md","contracts/v1/session.md","contracts/v1/handoff.md"]){
-  assert.doesNotMatch(readFileSync(path,"utf8"),/candidate for joint review|approval remains pending|candidate pending both teams/i)
- }
-})
+test("handoff identifies the frozen baseline and joint review record", () => {
+  const doc = readFileSync("docs/TRD.md", "utf8");
+  assert.match(doc, /baseline\.json/);
+  assert.match(doc, /github\.com\/morshoto\/trace\/pull\/39/);
+  for (const path of [
+    "docs/TRD.md",
+    "contracts/v1/session.md",
+    "contracts/v1/handoff.md",
+  ]) {
+    assert.doesNotMatch(
+      readFileSync(path, "utf8"),
+      /candidate for joint review|approval remains pending|candidate pending both teams/i,
+    );
+  }
+});

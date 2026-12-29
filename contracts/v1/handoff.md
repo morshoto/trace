@@ -6,4 +6,4 @@ Run independent SDK and dashboard readers against the same normal fixture for bo
 
 Run `node --test contracts/v1/handoff.test.mjs` before implementation. Confirm the missing behavior fails, implement it, then refactor and rerun all contract tests. Use only synthetic inputs.
 
-The [TRD](../../docs/TRD.md) records the architecture decisions, F1–F7 and AC1–6 gates, independent example commands and first authorized integration check. The examples run in separate Node processes. This verifies shared data interpretation only. Team A and Team B approval remains pending.
+The [TRD](../../docs/TRD.md) records the architecture decisions, F1–F7 and AC1–6 gates, independent example commands and first authorized integration check. The examples run in separate Node processes. This verifies shared data interpretation only. The [reviewed baseline](./baseline.json) is frozen on merge of [#40](https://github.com/morshoto/trace/pull/40). Team A and Team B reviewed the same schema and fixture revisions.

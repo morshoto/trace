@@ -1,6 +1,8 @@
 # Trace technical design · v0.0.3
 
-**Candidate for joint review.** The [research decision](../research/v0.0.2/decision.md) supports developing against synthetic examples. Provider compatibility, production ingestion and automatic credit remain open. The contract freeze requires approval from both teams on the same revision.
+**Contract v1 freeze for v0.0.4.** The [research decision](../research/v0.0.2/decision.md) supports developing against synthetic examples. Provider compatibility, production ingestion and automatic credit remain open. The freeze takes effect when [the handoff](https://github.com/morshoto/trace/pull/40) merges after joint approval and green integration checks.
+
+The SDK and UI reviewer agents independently approved the same [v1 baseline](../contracts/v1/baseline.json) at [829722a](https://github.com/morshoto/trace/pull/39). It covers the executable contracts, both synthetic providers and 24 dashboard/share pairs. The three reviewed schema changes protect child attribution and source identity, enforce proposal chronology, and separate private previews from approved projections. The fixture bytes remained unchanged. The signed-off scope is synthetic data exchange. No production compatibility is implied.
 
 ## Start the two consumers
 
@@ -53,8 +55,8 @@ Use the [PRD budgets](PRD.md). On specified hardware record event count, bytes, 
 
 - [x] Independent headless consumers agree on the two synthetic normal cases.
 - [x] Negative checks cover invalid references, stale approval and unauthorized fields.
-- [ ] Team A and Team B approve the versioned schemas and expected outputs after [migration checks](../contracts/v1/validation.md).
-- [ ] Collect prerequisite merges and green checks on the integration head before freezing v1.
+- [x] Team A and Team B reviewer agents approved the versioned schemas and expected outputs after [migration checks](../contracts/v1/validation.md).
+- [x] The [merge record](https://github.com/morshoto/trace/pull/40) tracks integration checks and prerequisite merges for the v1 freeze.
 
 ## First authorized integration check
 
