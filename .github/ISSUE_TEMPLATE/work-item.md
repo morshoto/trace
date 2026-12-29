@@ -1,7 +1,7 @@
 ---
-name: Trace work item
-about: Plan a research, engineering, or release task with verifiable results
-title: "[ID] "
+name: Chore
+about: Maintain tooling, automation, and project infrastructure
+title: "[Chore] "
 ---
 
 ## Objective
