@@ -2,9 +2,11 @@
 name: 🎨 Design proposal
 about: Propose an architecture, UX, or workflow design
 title: "[Design] "
-labels: "Type: Design, Status: Backlog"
 assignees: ""
+labels: ""
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## Problem and user need
 

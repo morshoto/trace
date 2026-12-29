@@ -1,10 +1,12 @@
 ---
 name: 🔥 Bug report
-about: Report broken or unexpected Framekit behavior
+about: Report broken or unexpected Trace behavior
 title: "[Bug] "
-labels: "Problem: Bug, Status: Backlog"
 assignees: ""
+labels: "bug"
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## Summary
 
@@ -26,20 +28,13 @@ assignees: ""
 
 ## Environment
 
-- Framekit commit/version:
-- Codex/MCP setup:
-- Editor and version:
-- Operating system:
-- Runtime mode: `headless` / `headed`
+- Trace commit, OS, Node and pnpm versions
+- CLI or dashboard, provider format and fixture version
 
-## Evidence
+## Sanitized example and evidence
 
-<!-- Add relevant MCP responses, test output, screenshots, or logs. Remove secrets and private media paths. -->
+<!-- Provide minimal invented input, exact commands and sanitized output. -->
 
-## Safety impact
+## Privacy impact
 
-<!-- Did this change, delete, or risk timeline/media content? -->
-
-## Additional context
-
-<!-- Add any other context that may help diagnose the issue. -->
+<!-- Could source records change or excluded fields become visible? -->

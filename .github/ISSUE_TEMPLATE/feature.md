@@ -1,10 +1,12 @@
 ---
 name: ✨ Feature request
-about: Propose a user-facing Framekit or Final Cut capability
+about: Propose a user-facing Trace capability
 title: "[Feature] "
-labels: "Type: New Feature, Status: Backlog"
 assignees: ""
+labels: "enhancement"
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## User need
 
@@ -12,7 +14,7 @@ assignees: ""
 
 ## Proposed behavior
 
-<!-- Describe the user-visible workflow. Include the MCP tool or natural-language request when relevant. -->
+<!-- Describe the user-visible workflow. Include the CLI command or dashboard action when relevant. -->
 
 ## Scope
 
@@ -36,7 +38,7 @@ assignees: ""
 
 ## Validation
 
-<!-- Describe deterministic tests and any required live Final Cut validation. -->
+<!-- Describe deterministic tests and any required local validation. -->
 
 ## Open questions
 

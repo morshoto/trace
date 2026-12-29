@@ -1,11 +1,12 @@
 ---
-
 name: 🧹 Chore
-about: Track maintenance, cleanup, tooling, or other non-feature Framekit work
+about: Track maintenance, cleanup, tooling, or other non-feature Trace work
 title: "[Chore] "
-labels: "Type: Chore, Status: Backlog"
 assignees: ""
+labels: ""
 ---
+
+Use synthetic examples only. Omit transcripts, secrets and local paths.
 
 ## Summary
 
@@ -41,8 +42,10 @@ assignees: ""
 
 ## Safety considerations
 
-<!-- Could this affect, modify, or delete timeline/media content, user data, generated files, or existing workflows? -->
+<!-- Could this affect, modify, or delete source records, user data, generated files, or existing workflows? -->
 
-## Additional context
+## Research plan (when applicable)
 
-<!-- Add links, screenshots, logs, related issues, or any other useful context. Remove secrets and private media paths. -->
+- Question, method, controls and sample selection
+- Reproducible evidence including fixture version, commands and expected results
+- Limitations, uncertainty and decision criteria
