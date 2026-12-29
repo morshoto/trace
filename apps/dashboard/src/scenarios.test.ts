@@ -48,8 +48,8 @@ for (const provider of ["codex", "claude"] as const) {
       "{",
       "[]",
       input.replace("approved", "private"),
-      input.replace("line2", "bad"),
-      input.replace("1970", "bad") + " ",
+      input.replace('"time": 0', '"time": -1'),
+      input + " ",
     ])
       expect(() => compileCases(provider, changed)).toThrow();
     expect(() =>
