@@ -3,6 +3,7 @@ import { reviewSession } from "./review-worker.js";
 import { parentPort, workerData } from "node:worker_threads";
 import {
   createSessionBrowser,
+  createBriefing,
   writeCorrection,
   readIndexedSessions,
   sessionStats,
@@ -39,6 +40,18 @@ port.on("message", async ({ id, input }: { id: number; input: Request }) => {
         ...browser,
         evaluation,
         stats,
+        briefing: async (key, selection) => {
+          const before = await browser.inspect(key);
+          if (!before.ok) return before;
+          const value = await createBriefing(
+            workerData.cache,
+            workerData.root,
+            key,
+            selection,
+          );
+          const after = await browser.inspect(key);
+          return after.ok ? { ok: true, value } : after;
+        },
         save: async (key, edit) => {
           const check = await browser.inspect(key);
           if (!check.ok) return check;
