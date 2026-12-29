@@ -23,12 +23,15 @@ test("one validation command gates builds and CI", () => {
 const base = "fixtures/synthetic/v1/";
 const golden = base + "golden/codex-normal.";
 function addPrivateField(s) {
-  return s.replace("{", '{"raw":true,');
+  return JSON.stringify({ ...JSON.parse(s), raw: true });
 }
-test("private field probe targets parsed root even with escaped braces",()=>{
- const input='{"items":[{"topic":"{ keep }"}],"raw":false}'
- assert.deepEqual(JSON.parse(addPrivateField(input)),{...JSON.parse(input),raw:true})
-})
+test("private field probe targets parsed root with existing keys", () => {
+  const input = '{"items":[{"topic":"{ keep }"}],"raw":false}';
+  assert.deepEqual(JSON.parse(addPrivateField(input)), {
+    ...JSON.parse(input),
+    raw: true,
+  });
+});
 for (const [name, file, mutate, reason] of [
   [
     "raw drift",
@@ -48,12 +51,7 @@ for (const [name, file, mutate, reason] of [
     (s) => s.replace('"event": "line3"', '"event": "bad"'),
     /review.decisions.0.event/,
   ],
-  [
-    "private field",
-    golden + "share.json",
-    addPrivateField,
-    /share.json.*raw/,
-  ],
+  ["private field", golden + "share.json", addPrivateField, /share.json.*raw/],
   [
     "changed expected topic",
     golden + "share.json",
