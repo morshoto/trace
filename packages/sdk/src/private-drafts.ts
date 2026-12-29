@@ -63,6 +63,12 @@ async function access(
 ): Promise<BriefingState> {
   const browser = createSessionBrowser(cache, root);
   const read = await browser.inspect({ ...key });
+  if (
+    !read.ok &&
+    input &&
+    (read.error === "stale" || read.error === "conflict")
+  )
+    throw new BriefingConflict();
   if (!read.ok || !read.value.log) throw Error();
   const log = read.value.log;
   const store = correctionStore(cache, root, read.value);
@@ -132,7 +138,7 @@ async function access(
       return { ...i, suggestion: source.state, source: source.proposal };
     }),
   };
-  if (!(await browser.inspect(log.key)).ok) throw Error();
+  if (!(await browser.inspect(log.key)).ok) throw new BriefingConflict();
   check();
   if (input && saved) {
     try {
