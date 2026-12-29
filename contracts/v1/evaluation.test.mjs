@@ -80,15 +80,24 @@ test("different coverage and changed weights block comparison", () => {
   assert.throws(() => growth([a, b]), /incompatible/);
 });
 
-test("a proposal must precede the action it explains",()=>{
- const input=make()
- const future={...input.session.events[0],id:"future",order:4,source:{segment:2,line:4}}
- input.session.events.push(future)
- input.decisions[0].proposal=future.id
- assert.throws(()=>Review.parse(input))
-})
-test("an assistant proposal cannot cite itself",()=>{
- const input=make()
- Object.assign(input.decisions[0],{state:"proposal",event:"e0",proposal:"e0"})
- assert.throws(()=>Review.parse(input))
-})
+test("a proposal must precede the action it explains", () => {
+  const input = make();
+  const future = {
+    ...input.session.events[0],
+    id: "future",
+    order: 4,
+    source: { segment: 2, line: 4 },
+  };
+  input.session.events.push(future);
+  input.decisions[0].proposal = future.id;
+  assert.throws(() => Review.parse(input));
+});
+test("an assistant proposal cannot cite itself", () => {
+  const input = make();
+  Object.assign(input.decisions[0], {
+    state: "proposal",
+    event: "e0",
+    proposal: "e0",
+  });
+  assert.throws(() => Review.parse(input));
+});
