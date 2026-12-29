@@ -111,7 +111,7 @@ test("Mermaid parses quoted labels, deterministic IDs and no links or inferred b
     const { diagnostics, model } = parseFlowchart(text);
     expect(diagnostics).toEqual([]);
     expect(model.vertices.map(({ id, text }) => [id, text])).toEqual(
-      items.map(({ topic }, i) => ["n" + (i + 1), topic]),
+      items.map(({ topic }, i) => [`n${i + 1}`, topic]),
     );
     expect(model.edges).toEqual([]);
     expect(model.callbacks).toEqual([]);
