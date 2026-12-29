@@ -161,7 +161,27 @@ for (const touch of [false, true]) {
         await page.locator("main").innerText(),
         /OMIT|questionItemId/,
       );
-      assert.ok(await selected.evaluate((e) => e === document.activeElement));
+      const visible = await selected.evaluate(async (el) => {
+        // Keep focus and the cited row together through font and row measurements.
+        await document.fonts.ready;
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const viewport = el.closest(".viewport").getBoundingClientRect();
+        const row = el.getBoundingClientRect();
+        return (
+          el === document.activeElement &&
+          row.height > 0 &&
+          row.left >= Math.max(0, viewport.left) &&
+          row.right <= Math.min(innerWidth, viewport.right) &&
+          row.top >= Math.max(0, viewport.top) &&
+          row.bottom <= Math.min(innerHeight, viewport.bottom)
+        );
+      });
+      assert.ok(
+        visible,
+        "focused evidence stays inside the timeline and screen",
+      );
       await activate(button(touch ? "判断に戻る" : "Back to decision"));
       await chip.waitFor();
       assert.ok(await chip.evaluate((e) => e === document.activeElement));
