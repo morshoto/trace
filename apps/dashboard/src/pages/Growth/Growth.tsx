@@ -203,7 +203,10 @@ function Results({
       >
         {p.key.id}{" "}
         <span>
-          {p.key.provider} · {m.revision} {number(p.key.revision)}
+          {p.key.provider}{" "}
+          <span>
+            {m.revision} {number(p.key.revision)}
+          </span>
         </span>
       </button>
     );

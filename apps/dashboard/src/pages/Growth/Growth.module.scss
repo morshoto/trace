@@ -1,5 +1,6 @@
 .growth {
   > * + * {margin-top:1.25rem;}
+  output {display:block;}
   label {display:grid;gap:.35rem;font-size:.9rem;font-weight:550;}
   input, select {
     display:block;
@@ -35,6 +36,7 @@
 }
 .group,.links {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;}
 .group {justify-content:space-between;gap:1rem;}
+.card > h2 ~ .group {justify-content:flex-start;}
 .group label {width:min(100%,17rem);}
 .plot {
   position:relative;
@@ -59,10 +61,12 @@
   .growth {
     table {font-size:.875rem;}
     th,td {padding:.65rem .2rem;}
-    th:first-child{width:25%;}
-    th:nth-child(2), th:nth-child(3) {width:20%;}
+    th:first-child{width:30%;}
+    th[scope="row"] {font-size:.8125rem;}
+    th:nth-child(2), th:nth-child(3) {width:18%;}
     button {padding:.45rem;}
     button span {font-size:.75rem;}
+    button span span {display:block;}
   }
   .filters {grid-template-columns:1fr 1fr;}
   .filters label:nth-child(-n+2){grid-column:1/-1;}
