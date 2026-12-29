@@ -30,8 +30,9 @@ timestamps are equal or missing. Never add item counts to activity totals.
 - A whole `send_user_message_question_reply` user envelope contains an
   array. Each item has question text, answer text and a `questionItemId`
   tuple of tool name, call ID and zero-based question index. The tuple
-  may itself be serialized JSON. A transport-only user record or child
-  gives no observed developer evidence. Never scan prose or tool output
+  may itself be serialized JSON. Apply the [reader attribution checks](codex.md#resume-and-attribution)
+  before matching. A child or unverified user role gives no observed
+  developer evidence. Never scan prose or tool output
   for a quoted answer.
 - A later reply needs the same scope, actor, call, index and exact question
   text. Preserve its own event, item and timestamp. One exact option match
@@ -60,3 +61,12 @@ labeled control must produce one choice at index 1 and no recorded action.
 After building, run `pnpm exec vitest run packages/sdk/src/codex-title.test.ts`
 and `node --test apps/dashboard/qa/title-parity.mjs` with the pinned Chromium
 installed to compare resync, CLI, worker and offline decision cards.
+
+The [authored variant](../../fixtures/synthetic/v3/codex-authored.jsonl)
+supplies the prompt and delayed reply for both request formats. The same
+browser test checks all four combinations. The highlight and the recorded
+response refer to one developer choice. They do not establish adoption,
+authorization or a later execution. Run
+`pnpm exec vitest run packages/sdk/src/attribution.test.ts` for malformed
+origins, inherited context, mirrors, retries and cache invalidation. Sync
+before inspecting an older index to refresh the attribution rules.
