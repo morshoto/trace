@@ -30,3 +30,6 @@ handling, observed-weight totals and local weight changes.
 
 See [evaluation attempts](attempts.md) for confirmation, cancellation,
 reuse, local storage and history.
+
+See [growth by activity period](growth.md) for comparable history and
+exclusion counts.

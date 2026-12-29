@@ -282,3 +282,20 @@ Matching results may be reused. If a team file changes, refresh the profiles
 and review the new selection. A failed or cancelled run leaves the previous
 result available. **Apply weights** previews a local change without creating
 an attempt or updating saved scores. Only the offline local rubric is available.
+
+### Query growth by activity
+
+After syncing and evaluating local synthetic sessions, read a UTC period with
+
+```sh
+node apps/cli/dist/index.js growth --root "$ROOT" --cache "$CACHE" \
+  --period week --from 2025-12-29 --to 2026-01-04 --json
+```
+
+Use `--period month` for calendar months. Optional `--profile ID` selects a
+profile identifier across versions. For the bundled rubric use
+`--profile trace-default`. Each version still has its own series. The text
+summary prints the period start, unique session count, mean score and
+exclusions. JSON adds metric means and the original session and run keys.
+The unchanged v1 normal fixtures have no dated activity. Their completed
+results appear separately under `undated`. See [growth](../../packages/sdk/growth.md).
