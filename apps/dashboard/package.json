@@ -1,0 +1,11 @@
+{
+  "name": "@trace-internal/dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@trace-internal/sdk": "workspace:*"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "files": {
+    "includes": [
+      "apps/**",
+      "packages/**",
+      "tests/**",
+      "*.json",
+      "*.ts",
+      "!!**/dist",
+      "!!**/node_modules"
+    ]
+  },
+  "formatter": { "indentStyle": "space" },
+  "linter": { "rules": { "recommended": true } }
+}

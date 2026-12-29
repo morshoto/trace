@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+const files = execFileSync("git", [
+  "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z",
+], { encoding: "utf8" }).split("\0").filter(
+  (path) => /\.(?:[cm]?[jt]sx?|jsonc?|css|graphql)$/.test(path),
+);
+if (!files.length) process.exit(0);
+
+// Biome sees only index contents, even for partially staged files.
+const cwd = mkdtempSync(join(tmpdir(), "trace-index-"));
+try {
+  for (const file of files) {
+    if (file === "biome.json") continue;
+    const target = join(cwd, file);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, execFileSync("git", ["cat-file", "blob", ":" + file]));
+  }
+  writeFileSync(join(cwd, "biome.json"), execFileSync("git", ["show", ":biome.json"]));
+  const biome = resolve("node_modules/.bin/biome");
+  for (const command of ["lint", "format"]) {
+    execFileSync(biome, [command, "--no-errors-on-unmatched", ...files.map((f) => "./" + f)], {
+      cwd, stdio: "inherit",
+    });
+  }
+} catch (error) {
+  if (!error.status) throw error;
+  process.exitCode = error.status;
+} finally {
+  rmSync(cwd, { recursive: true, force: true });
+}
