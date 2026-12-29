@@ -1,10 +1,17 @@
 import { useLocale } from "./locale.js";
-import type { Activity, Key, ReplayEvent, Session } from "@trace-internal/sdk";
+import type {
+  Activity,
+  Key,
+  ReplayEvent,
+  Session,
+  ReplayV3,
+} from "@trace-internal/sdk";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./timeline.css";
 
 type Replay = {
+  log?: ReplayV3;
   session: Session;
   activity: Activity;
   details?: {
@@ -15,10 +22,10 @@ type Replay = {
 };
 export type Detail = (key: Key) => Promise<Result<Replay>>;
 
-function matches(key: Key, value: Replay) {
+export function matches(key: Key, value: Replay) {
   const { session, activity } = value;
   return (
-    [session, activity].every(
+    [session, activity, ...(value.log ? [value.log.key] : [])].every(
       (k) =>
         k.provider === key.provider &&
         k.id === key.id &&

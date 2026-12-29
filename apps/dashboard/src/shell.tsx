@@ -69,7 +69,13 @@ export function Shell({
       ) : (
         <pages.session {...session} />
       ),
-    explorer: <pages.explorer {...explorer()} initialFilters={selection} />,
+    explorer: (
+      <pages.explorer
+        {...explorer()}
+        facets={!!local}
+        initialFilters={selection}
+      />
+    ),
     missing: <pages.missing />,
   };
   return (
