@@ -28,7 +28,7 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
   }
   useLayoutEffect(() => {
     const node = dialog.current;
-    if (!node) return;
+    if (!panel || !node) return;
     if (node.showModal) node.showModal();
     else {
       node.setAttribute("open", "");
