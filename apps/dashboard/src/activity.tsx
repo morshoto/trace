@@ -1,3 +1,4 @@
+import type { SessionStats } from "@trace-internal/sdk";
 import { useState } from "react";
 import type { Key } from "../../../contracts/v2/client.mjs";
 import "./activity.css";
@@ -69,16 +70,40 @@ export function Activity({
   samples: Observation[];
   label?: string;
 }) {
-  const { sessions, unknown, days } = summarize(samples);
+  return <ActivityChart {...summarize(samples)} label={label} />;
+}
+
+function eventLabel(count: number) {
+  return `${count} ${count === 1 ? "event" : "events"}`;
+}
+
+export function ActivityChart({
+  sessions,
+  unknown,
+  days,
+  label,
+  stats,
+  open,
+}: {
+  sessions: number;
+  unknown: number;
+  days: [string, number][];
+  label: string;
+  stats?: SessionStats;
+  open?: (date: string) => void;
+}) {
   const [selected, select] = useState("");
-  const peak = Math.max(1, ...days.map((d) => d[1]));
+  const peak = days.reduce((max, [, n]) => Math.max(max, n), 1);
   const count = days.reduce((sum, d) => sum + d[1], 0);
   const active = days.find((d) => d[0] === selected) ?? days.at(-1);
   return (
-    <section className="activity" aria-label="Synthetic activity">
+    <section
+      className="activity"
+      aria-label={stats ? "Indexed activity" : "Synthetic activity"}
+    >
       <div className="preview-title">
         <h2>{label}</h2>
-        <span>Synthetic example</span>
+        <span>{stats ? "UTC activity" : "Synthetic example"}</span>
       </div>
       <dl className="totals">
         <div>
@@ -86,13 +111,27 @@ export function Activity({
           <dd>{sessions}</dd>
         </div>
         <div>
-          <dt>Dated events</dt>
-          <dd>{count}</dd>
+          <dt>{stats ? "Events" : "Dated events"}</dt>
+          <dd>{stats?.events ?? count}</dd>
         </div>
         <div>
           <dt>Unknown date</dt>
           <dd>{unknown}</dd>
         </div>
+        {stats && (
+          <>
+            <div>
+              <dt>Tokens</dt>
+              <dd>{stats.tokens ?? "Unknown"}</dd>
+            </div>
+            <div>
+              <dt>Usage observed</dt>
+              <dd>
+                {stats.observedSessions} of {sessions}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
       {active ? (
         <>
@@ -100,23 +139,46 @@ export function Activity({
             <span>
               {days[0][0]} – {days.at(-1)?.[0]} UTC
             </span>
-            <output>
-              {active[0]} · {active[1]} events
-            </output>
+            {open ? (
+              <output>Select a day to explore sessions</output>
+            ) : (
+              <output>
+                {active[0]} · {eventLabel(active[1])}
+              </output>
+            )}
           </div>
           <div className="plot">
             {days.map(([date, n]) => (
               <button
                 key={date}
                 type="button"
-                aria-label={`${date} UTC, ${n} events`}
-                aria-pressed={active[0] === date}
-                onClick={() => select(date)}
+                aria-label={`${date} UTC, ${eventLabel(n)}`}
+                title={stats ? `${date} UTC, ${eventLabel(n)}` : undefined}
+                aria-pressed={open ? undefined : active[0] === date}
+                onClick={() => (open ?? select)(date)}
               >
-                <span className="bar" style={{ height: `${(n / peak) * 75}%` }}>
-                  <span>{n}</span>
-                </span>
-                <span className="date">{date.slice(-2)}</span>
+                {stats ? (
+                  <>
+                    <span className="date">{date}</span>
+                    <span
+                      className="bar"
+                      style={{
+                        width: n ? "max(2px, " + (n / peak) * 100 + "%)" : "0",
+                      }}
+                    />
+                    <span className="value">{n}</span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="bar"
+                      style={{ height: `${(n / peak) * 75}%` }}
+                    >
+                      <span>{n}</span>
+                    </span>
+                    <span className="date">{date.slice(-2)}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
@@ -140,10 +202,14 @@ export function Activity({
             </table>
           </details>
         </>
-      ) : (
+      ) : stats && !sessions ? null : (
         <p>{unknown ? "No dated activity" : "No activity"}</p>
       )}
-      <p className="note">Unknown usage · Token counts are unavailable.</p>
+      <p className="note">
+        {stats
+          ? "Daily bars exclude unknown dates. Usage counts sessions with at least one token observation."
+          : "Unknown usage · Token counts are unavailable."}
+      </p>
     </section>
   );
 }

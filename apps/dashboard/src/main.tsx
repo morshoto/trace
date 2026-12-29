@@ -27,13 +27,14 @@ const host = window as Window & {
 const send = host.traceRequest;
 if (send)
   host.traceLocal = {
+    stats: (filters) => send({ op: "stats", filters }),
     search: (query) => send({ op: "search", query }),
     detail: (key) => send({ op: "detail", key }),
   };
 const local = host.traceLocal;
 createRoot(root).render(
   <Shell
-    local={!!local}
+    local={local}
     settings={<ThemePicker />}
     explorer={() => local ?? demoClient()}
     session={

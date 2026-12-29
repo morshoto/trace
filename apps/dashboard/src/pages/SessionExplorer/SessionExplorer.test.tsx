@@ -33,3 +33,28 @@ test("no matches recover without changing providers behind the user's back", asy
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(await screen.findByText("14 sessions on this page")).toBeTruthy();
 });
+
+test("chart drill-down preserves activity days until filters are cleared", async () => {
+  const user = userEvent.setup();
+  const search = vi.fn().mockResolvedValue({
+    ok: true,
+    value: { items: [], partial: false, cursor: null },
+  });
+  const initialFilters = {
+    provider: "codex",
+    from: "1970-01-02",
+    to: "1970-01-02",
+    dateMode: "activity",
+  } as const;
+  render(<SessionExplorer search={search} initialFilters={initialFilters} />);
+  await screen.findByText("No matching sessions.");
+  expect(search).toHaveBeenCalledWith({ ...initialFilters, limit: 25 });
+  expect(
+    screen.getByText("Dates match any event in the session."),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(search).toHaveBeenLastCalledWith({ limit: 25 });
+  expect(
+    screen.queryByText("Dates match any event in the session."),
+  ).toBeNull();
+});

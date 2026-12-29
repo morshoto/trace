@@ -1,6 +1,9 @@
+import type { LocalClient } from "./bridge.js";
+import type { StatsFilters } from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
+  useState,
   useRef,
   useSyncExternalStore,
 } from "react";
@@ -30,25 +33,46 @@ export function Shell({
   session,
   explorer,
 }: {
-  local?: boolean;
+  local?: LocalClient;
   settings?: ReactNode;
   session?: SessionSampleProps;
   explorer: () => SessionExplorerProps;
 }) {
-  const current = useSyncExternalStore(subscribe, () => route(location.hash));
+  const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
+  const current = local && routeKey === "session" ? "missing" : routeKey;
+  const [filters, change] = useState<StatsFilters>({});
+  const [selection, select] =
+    useState<SessionExplorerProps["initialFilters"]>();
+  function open(next: StatsFilters) {
+    select({ ...next, dateMode: "activity" });
+    location.hash = "explorer";
+  }
   const views: Record<Route, ReactNode> = {
-    overview: <pages.overview local={local} />,
+    overview: (
+      <pages.overview
+        local={!!local}
+        indexed={
+          local && {
+            stats: local.stats,
+            detail: local.detail,
+            filters,
+            change,
+            open,
+          }
+        }
+      />
+    ),
     session:
       local || !session ? (
         <pages.overview local />
       ) : (
         <pages.session {...session} />
       ),
-    explorer: <pages.explorer {...explorer()} />,
+    explorer: <pages.explorer {...explorer()} initialFilters={selection} />,
     missing: <pages.missing />,
   };
   return (
-    <PageFrame current={current} settings={settings} local={local}>
+    <PageFrame current={current} settings={settings} local={!!local}>
       {views[current]}
     </PageFrame>
   );

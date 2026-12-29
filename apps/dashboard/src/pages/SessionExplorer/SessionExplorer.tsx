@@ -24,9 +24,20 @@ function date(time: number | null) {
     : new Date(time).toISOString().slice(0, 10);
 }
 
-export type SessionExplorerProps = { search: SessionSearch; detail?: Detail };
-export function SessionExplorer({ search, detail }: SessionExplorerProps) {
-  const [request, setRequest] = useState(initial);
+export type SessionExplorerProps = {
+  search: SessionSearch;
+  detail?: Detail;
+  initialFilters?: Filters;
+};
+export function SessionExplorer({
+  search,
+  detail,
+  initialFilters,
+}: SessionExplorerProps) {
+  const [request, setRequest] = useState<Request>(() => ({
+    ...initial,
+    filters: initialFilters ?? {},
+  }));
   const { filters, pages } = request;
   const [result, show] = useState<SessionPage | "loading" | "failed" | "stale">(
     "loading",
@@ -102,6 +113,9 @@ export function SessionExplorer({ search, detail }: SessionExplorerProps) {
       className={styles.explorer}
       aria-label="Search sessions"
     >
+      {filters.dateMode === "activity" && (
+        <p className="context">Dates match any event in the session.</p>
+      )}
       <div className={styles.filters}>
         <label>
           Keyword

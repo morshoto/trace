@@ -23,7 +23,7 @@ export async function pageProof(page) {
     const style = getComputedStyle(heading);
     return {
       heading: heading.innerText,
-      width: box.width,
+      frameWidth: box.width,
       left: box.left,
       font: style.fontFamily,
       size: style.fontSize,
@@ -48,6 +48,7 @@ async function review() {
   await mkdir(dir, { recursive: true });
   const output = await mkdtemp(resolve(dir, sha.slice(0, 8) + "-"));
   const servers = [];
+  const cleanups = [];
   let browser;
   try {
     async function start(outDir) {
@@ -63,6 +64,20 @@ async function review() {
       catalog = await start("storybook-static");
     browser = await chromium.launch();
     const report = [];
+    const indexed = process.argv.includes("--indexed");
+    const workspaces = [];
+    if (indexed) {
+      const { fixture } = await import("./overview-fixture.mjs");
+      const scope = { after: (fn) => cleanups.unshift(fn) };
+      for (const state of ["indexed", "multi-month", "indexed-empty"]) {
+        const { page } = await fixture(
+          scope,
+          state === "indexed-empty",
+          state === "multi-month",
+        );
+        workspaces.push({ state, page });
+      }
+    }
     for (const [width, height] of [
       [360, 800],
       [1280, 840],
@@ -99,7 +114,10 @@ async function review() {
             await page.locator(".theme select").selectOption(theme);
           const proof = await pageProof(page);
           if (width === 2326)
-            assert.ok(proof.width > width * 0.55, "wide dashboard content");
+            assert.ok(
+              proof.frameWidth > width * 0.55,
+              "wide dashboard content",
+            );
 
           if (width === 360 && name.includes("long-labels")) {
             const label = page.locator("main li strong").first();
@@ -130,6 +148,59 @@ async function review() {
           }
           return { proof, png };
         }
+        for (const { state, page: live } of workspaces) {
+          await live.setViewportSize({ width, height });
+          await live.emulateMedia({
+            colorScheme: theme,
+            reducedMotion: "reduce",
+          });
+          await live.goto("https://trace.invalid/#overview");
+          await live.reload();
+          await live.locator(".theme select").selectOption(theme);
+          async function pair(route, id, ready) {
+            await live.locator(ready).first().waitFor();
+            await live.mouse.move(0, 0);
+            await live.evaluate(() => document.activeElement.blur());
+            const proof = await pageProof(live);
+            const png = await live.screenshot({
+              path: resolve(
+                output,
+                id + "-app-" + width + "-" + theme + ".png",
+              ),
+              fullPage: true,
+              animations: "disabled",
+              caret: "hide",
+            });
+            const story = await capture(storyUrl(id), id + "-story", ready);
+            assert.deepEqual(story.proof, proof);
+            report.push({
+              route,
+              id,
+              width,
+              theme,
+              identical: png.equals(story.png),
+              ...proof,
+            });
+          }
+          await pair(
+            "overview",
+            "pages-overview--" + state,
+            state === "indexed-empty"
+              ? "main output:text-is('No indexed sessions.')"
+              : "main li button",
+          );
+          if (state === "indexed") {
+            await live.getByLabel("Provider").selectOption("codex");
+            await live
+              .getByRole("button", { name: "1970-01-02 UTC, 1 event" })
+              .click();
+            await pair(
+              "explorer",
+              "pages-sessionexplorer--activity-day",
+              "main li button",
+            );
+          }
+        }
         for (const [route, id, ready] of cases) {
           const live = await capture(`${app}/#${route}`, route + "-app", ready);
           const story = await capture(storyUrl(id), route + "-story", ready);
@@ -148,6 +219,9 @@ async function review() {
           });
         }
         for (const [id, ready] of [
+          ...(indexed
+            ? [["pages-overview--japanese-recent", "main li strong"]]
+            : []),
           ["pages-notfound--long-label", "main a"],
           ["pages-sessionexplorer--long-labels", "main li strong"],
           ["pages-sessionexplorer--long-timeline", "main article"],
@@ -157,6 +231,10 @@ async function review() {
             await page.locator("main").innerText(),
             /[ぁ-んァ-ヶ一-龠]/,
           );
+        }
+        if (indexed) {
+          const id = "pages-overview--extended-range";
+          await capture(storyUrl(id), id, "main .plot button:last-child:focus");
         }
         await context.close();
         assert.deepEqual(unexpected, []);
@@ -174,6 +252,7 @@ async function review() {
       "identical",
     );
   } finally {
+    for (const cleanup of cleanups) await cleanup();
     await browser?.close();
     for (const server of servers) await server.close();
   }
