@@ -244,8 +244,13 @@ test("keyboard drills through UTC boundary hours and a directory with the same r
   expect(open).toHaveBeenCalledWith({ ...range, hour: 23 });
   await user.click(screen.getByRole("button", { name: /作業.*0.*Partial/ }));
   expect(open).toHaveBeenCalledWith({ ...range, directory: "folder" });
-  await user.click(screen.getByRole("button", { name: /Review.*Derived/ }));
-  expect(detail).toHaveBeenCalledWith(key);
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    await user.click(screen.getByRole("button", { name: /Review.*Derived/ }));
+    expect(detail).toHaveBeenCalledWith(key);
+  } finally {
+    scroll.mockRestore();
+  }
 });
 test("partial and unknown output remain distinct with many directories", async () => {
   const directories = Array.from({ length: 20 }, (_, i) => ({
@@ -278,8 +283,8 @@ test("separates session total usage from output-only observations", async () => 
   expect(screen.getByText(/Output-only records can contribute/)).toBeTruthy();
 });
 
-test("rejects hours attributed outside the supplied directory set",async()=>{
- show({...activity,workspace:{...activity.workspace,directories:[]}});
- expect(await screen.findByRole("alert")).toBeTruthy();
- expect(screen.queryByText("Review")).toBeNull();
+test("rejects hours attributed outside the supplied directory set", async () => {
+  show({ ...activity, workspace: { ...activity.workspace, directories: [] } });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Review")).toBeNull();
 });

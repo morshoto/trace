@@ -78,11 +78,17 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
       .then((r) => {
         if (!current) return;
         const scope = r.ok && r.value.workspace;
+        const keys = new Set(scope ? scope.directories.map((d) => d.key) : []);
         if (
           scope &&
           (scope.fromDate !== (filters.from ?? null) ||
             scope.toDate !== (filters.to ?? null) ||
-            scope.timezone !== "UTC")
+            scope.timezone !== "UTC" ||
+            scope.hours.some((h) => !keys.has(h.directory)) ||
+            (filters.provider &&
+              scope.directories.some((d) =>
+                d.sessions.some((k) => k.provider !== filters.provider),
+              )))
         )
           return setResult("failed");
         setResult(r.ok ? r.value : "failed");
@@ -265,7 +271,10 @@ function DirectoryActivity({
   const groups = Array.from({ length: 24 }, (_, hour) => {
     const parts = data.hours
       .filter((h) => h.hour === hour && h.count > 0)
-      .map((h) => ({ ...h, dir: byKey.get(h.directory)! }));
+      .flatMap((h) => {
+        const dir = byKey.get(h.directory);
+        return dir ? [{ ...h, dir }] : [];
+      });
     return { hour, parts, total: parts.reduce((n, p) => n + p.count, 0) };
   }).filter((h) => h.total > 0);
   const peak = Math.max(...groups.map((g) => g.total), 1);
