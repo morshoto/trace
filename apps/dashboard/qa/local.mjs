@@ -91,6 +91,13 @@ test(
       /Synthetic|demo-|sample/,
     );
     assert.equal(await page.evaluate(() => navigator.onLine), false);
+    await page.getByRole("button", { name: /one/ }).click();
+    const timeline = page.getByRole("list", { name: "Event timeline" });
+    await timeline.waitFor({ timeout: 3000 });
+    assert.equal(await timeline.getByRole("listitem").count(), 3);
+    await page.getByRole("button", { name: "Back to sessions" }).click();
+    await page.getByLabel("Keyword").fill("boundary");
+    await page.getByRole("button", { name: /one/ }).waitFor({ timeout: 3000 });
     const key = { provider: "claude", id: "one", revision: 1 };
     const result = await page.evaluate(
       (key) => window.traceLocal.detail(key),
