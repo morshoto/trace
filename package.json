@@ -1,0 +1,12 @@
+{
+  "name": "trace-workspace",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r run build && node --test tests/workspace.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
