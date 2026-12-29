@@ -60,3 +60,24 @@ test("only literal command positions contribute names and bounded references", (
     });
   }
 });
+test("interim shell responses and orphan results are not completions", () => {
+  const append = (payload: object) =>
+    raw.trim() + "\n" + JSON.stringify({ type: "response_item", payload });
+  for (const payload of [
+    { call_id: "f", type: "function_call_output", output: "Process running with session ID 31" },
+    { call_id: "f", type: "function_call_output", status: "in_progress", output: "" },
+    { call_id: "f", type: "function_call_output" },
+    { call_id: "orphan", type: "function_call_output", output: "CANARY" },
+  ]) expect(ledger(append(payload))).toEqual(golden);
+});
+test("count one match per execution with observed and heuristic provenance", () => {
+  const rows = ledger(raw + JSON.stringify({type:"event_msg",payload:{type:"exec_command_end",call_id:"argv",command:["cat","/fiction/skills/checked/SKILL.md"]}}));
+  expect(producer.commandCounts(rows)).toEqual([
+    {name:"cat",count:2,heuristic:1},
+    {name:"git",count:1,heuristic:1},
+    {name:"rg",count:1,heuristic:1},
+  ]);
+  expect(rows?.at(-1)?.skills).toEqual([{name:"checked",pattern:false}]);
+  expect(producer.commandCounts(null)).toBeNull();
+  expect(producer.commandCounts([])).toEqual([]);
+});
