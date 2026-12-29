@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 
-const exchange = process.argv.includes("--exchange");
+const goals = process.argv.includes("--partial-goal")
+  ? "partial-goal"
+  : process.argv.includes("--goal-only")
+    ? "goal-only"
+    : null;
+const exchange = goals || process.argv.includes("--exchange");
 const summary = process.argv.includes("--summary");
 const language = process.argv.includes("--japanese") ? "ja" : "en";
 
@@ -23,12 +28,40 @@ const dir = await mkdtemp(
   resolve(
     base,
     sha.slice(0, 8) +
-      (exchange ? "-exchange-" : summary ? "-summary-" : "-replay-"),
+      (goals
+        ? "-" + goals + "-"
+        : exchange
+          ? "-exchange-"
+          : summary
+            ? "-summary-"
+            : "-replay-"),
   ),
 );
 const root = resolve(dir, "input"),
   cache = resolve(dir, ".trace");
 await mkdir(root);
+function goalHistory() {
+  const output = (timestamp, output) => ({
+    timestamp,
+    type: "response_item",
+    payload: {
+      type: "function_call_output",
+      name: "goal_objective",
+      namespace: "agent",
+      output,
+    },
+  });
+  const rows = [
+    {
+      type: "session_meta",
+      payload: { id: "harbor", cli_version: "0.169.1", revision: 2 },
+    },
+    output(1, "Plan a visit"),
+  ];
+  if (goals === "partial-goal")
+    rows.push(output(2, "OMIT…42 tokens truncated…END"));
+  return rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+}
 await writeFile(
   resolve(
     root,
@@ -38,11 +71,13 @@ await writeFile(
         ? "codex-project.jsonl"
         : "claude-b.jsonl",
   ),
-  exchange
-    ? readFileSync("../../fixtures/synthetic/v3/codex-log.jsonl", "utf8")
-    : summary
-      ? readFileSync("../../fixtures/synthetic/v3/codex-facets.jsonl", "utf8")
-      : claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
+  goals
+    ? goalHistory()
+    : exchange
+      ? readFileSync("../../fixtures/synthetic/v3/codex-log.jsonl", "utf8")
+      : summary
+        ? readFileSync("../../fixtures/synthetic/v3/codex-facets.jsonl", "utf8")
+        : claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
 );
 const sync = spawnSync(
   process.execPath,
@@ -57,7 +92,7 @@ const sync = spawnSync(
   ],
   { cwd: dir, env: { HOME: dir } },
 );
-assert.equal(sync.status, exchange ? 0 : 3);
+assert.equal(sync.status, exchange && goals !== "partial-goal" ? 0 : 3);
 assert.equal(JSON.parse(sync.stdout).count, 1);
 const server = await preview({
   configFile: false,
@@ -100,27 +135,36 @@ try {
       await live.locator(".theme select").selectOption(theme);
       await live.locator(".language select").selectOption(language);
       await live.evaluate(() => window.scrollTo(0, 0));
-      for (const [route, id, event] of exchange
+      for (const [route, id, event] of goals
         ? [
-            ["explorer", "pages-sessionexplorer--confirmations", null],
-            ["overview", "pages-overview--recent-conversation", null],
+            ["explorer", "pages-sessionexplorer--" + goals, null],
+            ["overview", "pages-overview--" + goals, null],
           ]
-        : summary
+        : exchange
           ? [
-              ["explorer", "pages-sessionexplorer--session-summary", null],
-              ["overview", "pages-overview--recent-summary", null],
+              ["explorer", "pages-sessionexplorer--confirmations", null],
+              ["overview", "pages-overview--recent-conversation", null],
             ]
-          : [
-              ["explorer", "pages-sessionexplorer--tool-result", "result"],
-              ["overview", "pages-overview--recent-replay", "result_b2"],
-            ]) {
+          : summary
+            ? [
+                ["explorer", "pages-sessionexplorer--session-summary", null],
+                ["overview", "pages-overview--recent-summary", null],
+              ]
+            : [
+                ["explorer", "pages-sessionexplorer--tool-result", "result"],
+                ["overview", "pages-overview--recent-replay", "result_b2"],
+              ]) {
         await live.locator('nav a[href="#' + route + '"]').click();
         await live
           .getByRole("button", {
             name: exchange ? /harbor/ : summary ? /調査|project/ : /shared/,
           })
           .click();
-        if (exchange) {
+        if (goals) {
+          await live.locator('[data-event="line2"]').waitFor();
+          if (goals === "partial-goal")
+            await live.locator('[data-event="line3"]').waitFor();
+        } else if (exchange) {
           await live.locator("[data-chosen=true]").waitFor();
         } else if (summary) {
           await live.getByRole("button", { name: "team" }).waitFor();
@@ -196,6 +240,22 @@ try {
           theme,
           identical: screenshots[0].equals(screenshots[1]),
         });
+        if (goals) {
+          for (const page of [live, story]) {
+            const details = page.getByRole("button", {
+              name: language === "ja" ? "技術情報" : "Technical details",
+            });
+            assert.equal(await details.getAttribute("aria-expanded"), "false");
+            await details.click();
+            assert.match(
+              await page.locator(".timeline article h3").innerText(),
+              language === "ja"
+                ? /コンテキスト · 目標プロンプト/
+                : /context · Goal Prompt/i,
+            );
+            await details.click();
+          }
+        }
         await live.keyboard.press("Escape");
         await live
           .getByRole("button", {

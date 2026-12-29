@@ -447,7 +447,7 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   render(<SessionExplorer facets {...exchange()} />);
   await user.click(await screen.findByText("harbor"));
   const list = await screen.findByRole("list", { name: "Event timeline" });
-  expect(list.textContent).toContain("Goal");
+  expect(list.textContent).toContain("context · Goal Prompt");
   expect(list.textContent).toContain("Plan a visit");
   expect(list.textContent).toContain("Ambiguous");
   expect(list.textContent).toContain("Awaiting reply");
@@ -575,6 +575,21 @@ test.each([
   } finally {
     scroll.mockRestore();
   }
+});
+
+test("a partial objective remains a gap and has no jump target", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange("partialGoal")} />);
+  await user.click(await screen.findByText("harbor"));
+  const menu = await screen.findByRole("combobox", {
+    name: "Jump to exchange",
+  });
+  expect(menu.querySelectorAll("option")).toHaveLength(2);
+  expect(menu.textContent).toContain("Goal Prompt · Plan a visit");
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(list.textContent).toContain("Partial");
+  expect(list.textContent).not.toContain("developer");
 });
 
 test("route restoration forgets an outdated preview revision", async () => {

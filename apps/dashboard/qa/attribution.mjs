@@ -5,7 +5,7 @@ import { decisionFixture } from "./decision-fixture.mjs";
 // Independent labels for codex-log.jsonl, including the raw acknowledgement.
 // Each tuple gives the source line, number of items and both expected labels.
 const entries = [
-  [2, 1, "context · Goal", "コンテキスト · 目標"],
+  [2, 1, "context · Goal Prompt", "コンテキスト · 目標プロンプト"],
   [3, 1, "developer · Prompt", "開発者 · プロンプト"],
   [5, 4, "assistant · Question", "アシスタント · 確認"],
   [6, 1, "Tool result", "ツール結果"],

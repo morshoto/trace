@@ -98,7 +98,7 @@ export const en = {
   summaryModelNote: "Models in turn order",
   summarySource: "Event",
   logPrompt: "Prompt",
-  logGoal: "Goal",
+  logGoal: "Goal Prompt",
   logQuestion: "Question",
   logReply: "Reply",
   logFinal: "Final answer",

@@ -346,9 +346,9 @@ test("goal-only recent sessions keep context distinct from developer actions", a
     const timeline = await screen.findByRole("list", {
       name: "Event timeline",
     });
-    expect(timeline.textContent).toContain("Goal");
+    expect(timeline.textContent).toContain("context · Goal Prompt");
     expect(screen.getByRole("heading", { name: "1 event" })).toBeTruthy();
-    expect(timeline.textContent).not.toContain("Prompt");
+    expect(timeline.textContent).not.toContain("developer · Prompt");
   } finally {
     scroll.mockRestore();
   }

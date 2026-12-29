@@ -537,12 +537,15 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
     fold(next);
   }
   const selected = current.contents.find((e) => e.item === item);
-  const body = (entry: LogEvent | undefined, raw: ReplayEvent) =>
-    entry?.kind === "gap" && entry.text === "omitted"
-      ? m.gap
-      : entry && entry.kind !== "tool" && entry.kind !== "gap"
-        ? entry.text
-        : content(raw);
+  const body = (entry: LogEvent | undefined, raw: ReplayEvent) => {
+    if (entry?.kind === "gap") {
+      if (entry.text === "partial") return m.incomplete;
+      if (entry.text === "omitted") return m.gap;
+    }
+    return entry && entry.kind !== "tool" && entry.kind !== "gap"
+      ? entry.text
+      : content(raw);
+  };
   return (
     <>
       {replay.log && rows[0].contents[0]?.kind === "gap" && (

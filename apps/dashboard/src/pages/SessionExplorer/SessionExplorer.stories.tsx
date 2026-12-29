@@ -324,6 +324,26 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
           name: /Event timeline|イベント履歴/,
         }),
       ).toBeVisible();
+      if (mode !== "missing") {
+        const label =
+          document.documentElement.lang === "ja"
+            ? "コンテキスト · 目標プロンプト"
+            : "context · Goal Prompt";
+        await expect(
+          canvas.getByText("1 · " + label, { selector: "button strong" }),
+        ).toBeVisible();
+      }
+      if (mode === "partialGoal") {
+        await expect(
+          canvas.getByText(
+            document.documentElement.lang === "ja" ? "一部のみ" : "Partial",
+            { selector: "button span" },
+          ),
+        ).toBeVisible();
+        await expect(
+          canvas.getAllByRole("option", { name: /Goal Prompt|目標プロンプト/ }),
+        ).toHaveLength(1);
+      }
       await expect(
         canvas.getByRole("button", { name: /Decision Review|判断の振り返り/ }),
       ).toBeVisible();
@@ -333,6 +353,8 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
 export const Confirmations = conversation("normal");
 export const LongProgress = conversation("long");
 export const MissingStart = conversation("missing");
+export const GoalOnly = conversation("goal");
+export const PartialGoal = conversation("partialGoal");
 
 import {
   replyVisit,
