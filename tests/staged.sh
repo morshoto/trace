@@ -9,6 +9,7 @@ cd "$tmp"
 git init -q
 mkdir -p apps/cli/src
 cp "$root/biome.json" .
+git add biome.json
 ln -s "$root/node_modules" node_modules
 file='apps/cli/src/with space.ts'
 echo 'export const initial = 1;' > "$file"

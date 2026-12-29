@@ -24,6 +24,7 @@ jobs:
       - run: sh tests/bootstrap-ci.sh
       - run: pnpm install --frozen-lockfile
       - run: sh tests/ci.sh
+      - run: sh tests/staged.sh
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
