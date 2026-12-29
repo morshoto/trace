@@ -26,3 +26,4 @@ export {
   type VerificationLinks,
   type DecisionVerification,
 } from "./verification.js";
+export { analyzeSession } from "./analysis.js";

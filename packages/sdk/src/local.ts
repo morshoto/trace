@@ -88,11 +88,20 @@ export function localIndex(
     replace: (rows) => sanitized(() => index.replace(rows)),
   };
 }
+type AnalysisFile = { read(): string | undefined; write(bytes: string): void };
+export function analysisFile(
+  cache: string,
+  root: string,
+  id: string,
+  beforeCommit: () => void,
+) {
+  return openIndex(cache, root, beforeCommit).analysis(id);
+}
 function openIndex(
   cache: string,
   source: string,
   beforeCommit?: () => void,
-): Local {
+): Local & { analysis(id: string): AnalysisFile } {
   if (!cache || !source) throw new IndexError("missing");
   const path = resolve(source);
   const absolute = resolve(cache);
@@ -157,7 +166,7 @@ function openIndex(
       throw new IndexError("invalid cache");
     return files;
   }
-  function commit(bytes: string) {
+  function commit(bytes: string, target = file, guard = () => {}) {
     readSnapshot();
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const temporary = join(dir, randomUUID() + ".tmp");
@@ -169,13 +178,32 @@ function openIndex(
       });
       beforeCommit?.();
       readSnapshot();
-      renameSync(temporary, file);
+      guard();
+      renameSync(temporary, target);
     } finally {
       rmSync(temporary, { force: true });
     }
   }
   return {
     checkpoints,
+    analysis(id) {
+      if (!/^[a-f0-9]{64}$/.test(id)) throw new IndexError("invalid key");
+      const path = join(dir, "analysis-" + id + ".json");
+      function guard() {
+        if (!readSnapshot()) throw new IndexError("missing index");
+        const info = lstatSync(path, { throwIfNoEntry: false });
+        if (info && (!info.isFile() || info.nlink !== 1))
+          throw new IndexError("unsafe");
+        return !!info;
+      }
+      return {
+        read: () => (guard() ? readFileSync(path, "utf8") : undefined),
+        write(bytes) {
+          guard();
+          commit(bytes, path, guard);
+        },
+      };
+    },
     publish(input) {
       const files = normalized(input);
       snapshot(files.map((f) => f.row));
