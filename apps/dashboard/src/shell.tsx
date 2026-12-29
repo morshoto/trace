@@ -68,7 +68,7 @@ export function Shell({
     const trigger = document.activeElement;
     const top = window.scrollY;
     const result = await review.client.detail(review.key).catch(() => null);
-    if (ticket !== generation.current) return;
+    if (ticket !== generation.current || !trigger?.isConnected) return;
     if (trigger instanceof HTMLElement) origin.current = { trigger, top };
     visit(result?.ok && matchesCitation(result.value.log, c) ? c : "missing");
   }

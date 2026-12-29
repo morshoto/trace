@@ -244,7 +244,17 @@ does not by itself establish an action. Ambiguous answers never mark an
 option selected. No recorded result means no observed verification. The
 worker runs the scoped SDK analysis locally and resolves citations against
 the pinned replay. Only display evidence crosses this operation's boundary.
-Exact jumps to individual citations follow in #111 and corrections in #112.
+Choose an Original proposal, option or response button to inspect the cited
+item in the timeline. The dashboard checks the pinned source again before
+jumping by event and item. If it changed, use Back to decision and reopen
+the session to reload. Escape or Back to decision restores the selected
+decision, control and scroll position. Back to session returns to the
+original filtered session. No citation or session key enters the URL.
+
+Run `sh tests/browser-suite.sh evidence 2` after a build to exercise
+duplicate text, a delayed reply across 640 records, keyboard return, a
+language switch, a second session and recovery after synthetic file removal.
+Corrections follow in #112.
 
 After building, run `sh tests/browser-suite.sh decisions 1` for the offline
 CLI and worker comparison with keyboard return and a language change.
