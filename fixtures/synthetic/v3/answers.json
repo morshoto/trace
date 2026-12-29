@@ -1,0 +1,22 @@
+[
+  {
+    "status": "choice",
+    "selected": 1,
+    "reply": "r"
+  },
+  {
+    "status": "ambiguous",
+    "selected": null,
+    "reply": "r"
+  },
+  {
+    "status": "free-text",
+    "selected": null,
+    "reply": "r"
+  },
+  {
+    "status": "pending",
+    "selected": null,
+    "reply": null
+  }
+]

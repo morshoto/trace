@@ -18,3 +18,4 @@ export {
   type SessionStats,
   type StatsFilters,
 } from "./stats.js";
+export * from "./replay-v3.js";
