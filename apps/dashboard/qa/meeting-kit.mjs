@@ -1,0 +1,281 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  readdirSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import {
+  createSessionBrowser,
+  syncSessions,
+} from "../../../packages/sdk/dist/index.js";
+import { openDashboard } from "../dist/launcher.js";
+import { audit } from "./disclosure-audit.mjs";
+
+export const formats = ["html", "markdown", "mermaid", "png"];
+const fixture = (name) =>
+  readFileSync(
+    new URL(`../../../fixtures/synthetic/${name}.jsonl`, import.meta.url),
+    "utf8",
+  );
+const sources = {
+  codex: fixture("v3/codex-log"),
+  claude: fixture("v1/claude-normal").replace(
+    "We could test the boundary.",
+    "I propose a length check.",
+  ),
+};
+const cli = fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url));
+
+async function command({ root, cache, key, topic, question }, format, file) {
+  const start = performance.now();
+  const child = spawn(
+    process.execPath,
+    [
+      cli,
+      "export",
+      "--root",
+      root,
+      "--cache",
+      cache,
+      "--provider",
+      key.provider,
+      "--id",
+      key.id,
+      "--revision",
+      String(key.revision),
+      "--format",
+      format,
+      "--output",
+      file,
+      "--json",
+    ],
+    { timeout: 20000 },
+  );
+  const exit = once(child, "close");
+  let diagnostics = false;
+  child.stderr.on("data", () => {
+    diagnostics = true;
+  });
+  const lines = createInterface({ input: child.stdout })[
+    Symbol.asyncIterator
+  ]();
+  async function next() {
+    const line = await lines.next();
+    assert.ok(!line.done);
+    audit(line.value);
+    return JSON.parse(line.value);
+  }
+  try {
+    const { choices } = await next();
+    assert.equal(choices[0].topic, topic);
+    assert.equal(choices[0].question, question);
+    child.stdin.write(
+      JSON.stringify({ items: [{ token: choices[0].token }] }) + "\n",
+    );
+    const preview = await next();
+    assert.equal(preview.format, format);
+    assert.deepEqual(preview.projection, {
+      version: 1,
+      items: [format === "mermaid" ? { topic } : { topic, question }],
+    });
+    const approve = performance.now();
+    child.stdin.end(JSON.stringify({ approve: preview.id }) + "\n");
+    const status = await next();
+    const end = performance.now();
+    assert.deepEqual(status, { status: "saved" });
+    assert.equal((await exit)[0], 0);
+    assert.ok(!diagnostics && (await lines.next()).done);
+    return { cli: end - start, confirm: end - approve };
+  } finally {
+    if (child.exitCode === null) child.kill();
+  }
+}
+
+export async function meeting(provider) {
+  const dir = mkdtempSync(join(tmpdir(), "trace-meeting-"));
+  const root = join(dir, "inputs"),
+    cache = join(dir, "cache"),
+    dest = join(dir, "outputs");
+  const key =
+    provider === "codex"
+      ? { provider, id: "harbor", revision: 2 }
+      : { provider, id: "claude-normal", revision: 1 };
+  const topic = provider === "codex" ? "比較した選択肢" : "検証の境界";
+  const question =
+    provider === "codex"
+      ? "Which check comes next?"
+      : "What should we test first?";
+  let view,
+    output = null,
+    sequence = 0;
+  const unexpected = new Set();
+  async function close() {
+    try {
+      await view?.close();
+      assert.deepEqual([...unexpected], []);
+      assert.equal(readdirSync(root).length, 2);
+      for (const [p, text] of Object.entries(sources))
+        assert.ok(
+          readFileSync(join(root, `${p}-a.jsonl`)).equals(Buffer.from(text)),
+        );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  try {
+    mkdirSync(root);
+    mkdirSync(dest);
+    for (const [p, text] of Object.entries(sources))
+      writeFileSync(join(root, `${p}-a.jsonl`), text);
+    syncSessions(cache, root, () => {});
+    const read = await createSessionBrowser(cache, root).inspect(key);
+    assert.ok(read.ok);
+    const input = {
+      bytes: Buffer.byteLength(sources[provider]),
+      events: read.value.session.events.length,
+    };
+    view = await openDashboard(
+      cache,
+      root,
+      true,
+      undefined,
+      async () => output,
+    );
+    const { page } = view;
+    page.setDefaultTimeout(10000);
+    for (const event of [
+      "console",
+      "pageerror",
+      "request",
+      "websocket",
+      "download",
+    ])
+      page.on(event, () => unexpected.add(event));
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const field = (name) => page.getByRole("textbox", { name, exact: true });
+    const studio = page.getByRole("region", { name: "Export preview" });
+    await page
+      .getByRole("button", { name: new RegExp(key.id) })
+      .first()
+      .click();
+    await button("Decision Review").click();
+    await page.getByRole("checkbox").check();
+    await button("Open 1on1").click();
+    await field("Topic 1").fill(topic);
+    await field("Question 1").fill(question);
+    await field("Private memo").fill("OmitMemo");
+    await button("Save private agenda").click();
+    await page.getByText("Saved locally", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await button("Open 1on1").waitFor();
+    await page.keyboard.press("Escape");
+    await button("Export").click();
+    await page.getByRole("checkbox").first().check();
+    async function preview(format) {
+      await page
+        .getByRole("combobox", { name: "Format", exact: true })
+        .selectOption(format);
+      await button("Review preview").click();
+      const li = studio.locator("li");
+      await li.waitFor();
+      assert.equal(
+        await li.textContent(),
+        topic + (format === "mermaid" ? "" : question),
+      );
+      audit(await studio.innerHTML());
+    }
+    async function revoke() {
+      await button("Revoke approval").click();
+      await button("Review preview").waitFor();
+      assert.equal(await button("Save file").count(), 0);
+    }
+    async function present() {
+      await preview("presentation");
+      await button("Approve preview").click();
+      await button("Open presentation").click();
+      const browser = page.context().browser();
+      await page
+        .getByText("Checking selection…", { exact: true })
+        .waitFor({ state: "hidden" });
+      const other = browser.contexts().find((c) => c !== page.context());
+      const shared = other.pages()[0];
+      await shared
+        .getByText(question, { exact: true })
+        .waitFor({ timeout: 10000 });
+      assert.deepEqual(await shared.locator("article").allTextContents(), [
+        topic + question,
+      ]);
+      audit(await shared.content());
+      assert.equal(await shared.opener(), null);
+      const closed = shared.waitForEvent("close", { timeout: 10000 });
+      await revoke();
+      await closed;
+    }
+    async function cancel() {
+      output = null;
+      await preview("markdown");
+      await button("Approve preview").click();
+      await button("Save file").click();
+      await page
+        .getByText("Save cancelled. You can try again.", { exact: true })
+        .waitFor();
+      await revoke();
+    }
+    async function run(format) {
+      const n = sequence++;
+      const file = join(dest, `cli-${n}`);
+      const times = await command(
+        { root, cache, key, topic, question },
+        format,
+        file,
+      );
+      output = join(dest, `gui-${n}`);
+      await preview(format);
+      const approve = button("Approve preview");
+      await approve.evaluate((el) =>
+        el.addEventListener(
+          "click",
+          () => {
+            window.meetingStart = performance.now();
+          },
+          { once: true },
+        ),
+      );
+      await approve.click();
+      const save = button("Save file");
+      await save.evaluate((el) =>
+        el.addEventListener(
+          "click",
+          () => {
+            window.saveStart = performance.now();
+          },
+          { once: true },
+        ),
+      );
+      await save.click();
+      await page.getByText("File saved", { exact: true }).waitFor();
+      const { gui, saveMs } = await page.evaluate(() => ({
+        gui: performance.now() - window.meetingStart,
+        saveMs: performance.now() - window.saveStart,
+      }));
+      await revoke();
+      const bytes = readFileSync(file);
+      assert.ok(bytes.length && bytes.equals(readFileSync(output)));
+      audit(bytes);
+      return { file, bytes: bytes.length, ...times, gui, saveMs };
+    }
+    return { input, topic, question, page, dest, run, cancel, present, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
