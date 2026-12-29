@@ -260,3 +260,14 @@ test("tool-only snapshots and ambiguous sources do not invent messages", () => {
     ).toMatchObject({ speaker: "context" });
   }
 });
+
+test("unversioned local appends invalidate the reader revision", () => {
+  const start = version("0.169.1");
+  const before = run(start, a);
+  const after = run(start, a, b);
+  expect(after.session.revision).toBeGreaterThan(before.session.revision);
+  expect(run(start, a, b, start, a, b).session.revision).toBe(
+    after.session.revision,
+  );
+  expect(run({ ...start, revision: 7 }, a, b).session.revision).toBe(7);
+});
