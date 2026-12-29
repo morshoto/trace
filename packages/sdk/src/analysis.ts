@@ -8,9 +8,9 @@ import {
   cachedDecisionValidator,
   type Decision,
 } from "./decisions.js";
-import { analysisFile, localIndex } from "./local.js";
+import { analysisFile } from "./local.js";
 import type { Key } from "./ports.js";
-import { replayDigest } from "./sync.js";
+import { correctionStore } from "./corrections.js";
 import {
   verifyDecision,
   type DecisionVerification,
@@ -22,6 +22,7 @@ const digest = (value: unknown) =>
 type AnalysisOptions = {
   signal?: AbortSignal;
   correctionRevision?: number;
+  includeExcluded?: boolean;
   links?: ReadonlyMap<string, VerificationLinks>;
 };
 type Evidence = {
@@ -81,35 +82,49 @@ export async function analyzeSession(
   const read = await browser.inspect(key);
   if (!read.ok || !read.value.log) throw Error("Missing analysis evidence");
   const log = read.value.log;
-  const { provider, id, revision } = log.key;
-  const index = localIndex(cache, root);
-  const sources = () =>
-    index
-      .checkpoints()
-      .filter(
-        ({ row }) =>
-          row.provider === provider &&
-          row.id === id &&
-          row.revision === revision,
-      )
-      .map((f) => f.fingerprint)
-      .sort();
+  const { provider, id } = log.key;
+  const store = correctionStore(cache, root, read.value);
+  const { overlay, source, replay, extractor } = store;
+  if (
+    overlay.revision &&
+    options.correctionRevision !== undefined &&
+    options.correctionRevision !== overlay.revision
+  )
+    throw Error("Stale correction revision");
   const provenance = {
     key: log.key,
-    source: digest(sources()),
-    replay: replayDigest(read.value),
-    extractor: "decisions-v1",
-    correctionRevision,
+    source,
+    replay,
+    extractor,
+    correctionRevision: overlay.revision || correctionRevision,
+    correctionScope: overlay.scope,
     links: digest([...links]),
   };
   function guard() {
     signal?.throwIfAborted();
-    if (digest(sources()) !== provenance.source) throw Error("Stale analysis");
+    store.check();
+  }
+  function project(evidence: Evidence) {
+    const edits = new Map(overlay.entries.map((e) => [e.decisionId, e]));
+    const decisions: (Decision & { correctedRationale?: string })[] = [];
+    const verifications: DecisionVerification[] = [];
+    for (const [i, d] of evidence.decisions.entries()) {
+      const change = edits.get(d.id);
+      edits.delete(d.id);
+      if (change?.excluded && !options.includeExcluded) continue;
+      decisions.push(
+        change?.text ? { ...d, correctedRationale: change.text } : d,
+      );
+      verifications.push(evidence.verifications[i]);
+    }
+    if (edits.size) throw Error("Missing correction target");
+    return { decisions, verifications };
   }
   const file = analysisFile(cache, root, digest([provider, id]), guard);
   const existing = cached(file.read(), provenance, log, links);
   guard();
-  if (existing) return { cache: "hit" as const, provenance, ...existing };
+  if (existing)
+    return { cache: "hit" as const, provenance, ...project(existing) };
   const decisions = analyzeDecisions(log);
   const verifications = decisions.map((d) => {
     const given = links.get(d.id);
@@ -132,5 +147,5 @@ export async function analyzeSession(
       checksum: digest([provenance, evidence]),
     }),
   );
-  return { cache: "miss" as const, provenance, ...evidence };
+  return { cache: "miss" as const, provenance, ...project(evidence) };
 }

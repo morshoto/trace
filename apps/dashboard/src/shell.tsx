@@ -144,6 +144,7 @@ export function Shell({
         <pages.review
           sessionKey={review.key}
           load={local.review}
+          save={local.save}
           onEvidence={openEvidence}
           back={jump ? returnToReview : () => showReview(undefined)}
         />

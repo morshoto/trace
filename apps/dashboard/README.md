@@ -259,3 +259,19 @@ Corrections follow in #112.
 After building, run `sh tests/browser-suite.sh decisions 1` for the offline
 CLI and worker comparison with keyboard return and a language change.
 See [page review](qa/page-coverage.md) for paired screenshots.
+
+### Correct an extracted rationale
+
+In a local Decision Review, select a decision and choose Edit rationale. Save
+a replacement or press Escape to cancel. Original evidence stays visible.
+Exclude from selection removes the decision from future analysis selection.
+An excluded item stays in this review. Undo its exclusion before editing it again. Each
+undo restores only the selected decision and advances the session correction
+revision. A stale edit requires reloading the decisions. The local cache holds
+the overlay. The source records and past runs are unchanged.
+
+Use the synthetic restart test with `sh tests/browser-suite.sh corrections 2`.
+After building the app and Storybook, run `node qa/page-review.mjs --decisions`
+from apps/dashboard, then add `--japanese`. Compare the Default, Corrected and
+Excluded canvases for Pages/DecisionReview with the running app. No correction
+data is sent to a server.

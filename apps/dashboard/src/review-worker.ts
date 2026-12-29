@@ -1,5 +1,6 @@
 import {
   analyzeSession,
+  readCorrections,
   resolveExcerpt,
   replayDigest as digest,
   type Inspection,
@@ -18,13 +19,22 @@ export async function reviewSession(
 ) {
   const before = await inspect(key);
   if (!before.ok) return before;
-  const result = await analyzeSession(cache, root, key);
+  const overlay = await readCorrections(cache, root, key);
+  const result = await analyzeSession(cache, root, key, {
+    correctionRevision: overlay.revision,
+    includeExcluded: true,
+  });
+  if (
+    result.provenance.correctionScope !== overlay.scope ||
+    result.provenance.correctionRevision !== overlay.revision
+  )
+    return { ok: false, error: "stale" } as const;
   const after = await inspect(key);
   if (!after.ok) return after;
   const log = after.value.log;
   if (!log || digest(after.value) !== result.provenance.replay)
     return { ok: false, error: "stale" } as const;
-  return { ok: true, value: reviewData(log, result) } as const;
+  return { ok: true, value: { ...reviewData(log, result), overlay } } as const;
 }
 export function reviewData(
   log: ReplayV3,

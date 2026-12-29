@@ -81,6 +81,84 @@ test("separate inferred action, conflict and failure from the recorded reply", a
     expect(within(card).getByText(label)).toBeTruthy();
 });
 
+const scope = "a".repeat(64);
+const decisionId = data.items[0].id;
+const overlay = { scope, key: data.key, revision: 0, entries: [] };
+const editable = {
+  ...props,
+  load: async () => ({ ok: true as const, value: { ...data, overlay } }),
+};
+test("corrects rationale, retains original evidence and undoes exclusion by revision", async () => {
+  const user = userEvent.setup();
+  const text = "<img src=x> 夕方";
+  const entry = { decisionId, text };
+  const save = vi.fn();
+  for (const [i, entries] of [
+    [entry],
+    [{ ...entry, excluded: true }],
+    [entry],
+    [],
+  ].entries()) {
+    save.mockResolvedValueOnce({
+      ok: true,
+      value: { ...overlay, revision: i + 1, entries },
+    });
+  }
+  render(<DecisionReview {...editable} save={save} />);
+  const click = async (name: string) =>
+    user.click(await screen.findByRole("button", { name }));
+  await click("Edit rationale");
+  await user.type(screen.getByLabelText("Corrected rationale"), text);
+  await click("Save correction");
+  expect(save).toHaveBeenCalledWith(data.key, {
+    decisionId,
+    scope,
+    expectedRevision: 0,
+    op: "replace",
+    text,
+  });
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.getByText("Original rationale")).toBeTruthy();
+  expect(screen.queryByRole("img")).toBeNull();
+  await click("Exclude from selection");
+  expect(screen.getByText("Excluded from future selection")).toBeTruthy();
+  await click("Undo last change");
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.queryByText("Excluded from future selection")).toBeNull();
+  await click("Undo last change");
+  expect(screen.queryByText(text)).toBeNull();
+  expect(save).toHaveBeenLastCalledWith(data.key, {
+    decisionId,
+    scope,
+    expectedRevision: 3,
+    op: "undo",
+  });
+});
+test("escape cancels the editor and a stale edit cannot replace evidence", async () => {
+  const user = userEvent.setup(),
+    back = vi.fn();
+  const save = vi.fn().mockResolvedValue({
+    ok: true,
+    value: {
+      ...overlay,
+      scope: "b".repeat(64),
+      revision: 1,
+      entries: [{ decisionId, text: "foreign" }],
+    },
+  });
+  render(<DecisionReview {...editable} save={save} back={back} />);
+  const edit = await screen.findByRole("button", { name: "Edit rationale" });
+  await user.click(edit);
+  await user.keyboard("{Escape}");
+  expect(back).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(edit);
+  await user.click(
+    screen.getByRole("button", { name: "Exclude from selection" }),
+  );
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("foreign")).toBeNull();
+  expect(screen.getByRole("article", { name: "When?" })).toBeTruthy();
+});
 test("switching clients clears an old decision before loading a new scope", async () => {
   const view = render(<DecisionReview {...props} />);
   await screen.findByRole("article");

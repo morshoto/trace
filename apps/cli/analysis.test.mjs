@@ -14,7 +14,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-test("single-session analysis survives an interrupted replacement", (t) => {
+test("single-session analysis survives an interrupted replacement", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "trace-cli-analysis-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const root = join(dir, "source"),
@@ -59,6 +59,45 @@ test("single-session analysis survives an interrupted replacement", (t) => {
       ...fresh,
       cache: "hit",
     });
+  assert.equal(digest(file), before);
+  const { readCorrections, writeCorrection } = await import(
+    "@trace-internal/sdk"
+  );
+  const session = fresh.provenance.key;
+  const { scope } = await readCorrections(cache, root, session);
+  const edit = {
+    scope,
+    decisionId: fresh.decisions[0].id,
+    expectedRevision: 0,
+  };
+  await writeCorrection(cache, root, session, {
+    ...edit,
+    op: "replace",
+    text: "Synthetic correction",
+  });
+  const corrected = JSON.parse(run("decisions", key).stdout);
+  assert.equal(corrected.cache, "miss");
+  assert.equal(
+    corrected.decisions[0].correctedRationale,
+    "Synthetic correction",
+  );
+  await writeCorrection(cache, root, session, {
+    ...edit,
+    expectedRevision: 1,
+    op: "exclude",
+  });
+  const selected = JSON.parse(run("analyze", key).stdout);
+  assert.deepEqual(selected.decisions, fresh.decisions.slice(1));
+  assert.deepEqual(selected.verifications, fresh.verifications.slice(1));
+  await writeCorrection(cache, root, session, {
+    ...edit,
+    expectedRevision: 2,
+    op: "undo",
+  });
+  assert.deepEqual(
+    JSON.parse(run("decisions", key).stdout).decisions,
+    corrected.decisions,
+  );
   assert.equal(digest(file), before);
   const entry = join(
     cache,

@@ -132,6 +132,52 @@ test("review is key scoped and rejects client-supplied analysis or overlays", as
     ),
   ).toMatchObject({ ok: false, error: "conflict" });
 });
+
+test("correction writes bind a decision and scope without exposing paths", async () => {
+  const key = { provider: "codex", id: "example", revision: 2 } as const;
+  const scope = "a".repeat(64);
+  const edit = {
+    decisionId: "d_line5_0",
+    op: "replace",
+    text: "Evening",
+    expectedRevision: 0,
+    scope,
+  };
+  let calls = 0;
+  const client = {
+    ...browser,
+    save: async () => {
+      calls++;
+      return {
+        ok: true as const,
+        value: { key, scope, revision: 1, entries: [] },
+      };
+    },
+  };
+  for (const bad of [
+    { ...edit, path: "file" },
+    { ...edit, text: "  " },
+    { ...edit, op: "undo" },
+    { ...edit, expectedRevision: -1 },
+  ])
+    expect(await dispatch(client, { op: "correct", key, edit: bad })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  expect(calls).toBe(0);
+  expect(await dispatch(client, { op: "correct", key, edit })).toMatchObject({
+    ok: true,
+    value: { revision: 1 },
+  });
+  expect(calls).toBe(1);
+  expect(
+    await dispatch(client, {
+      op: "correct",
+      key: { ...key, revision: 5 },
+      edit,
+    }),
+  ).toEqual({ ok: false, error: "conflict" });
+});
 test("derived command counts come from the scoped execution ledger", async () => {
   const raw = readFileSync(
     new URL(
