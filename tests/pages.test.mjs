@@ -48,11 +48,11 @@ test("disposable mutations identify the route and actionable file", (t) => {
     );
   }
   for (const file of [
-    page + ".tsx",
-    page + ".module.scss",
+    `${page}.tsx`,
+    `${page}.module.scss`,
     "index.ts",
-    page + ".test.tsx",
-    page + ".stories.tsx",
+    `${page}.test.tsx`,
+    `${page}.stories.tsx`,
   ]) {
     const path = join(copy, page, file);
     const bytes = readFileSync(path);
@@ -70,13 +70,13 @@ test("disposable mutations identify the route and actionable file", (t) => {
   const absentTests = {
     ...report,
     testResults: report.testResults.filter(
-      (s) => !s.name.endsWith("/" + page + ".test.tsx"),
+      (s) => !s.name.endsWith(`/${page}.test.tsx`),
     ),
   };
-  rejects(() => verifyEvidence(routes, absentTests, index), page + ".test.tsx");
+  rejects(() => verifyEvidence(routes, absentTests, index), `${page}.test.tsx`);
   const indexCopy = join(tmp, "index.json");
   for (const [id, entry] of Object.entries(index.entries))
-    if (entry.title === "Pages/" + page) delete index.entries[id];
+    if (entry.title === `Pages/${page}`) delete index.entries[id];
   writeFileSync(indexCopy, JSON.stringify(index));
   rejects(
     () =>
@@ -85,7 +85,7 @@ test("disposable mutations identify the route and actionable file", (t) => {
         report,
         JSON.parse(readFileSync(indexCopy, "utf8")),
       ),
-    page + ".stories.tsx",
+    `${page}.stories.tsx`,
   );
   const registry = join(copy, "index.ts");
   const source = readFileSync(registry, "utf8");
