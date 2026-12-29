@@ -109,3 +109,26 @@ test("reject root overrides, unexpected operations, stale results and malformed 
     error: "conflict",
   });
 });
+
+test("review is key scoped and rejects client-supplied analysis or overlays", async () => {
+  const key = { provider: "codex", id: "test", revision: 1 };
+  const review = async () => ({ ok: true as const, value: { key, items: [] } });
+  expect(await dispatch({ ...browser, review }, { op: "review", key })).toEqual(
+    await review(),
+  );
+  for (const request of [
+    { op: "review", key, cache: "input" },
+    { op: "review", key, links: [] },
+    { op: "review", key: { ...key, revision: 0 } },
+  ])
+    expect(await dispatch({ ...browser, review }, request)).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  expect(
+    await dispatch(
+      { ...browser, review },
+      { op: "review", key: { ...key, revision: 2 } },
+    ),
+  ).toMatchObject({ ok: false, error: "conflict" });
+});
