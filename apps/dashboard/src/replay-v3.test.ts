@@ -32,7 +32,7 @@ test("wrong question, child and duplicate replies cannot select a choice", () =>
     { callId: "other" },
   ]) {
     const input = sample();
-    Object.assign(input.events[8], patch);
+    for (const row of input.events.slice(8, 11)) Object.assign(row, patch);
     expect(sdk.matchReplies(sdk.readReplay(input.key, input))[0].status).toBe(
       "pending",
     );
