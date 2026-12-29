@@ -83,3 +83,40 @@ test("expanded controls and mixed-language input fit without executing markup", 
     );
   });
 });
+import { openDashboard } from "../dist/launcher.js";
+import {
+  readFileSync,
+  unlinkSync,
+  statSync,
+  symlinkSync,
+  mkdirSync,
+} from "node:fs";
+import { join } from "node:path";
+
+test("the offline launcher remembers only a supported language and never follows links", async (t) => {
+  const app = await fixture(t);
+  const path = join(app.cache, "locale");
+  await app.page.getByLabel("Language").selectOption("ja");
+  await app.close();
+  assert.equal(readFileSync(path, "utf8"), "ja");
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  const second = await openDashboard(app.cache, app.root, true);
+  t.after(() => second.close());
+  await second.page.getByLabel("言語").waitFor({ timeout: 2000 });
+  await second.page.evaluate(() => window.traceLanguage("forged"));
+  assert.equal(readFileSync(path, "utf8"), "ja");
+  await second.close();
+  unlinkSync(path);
+  const source = join(app.root, "codex-normal.jsonl"),
+    before = readFileSync(source);
+  symlinkSync(source, path);
+  const next = await openDashboard(app.cache, app.root, true);
+  t.after(() => next.close());
+  await next.page.getByLabel("Language").selectOption("ja");
+  assert.ok(readFileSync(source).equals(before));
+  unlinkSync(path);
+  mkdirSync(path);
+  await next.page.getByLabel("言語").selectOption("en");
+  await next.page.getByLabel("Language").waitFor();
+  assert.ok(statSync(path).isDirectory());
+});
