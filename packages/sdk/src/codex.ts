@@ -64,8 +64,11 @@ const authored = z
 // user-role records without provenance uncertain, never reconstruct a prefix.
 function hiddenUserContent(body: ReturnType<typeof record>) {
   if (body.phase != null || body.encrypted_content != null) return true;
-  const metadata =
-    body.internal_chat_message_metadata_passthrough?.content_item_metadata;
+  const meta = body.internal_chat_message_metadata_passthrough;
+  const kinds = meta?.content_item_kinds;
+  if (Array.isArray(kinds) && kinds.some((kind) => kind !== "user.text"))
+    return true;
+  const metadata = meta?.content_item_metadata;
   return (
     Array.isArray(metadata) &&
     metadata.some(
