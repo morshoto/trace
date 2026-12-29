@@ -244,10 +244,10 @@ export const RecentReplay: Story = {
       await canvas.findByRole("button", { name: /shared/ }),
     );
     await userEvent.click(
-      await canvas.findByRole("button", { name: /5 · (unknown|不明)/ }),
+      canvas.getByRole("button", { name: /Technical details|技術情報/ }),
     );
     await userEvent.click(
-      canvas.getByRole("button", { name: /Technical details|技術情報/ }),
+      await canvas.findByRole("button", { name: /5 · (unknown|不明)/ }),
     );
     await expect(canvas.getByRole("article")).toHaveTextContent(
       /Line 4 · Block 2|行 4 · ブロック 2/,
