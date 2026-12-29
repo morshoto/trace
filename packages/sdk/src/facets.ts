@@ -92,7 +92,10 @@ export function permitted(item: Inspection, match: (text: string) => boolean) {
       return (
         (e.kind === "prompt" ||
           e.kind === "reply" ||
-          (e.kind === "message" && e.role === "developer")) &&
+          (e.kind === "message" &&
+            (e.role === "developer" || e.role === "assistant")) ||
+          e.kind === "progress" ||
+          e.kind === "final") &&
         match(e.text)
       );
     }) ?? false

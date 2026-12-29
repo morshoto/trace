@@ -10,12 +10,16 @@ export function timestamp(input: unknown): number | null {
     return input;
   if (
     typeof input === "string" &&
-    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(input)
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(
+      input,
+    )
   ) {
     const ms = Date.parse(input);
+    const wall = Date.parse(input.replace(/[+-]\d\d:\d\d$/, "Z"));
     if (
       Number.isFinite(ms) &&
-      new Date(ms).toISOString().slice(0, 19) === input.slice(0, 19)
+      Number.isFinite(wall) &&
+      new Date(wall).toISOString().slice(0, 19) === input.slice(0, 19)
     )
       return ms;
   }

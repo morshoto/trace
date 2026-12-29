@@ -192,3 +192,20 @@ test("compose UTC execution hour and permitted search before paging", async ({
   sync();
   expect(await search(filter)).toMatchObject({ error: "stale" });
 });
+import { timestamp } from "./replay.js";
+test("normalize explicit offsets without guessing ambiguous wall clocks", () => {
+  expect(timestamp("2026-11-01T01:31:00-04:00")).toBe(
+    Date.UTC(2026, 10, 1, 5, 31),
+  );
+  expect(timestamp("2026-11-01T01:31:00.123+09:00")).toBe(
+    Date.UTC(2026, 9, 31, 16, 31, 0, 123),
+  );
+  for (const t of [
+    "2026-02-30T01:00:00+01:00",
+    "2026-11-01T01:31:00",
+    "2026-03-01T24:00:00+02:00",
+    "2026-03-01T01:00:00+01:60",
+    "2026-03-01T01:00:00+24:00",
+  ])
+    expect(timestamp(t)).toBeNull();
+});
