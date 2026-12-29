@@ -215,3 +215,48 @@ test("cumulative snapshots retain observed zero", () => {
     { usage: { scope: "cumulative", tokens: 9 } },
   ]);
 });
+
+test("timestamped history repeated on resume retains only the new suffix", () => {
+  const first = { ...b, timestamp: 1 };
+  const second = { ...b, timestamp: 2 };
+  const result = run(
+    header,
+    first,
+    second,
+    { ...header, revision: 2 },
+    first,
+    second,
+    { ...b, timestamp: 3 },
+  );
+  expect(result.activity.events.map((e) => e.time)).toEqual([1, 2, 3]);
+  expect(result.session.events.at(-1)?.source).toEqual({ segment: 2, line: 7 });
+});
+
+test("tool-only snapshots and ambiguous sources do not invent messages", () => {
+  const output = {
+    type: "response_item",
+    payload: { type: "function_call_output", call_id: "task", output: "ok" },
+  };
+  const tokens = {
+    type: "event_msg",
+    payload: {
+      type: "token_count",
+      info: { total_token_usage: { total_tokens: 17 } },
+    },
+  };
+  const result = run(header, output, tokens);
+  expect(result.session.events).toHaveLength(1);
+  expect(result.details).toEqual([
+    {
+      id: "line2",
+      tool: { kind: "result", callId: "task" },
+      usage: { scope: "cumulative", tokens: 17 },
+    },
+  ]);
+  for (const source of [{ other: {} }, "subagent", "unknown"]) {
+    expect(
+      run({ ...header, payload: { ...header.payload, source } }, b).session
+        .events[0],
+    ).toMatchObject({ speaker: "context" });
+  }
+});
