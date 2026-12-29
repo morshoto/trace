@@ -178,7 +178,7 @@ test("validate re-resolves every stored score without another invocation", async
   const scores = await request.run();
   expect(() => request.validate(structuredClone(scores))).not.toThrow();
   const stale = structuredClone(scores);
-  stale.metrics.at(-1)!.evidence[0].item++;
+  stale.metrics[5].evidence[0].item++;
   expect(() => request.validate(stale)).toThrow();
   expect(() => request.validate({ ...scores, total: 100 })).toThrow();
   expect(() => request.validate({ ...scores, key: other })).toThrow();
