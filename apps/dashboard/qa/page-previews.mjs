@@ -1,3 +1,4 @@
+import { pageProof } from "./page-review.mjs";
 import { chromium } from "playwright";
 import { readFileSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
@@ -17,7 +18,11 @@ async function preview({ route, page: name }, id, width, theme) {
   const context = await browser.newContext({
     offline: true,
     serviceWorkers: "block",
-    viewport: { width, height: 900 },
+    viewport: {
+      width,
+      height: width === 360 ? 800 : width === 1280 ? 840 : 1300,
+    },
+    reducedMotion: "reduce",
     colorScheme: theme,
   });
   let failed = false;
@@ -56,25 +61,25 @@ async function preview({ route, page: name }, id, width, theme) {
       (theme) => document.documentElement.dataset.theme === theme,
       theme,
     );
-    const valid = await page.evaluate(async () => {
-      await document.fonts.ready;
-      await new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
+    // A visible shell can precede a failed asynchronous play function.
+    await page.waitForFunction(
+      (id) =>
+        window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyFinished")?.[0]
+          ?.storyId === id,
+      id,
+    );
+    const valid = await page.evaluate(() => {
       const main = document.querySelector("#storybook-root main");
       return (
+        window.__STORYBOOK_ADDONS_CHANNEL__.last("storyFinished")[0].status ===
+          "success" &&
         !!main.querySelector("h1 ~ *") &&
-        document.documentElement.scrollWidth <= innerWidth &&
         !document.querySelector(".sb-show-errordisplay,.sb-show-nopreview") &&
         !!getComputedStyle(main).getPropertyValue("--ink").trim()
       );
     });
+    await pageProof(page);
     if (!valid || failed) throw Error();
-    if (process.env.TRACE_PAGE_REVIEW === "1" && !process.env.CI)
-      await page.screenshot({
-        path: join(".trace", "page-review", `${id}-${theme}-${width}.png`),
-        fullPage: true,
-      });
     checks++;
   } catch {
     throw Error(

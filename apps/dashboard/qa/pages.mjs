@@ -124,6 +124,7 @@ export function verifyEvidence(routes, report, index) {
     const stories = Object.values(index.entries).filter(
       (entry) =>
         entry.type === "story" &&
+        entry.componentPath === `./src/pages/${page}/index.ts` &&
         entry.title === `Pages/${page}` &&
         entry.importPath.endsWith(`/src/pages/${prefix}.stories.tsx`),
     );
