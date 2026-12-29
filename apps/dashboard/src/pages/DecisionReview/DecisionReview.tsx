@@ -35,14 +35,14 @@ function Review({ sessionKey, load, back }: DecisionReviewProps) {
     };
   }, [load, sessionKey]);
   useEffect(() => {
-    function escape(e: KeyboardEvent) {
+    function onEscape(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
         back();
       }
     }
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
   }, [back]);
   const d = Array.isArray(items) ? items[selection] : undefined;
   return (

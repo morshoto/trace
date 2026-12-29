@@ -68,6 +68,13 @@ async function review() {
     const report = [];
     const indexed = process.argv.includes("--indexed");
     const workspaces = [];
+    if (process.argv.includes("--decisions")) {
+      const { decisionFixture } = await import("./decision-fixture.mjs");
+      const { page } = await decisionFixture({
+        after: (fn) => cleanups.unshift(fn),
+      });
+      workspaces.push({ state: "review", page });
+    }
     if (indexed) {
       const { fixture } = await import("./overview-fixture.mjs");
       const scope = { after: (fn) => cleanups.unshift(fn) };
@@ -189,6 +196,24 @@ async function review() {
               identical: png.equals(story.png),
               ...proof,
             });
+          }
+          if (state === "review") {
+            await live.goto("https://trace.invalid/#explorer");
+            await live
+              .getByRole("button", { name: /harbor/ })
+              .first()
+              .click();
+            await live
+              .getByRole("button", {
+                name: language === "ja" ? "判断の振り返り" : "Decision Review",
+              })
+              .click();
+            await pair(
+              "review",
+              "pages-decisionreview--default",
+              "main article:visible h2:text-is('When?')",
+            );
+            continue;
           }
           await pair(
             "overview",
