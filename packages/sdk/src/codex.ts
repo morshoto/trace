@@ -33,6 +33,25 @@ function text(output: unknown) {
   return undefined;
 }
 
+// Without IDs, compare the complete timestamped prefix, never just the text.
+function repeatsHistory(
+  history: string[],
+  lines: string[],
+  rows: ReturnType<typeof record>[],
+  start: number,
+  end: number,
+) {
+  return (
+    history.length > 0 &&
+    end - start >= history.length &&
+    history.every(
+      (line, j) =>
+        line === lines[start + j] &&
+        timestamp(rows[start + j]?.timestamp) !== null,
+    )
+  );
+}
+
 export const codexReader: Reader = {
   provider: "codex",
   read(raw) {
@@ -91,16 +110,7 @@ export const codexReader: Reader = {
           supported = [null, "synthetic-1", "synthetic-2", "0.169.1"].includes(
             version,
           );
-          // Only a complete, timestamped prefix identifies a replay without IDs.
-          if (
-            history.length &&
-            end - i - 1 >= history.length &&
-            history.every(
-              (line, j) =>
-                line === lines[i + j + 1] &&
-                timestamp(rows[i + j + 1]?.timestamp) !== null,
-            )
-          )
+          if (repeatsHistory(history, lines, rows, i + 1, end))
             i += history.length;
           continue;
         }
