@@ -47,3 +47,34 @@ test("stored settings are optional for keyboard language changes", async () => {
   expect(document.activeElement).toBe(picker);
   expect(screen.getByLabelText("言語")).toBe(picker);
 });
+
+import { useLocale } from "./locale.js";
+test("catalogs cover status codes, chart counts and jump controls inside a dialog", async () => {
+  expect(Object.keys(ja.codes).sort()).toEqual(Object.keys(en.codes).sort());
+  function Prompt() {
+    const { m, eventLabel, value } = useLocale();
+    return (
+      <dialog open aria-label={m.detail}>
+        <output>
+          {value("failed")} · {eventLabel(10000)}
+        </output>
+        <button type="button">{m.jump}</button>
+        <p>{m.noMatches}</p>
+      </dialog>
+    );
+  }
+  render(
+    <LocaleProvider initial="en">
+      <LanguagePicker />
+      <Prompt />
+    </LocaleProvider>,
+  );
+  const dialog = screen.getByRole("dialog", { name: "Session detail" });
+  await userEvent
+    .setup()
+    .selectOptions(screen.getByLabelText("Language"), "ja");
+  expect(screen.getByRole("dialog", { name: "セッション詳細" })).toBe(dialog);
+  expect(dialog.textContent).toContain("失敗 · 10,000 件");
+  expect(dialog.textContent).toContain("該当するセッションはありません。");
+  expect(screen.getByRole("button", { name: "移動" })).toBeTruthy();
+});

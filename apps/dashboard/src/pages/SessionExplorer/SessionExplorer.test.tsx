@@ -89,10 +89,19 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   const search = vi.fn(async () => demoSearch({ limit: 25 }));
+  const mixed = "結果へ / Go to result <span>日本語</span>";
+  const detailSource: typeof demoDetail = async (key) => {
+    const result = await demoDetail(key);
+    if (result.ok) {
+      const row = result.value.session.events[1];
+      if (row.kind === "message") row.text = mixed;
+    }
+    return result;
+  };
   render(
     <LocaleProvider initial="en">
       <LanguagePicker />
-      <SessionExplorer search={search} detail={demoDetail} />
+      <SessionExplorer search={search} detail={detailSource} />
     </LocaleProvider>,
   );
   const query = screen.getByLabelText("Keyword");
@@ -107,7 +116,8 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
     name: "選択したイベント",
   });
   const evidence = detail.querySelector(".event-content")?.textContent;
-  expect(evidence).toBe("We can compare both outcomes.");
+  expect(evidence).toBe(mixed);
+  expect(detail.querySelector(".event-content span")).toBeNull();
   const picker = screen.getByLabelText("言語");
   await user.selectOptions(picker, "en");
   expect(document.activeElement).toBe(picker);
