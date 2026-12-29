@@ -15,6 +15,7 @@ import {
   localRubric,
   previewEvaluation,
   readEvaluations,
+  readSessionEvaluations,
   runEvaluation,
   syncSessions,
 } from "./index.js";
@@ -313,4 +314,27 @@ test("preflight neither warms extraction nor invokes a model", async () => {
     ...preview,
     mode: "fresh",
   });
+});
+
+test("session history crosses revisions, never providers or session IDs", async () => {
+  const { root, cache, run } = setup();
+  const saved = await run();
+  const file = join(root, key.id + ".jsonl");
+  writeFileSync(
+    file,
+    readFileSync(file, "utf8").replace(
+      '"cli_version":',
+      '"revision":500000,"cli_version":',
+    ),
+  );
+  syncSessions(cache, root, () => {});
+  const revision = { ...key, revision: 500000 };
+  expect(readEvaluations(cache, root, revision)).toEqual([]);
+  expect(readSessionEvaluations(cache, root, revision)).toEqual([saved]);
+  expect(
+    readSessionEvaluations(cache, root, { ...revision, provider: "claude" }),
+  ).toEqual([]);
+  expect(
+    readSessionEvaluations(cache, root, { ...revision, id: "another" }),
+  ).toEqual([]);
 });

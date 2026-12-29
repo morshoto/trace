@@ -39,7 +39,7 @@ function setup(t) {
       { encoding: "utf8", cwd: dir, env: { HOME: dir }, timeout: 10000 },
     );
   assert.equal(run("sync").status, 0);
-  return { file, run };
+  return { file, run, root, cache: join(dir, ".trace") };
 }
 test("evaluate selects one session and profile offline without echoing inputs", (t) => {
   const { file, run } = setup(t);
@@ -94,4 +94,57 @@ test("evaluate rejects ambiguous, remote and stale requests without echoing valu
   assert.equal(stale.status, 1);
   assert.equal(stale.stdout, "");
   assert.doesNotMatch(stale.stderr, /codex-normal|trace-eval-cli-/);
+});
+
+test("history retains previous scores after restart, failure and supersession", async (t) => {
+  const { cache, root, run } = setup(t);
+  const { runEvaluation, localRubric } = await import("@trace-internal/sdk");
+  const selected = { provider: "codex", id: "codex-normal", revision: 1 };
+  const list = () => {
+    const result = run("history", ...key, "--json");
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(
+      result.stdout,
+      /trace-eval-cli-|I chose|OMIT_|"prompt":/,
+    );
+    return JSON.parse(result.stdout).attempts;
+  };
+  assert.deepEqual(list(), []);
+  for (const arg of ["--force", "--profile", "--evaluator"])
+    assert.equal(
+      run("history", ...key, arg, ...(arg === "--force" ? [] : ["other"]))
+        .status,
+      2,
+    );
+  const launch = (...flags) => {
+    const result = run("evaluate", ...key, ...local, "--json", ...flags);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const first = launch();
+  assert.equal(first.mode, "fresh");
+  assert.equal(launch().mode, "cache");
+  assert.equal(launch("--force").mode, "reuse");
+  const execute = (evaluate) =>
+    runEvaluation(cache, root, selected, {
+      evaluator: { ...localRubric, evaluate },
+      force: true,
+    });
+  await execute(async () => {
+    throw Error("OMIT_FAILURE");
+  });
+  const failed = list();
+  assert.deepEqual(
+    failed.map((x) => x.status),
+    ["failed", "complete", "complete", "complete"],
+  );
+  assert.deepEqual(failed.at(-1), first);
+  assert.match(run("history", ...key).stdout, /failed[\s\S]+complete.*50/);
+  let newer;
+  const late = await execute(async (payload) => {
+    newer = launch("--force");
+    return localRubric.evaluate(payload);
+  });
+  assert.equal(late.status, "superseded");
+  assert.deepEqual(list(), [newer, late, ...failed]);
 });

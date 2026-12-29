@@ -142,7 +142,12 @@ function validResult(a: EvaluationAttempt) {
 function history(cache: string, root: string, key: Key) {
   try {
     const selected = keySchema.parse(key);
-    const scope = digest([realpathSync(cache), realpathSync(root), selected]);
+    const scope = digest([
+      realpathSync(cache),
+      realpathSync(root),
+      selected.provider,
+      selected.id,
+    ]);
     const file = (check = () => {}) =>
       analysisFile(cache, root, scope, check, "evaluations");
     const previous = file().read();
@@ -156,7 +161,8 @@ function history(cache: string, root: string, key: Key) {
         new Set(rows.map((a) => a.id)).size !== rows.length ||
         rows.some(
           (a, i) =>
-            !isDeepStrictEqual(a.key, selected) ||
+            a.key.provider !== selected.provider ||
+            a.key.id !== selected.id ||
             (i > 0 && a.status === "running") ||
             !validResult(a),
         )
@@ -188,6 +194,17 @@ function history(cache: string, root: string, key: Key) {
   }
 }
 export function readEvaluations(
+  cache: string,
+  root: string,
+  key: Key,
+): EvaluationAttempt[] {
+  return readSessionEvaluations(cache, root, key).filter(
+    (a) => a.key.revision === key.revision,
+  );
+}
+// History is for display. Historical citations must only resolve against their
+// original snapshot, even when a new revision uses the same event IDs.
+export function readSessionEvaluations(
   cache: string,
   root: string,
   key: Key,
