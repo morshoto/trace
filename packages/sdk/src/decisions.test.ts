@@ -254,3 +254,27 @@ test("an explanation in an option is offered wording, never developer-authored r
   expect(d.responses[0].selected).toBe(0);
   expect(d.rationale).toBeNull();
 });
+
+test("selecting assistant-authored prose is not a report of verification", () => {
+  const label = "I ran the suite and saw it pass.";
+  const data = log({ ...ask, options: [label] }, { ...reply, text: label });
+  const [d] = sdk.analyzeDecisions(data);
+  expect(d.responses[0].selected).toBe(0);
+  expect(d.state).toBe("proposal");
+  expect(d.action).toBeNull();
+});
+test("quoted recommendations and multiple simultaneous proposals do not acquire an implicit acceptance", () => {
+  const [first, second] = sdk.analyzeDecisions(
+    log(
+      proposal,
+      { text: "I recommend an alternative." },
+      prompt("I accept this proposal."),
+    ),
+  );
+  expect(first.action).toBeNull();
+  expect(second.action).toBeNull();
+  const [one] = sdk.analyzeDecisions(
+    log(proposal, prompt("I accept this proposal.")),
+  );
+  expect(one.state).toBe("adoption");
+});
