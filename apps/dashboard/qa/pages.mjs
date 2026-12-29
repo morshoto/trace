@@ -66,18 +66,24 @@ export function inventory(dir = "apps/dashboard/src/pages") {
     const barrel = read("index.ts");
     const suite = read(`${page}.test.tsx`);
     read(`${page}.stories.tsx`);
-    const exported = parse("index.ts", barrel).statements.some(
-      (s) =>
-        ts.isExportDeclaration(s) &&
-        !s.isTypeOnly &&
-        s.moduleSpecifier?.text === `./${page}.js` &&
-        s.exportClause &&
-        ts.isNamedExports(s.exportClause) &&
-        s.exportClause.elements.some(
-          (e) => !e.isTypeOnly && e.name.text === page,
-        ),
-    );
-    if (!exported) fail(route, `${page}/index.ts`, "re-export the named page");
+    const exported = new Set();
+    for (const statement of parse("index.ts", barrel).statements) {
+      if (
+        !ts.isExportDeclaration(statement) ||
+        statement.moduleSpecifier?.text !== `./${page}.js` ||
+        !statement.exportClause ||
+        !ts.isNamedExports(statement.exportClause)
+      )
+        continue;
+      for (const binding of statement.exportClause.elements) {
+        if (binding.propertyName) continue;
+        const type = statement.isTypeOnly || binding.isTypeOnly;
+        exported.add((type ? "type " : "") + binding.name.text);
+      }
+    }
+    for (const name of [page, `type ${page}Props`])
+      if (!exported.has(name))
+        fail(route, `${page}/index.ts`, `re-export ${name}`);
     const styles = parse(`${page}.tsx`, component).statements.find(
       (s) =>
         ts.isImportDeclaration(s) &&
@@ -147,3 +153,17 @@ export function verifyEvidence(routes, report, index) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   inventory();
+
+// Serialized by Playwright into the preview frame.
+export function hasPageBody(route) {
+  return (
+    document.documentElement.dataset.route === route &&
+    [...document.querySelectorAll("#storybook-root main h1 ~ *")].some(
+      (el) =>
+        el.checkVisibility({
+          visibilityProperty: true,
+          opacityProperty: true,
+        }) && el.innerText.trim().length > 0,
+    )
+  );
+}

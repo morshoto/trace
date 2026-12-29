@@ -13,7 +13,7 @@ Inside `src/pages/PageName/` keep these files together.
 | --- | --- |
 | PageName.tsx | Render the page with the production shell and use the imported SCSS Module. |
 | PageName.module.scss | Scope layout and responsive rules to the page. Reuse the shared tokens. |
-| index.ts | Re-export the named component and public types from the page. |
+| index.ts | Re-export the named component and `type PageNameProps` from the page. |
 | PageName.test.tsx | Import the barrel, render with Testing Library and assert primary actions, keyboard navigation and state changes. |
 | PageName.stories.tsx | Set the title to Pages/PageName, component to the barrel export and route to the registry key. Export a typed Default story and representative states. |
 
@@ -37,7 +37,7 @@ The browser workflow runs on pull requests and main. It checks registry
 imports and all five files, runs the collected page tests with no skips,
 builds the private static catalog and checks each story's component in
 the generated index. Disposable copies exercise missing and empty files,
-missing test evidence, unregistered stories, the wrong component and an
+missing props or value exports, missing test evidence, unregistered stories, the wrong component and an
 added route without a page. Check the reported route and relative path.
 For local raw diagnostics, run `pnpm exec vitest run apps/dashboard/src/pages`
 or `pnpm --filter @trace-internal/dashboard build-storybook`.
@@ -45,7 +45,7 @@ or `pnpm --filter @trace-internal/dashboard build-storybook`.
 Offline Chromium waits for each story and its play function to finish.
 Every default runs in light and dark at 360, 1280 and 2326 CSS pixels.
 Other stories run at 360 dark and 1280 light. The checks reject page
-errors, external requests, horizontal overflow and missing production
+errors, missing or hidden page bodies, wrong routes, external requests, horizontal overflow and missing production
 fonts or theme tokens. Upgrading Storybook requires rechecking the
 generated index and the preview channel's storyFinished event.
 

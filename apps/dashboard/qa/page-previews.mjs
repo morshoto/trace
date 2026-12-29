@@ -2,7 +2,7 @@ import { pageProof } from "./page-review.mjs";
 import { chromium } from "playwright";
 import { readFileSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
-import { inventory, verifyEvidence } from "./pages.mjs";
+import { hasPageBody, inventory, verifyEvidence } from "./pages.mjs";
 
 const root = realpathSync("apps/dashboard/storybook-static");
 const index = JSON.parse(readFileSync(join(root, "index.json"), "utf8"));
@@ -73,13 +73,13 @@ async function preview({ route, page: name }, id, width, theme) {
       return (
         window.__STORYBOOK_ADDONS_CHANNEL__.last("storyFinished")[0].status ===
           "success" &&
-        !!main.querySelector("h1 ~ *") &&
         !document.querySelector(".sb-show-errordisplay,.sb-show-nopreview") &&
         !!getComputedStyle(main).getPropertyValue("--ink").trim()
       );
     });
     await pageProof(page);
-    if (!valid || failed) throw Error();
+    if (!valid || failed || !(await page.evaluate(hasPageBody, route)))
+      throw Error();
     checks++;
   } catch {
     throw Error(
