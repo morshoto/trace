@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 
 export async function dashboard(args: string[]) {
-  let options;
+  let options: { root: string; cache: string; headless?: boolean };
   try {
     const { values, tokens } = parseArgs({
       args,
@@ -18,7 +18,11 @@ export async function dashboard(args: string[]) {
       tokens.length !== Object.keys(values).length
     )
       throw Error();
-    options = values;
+    options = {
+      root: values.root,
+      cache: values.cache,
+      headless: values.headless,
+    };
   } catch {
     console.error(
       "Usage: trace-mentor dashboard --root DIR --cache DIR [--headless]",
