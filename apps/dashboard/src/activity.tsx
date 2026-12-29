@@ -73,6 +73,10 @@ export function Activity({
   return <ActivityChart {...summarize(samples)} label={label} />;
 }
 
+function eventLabel(count: number) {
+  return `${count} ${count === 1 ? "event" : "events"}`;
+}
+
 export function ActivityChart({
   sessions,
   unknown,
@@ -136,7 +140,7 @@ export function ActivityChart({
               {days[0][0]} – {days.at(-1)?.[0]} UTC
             </span>
             <output>
-              {active[0]} · {active[1]} events
+              {active[0]} · {eventLabel(active[1])}
             </output>
           </div>
           <div className="plot">
@@ -144,7 +148,8 @@ export function ActivityChart({
               <button
                 key={date}
                 type="button"
-                aria-label={`${date} UTC, ${n} events`}
+                aria-label={`${date} UTC, ${eventLabel(n)}`}
+                title={stats ? `${date} UTC, ${eventLabel(n)}` : undefined}
                 aria-pressed={open ? undefined : active[0] === date}
                 onClick={() => (open ?? select)(date)}
               >
