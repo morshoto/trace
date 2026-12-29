@@ -130,3 +130,30 @@ test("multiple incomplete UTF-8 writes reuse the last complete offset", ({
   expect(spy).toHaveBeenCalledTimes(2);
   expect(localIndex(cache, root).list()[0].count).toBe(2);
 });
+
+test("an in-file identity conflict cannot evict a previously usable session", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, ".trace");
+  mkdirSync(root);
+  const run = () => syncSessions(cache, root, () => {});
+  for (const provider of ["codex", "claude"]) {
+    const name = provider + "-normal.jsonl";
+    writeFileSync(
+      join(root, name),
+      readFileSync(join("fixtures/synthetic/v1", name)),
+    );
+  }
+  expect(run().count).toBe(2);
+  const bytes = () => readFileSync(join(cache, "index.json"));
+  const saved = bytes();
+  appendFileSync(
+    join(root, "claude-normal.jsonl"),
+    '\n{"type":"summary","sessionId":"foreign","version":"synthetic-1"}\n',
+  );
+  expect(() => run()).toThrow("conflict");
+  expect(bytes()).toEqual(saved);
+});
