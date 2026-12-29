@@ -189,3 +189,31 @@ test("legacy replay does not grant new authorship or copy context and tool outpu
     sdk.legacyReplay(session, { ...activity, revision: 9 }),
   ).toThrow();
 });
+
+import { replayDigest, hash } from "./sync.js";
+import { createHash } from "node:crypto";
+test("projection changes invalidate same-revision cache identity", () => {
+  const raw = readFileSync(
+    new URL(
+      "../../../fixtures/synthetic/v1/codex-normal.jsonl",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const item = sdk.codexReader.read(raw);
+  if (!item.ok) throw Error("fixture");
+  const log = sdk.legacyReplay(item.session, item.activity);
+  expect(replayDigest({ ...item, log })).not.toBe(
+    replayDigest({
+      ...item,
+      log: { ...log, directory: { key: "other", label: "other" } },
+    }),
+  );
+  const old = createHash("sha256").update("codex").update(raw).digest("hex");
+  expect(hash("codex", raw)).not.toBe(old);
+});
+test("reject timestamps outside the representable UTC range", () => {
+  const input = sample();
+  input.events[0].time = Number.MAX_SAFE_INTEGER;
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+});
