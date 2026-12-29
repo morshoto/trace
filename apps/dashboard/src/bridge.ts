@@ -1,4 +1,4 @@
-import { sameKey, type LoadReview } from "./review.js";
+import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
 import { readReplay } from "@trace-internal/sdk";
 import type {
   Key,
@@ -14,6 +14,7 @@ import { privateDetail } from "../../../contracts/v2/detail.mjs";
 type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 type SessionBrowser = {
   review?: LoadReview;
+  save?: SaveCorrection;
   stats?: LocalClient["stats"];
   search: SessionSearch;
   inspect: (key: Key) => Promise<Result<Replay>>;
@@ -35,12 +36,27 @@ const query = z.strictObject({
   cursor,
   limit: z.int().positive(),
 });
+const target = {
+  scope: z.string().regex(/^[a-f0-9]{64}$/),
+  expectedRevision: z.int().nonnegative(),
+  decisionId: z.string().min(1),
+};
+const edit = z.discriminatedUnion("op", [
+  z.strictObject({
+    ...target,
+    op: z.literal("replace"),
+    text: z.string().trim().min(1).max(4000),
+  }),
+  z.strictObject({ ...target, op: z.literal("exclude") }),
+  z.strictObject({ ...target, op: z.literal("undo") }),
+]);
 const request = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("stats"),
     filters: query.pick({ provider: true, from: true, to: true }),
   }),
   z.strictObject({ op: z.literal("review"), key }),
+  z.strictObject({ op: z.literal("correct"), key, edit }),
   z.strictObject({ op: z.literal("list"), cursor }),
   z.strictObject({ op: z.literal("detail"), key }),
   z.strictObject({ op: z.literal("search"), query }),
@@ -48,12 +64,14 @@ const request = z.discriminatedUnion("op", [
 export type Request = z.infer<typeof request>;
 export type LocalClient = {
   review?: LoadReview;
+  save?: SaveCorrection;
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
   stats: (filters: StatsFilters) => Promise<Result<SessionStats>>;
 };
 
 export interface Send {
+  (request: Extract<Request, { op: "correct" }>): ReturnType<SaveCorrection>;
   (request: Extract<Request, { op: "review" }>): ReturnType<LoadReview>;
   (
     request: Extract<Request, { op: "stats" }>,
@@ -71,10 +89,26 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const parsed = request.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid" } as const;
     const q = parsed.data;
+    if (q.op === "correct") {
+      if (!browser.save) return { ok: false, error: "invalid" } as const;
+      const result = await browser.save(q.key, q.edit);
+      if (
+        result.ok &&
+        (!sameKey(q.key, result.value.key) ||
+          q.edit.scope !== result.value.scope ||
+          q.edit.expectedRevision + 1 !== result.value.revision)
+      )
+        return { ok: false, error: "conflict" } as const;
+      return result;
+    }
     if (q.op === "review") {
       if (!browser.review) return { ok: false, error: "invalid" } as const;
       const result = await browser.review(q.key);
-      if (result.ok && !sameKey(q.key, result.value.key))
+      if (
+        result.ok &&
+        (!sameKey(q.key, result.value.key) ||
+          (result.value.overlay && !sameKey(q.key, result.value.overlay.key)))
+      )
         return { ok: false, error: "conflict" } as const;
       return result;
     }

@@ -99,6 +99,7 @@ export function Shell({
         <pages.review
           sessionKey={review.key}
           load={local.review}
+          save={local.save}
           back={() => showReview(undefined)}
         />
       ) : null,

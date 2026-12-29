@@ -1,4 +1,6 @@
 import type {
+  CorrectionEdit,
+  CorrectionOverlay,
   Decision,
   DecisionVerification,
   Key,
@@ -23,7 +25,15 @@ export type ReviewItem = {
     observations: DecisionVerification["checks"][number]["observations"];
   }[];
 };
-export type ReviewData = { key: Key; items: ReviewItem[] };
+export type SaveCorrection = (
+  key: Key,
+  edit: CorrectionEdit,
+) => Promise<Result<CorrectionOverlay>>;
+export type ReviewData = {
+  key: Key;
+  overlay?: CorrectionOverlay;
+  items: ReviewItem[];
+};
 export type LoadReview = (key: Key) => Promise<Result<ReviewData>>;
 export const sameKey = (a: Key, b: Key) =>
   a.provider === b.provider && a.id === b.id && a.revision === b.revision;

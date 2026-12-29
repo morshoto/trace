@@ -1,6 +1,19 @@
 import type { en } from "./en.js";
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  editReason: "理由を編集",
+  originalReason: "元の理由",
+  correctedReason: "修正後の理由",
+  saveReason: "修正を保存",
+  cancelEdit: "キャンセル",
+  excludeDecision: "選択対象から除外",
+  excludedDecision: "今後の選択対象から除外済み",
+  undoDecision: "直前の変更を元に戻す",
+  staleEdit: "変更を確認できません。再読み込みしてから編集してください。",
+  reloadDecisions: "判断を再読み込み",
+  savingEdit: "保存中…",
+  localChanges: "ローカルの変更",
+  editNote: "この環境だけで理由を修正します。元の記録は変わりません。",
   reviewSelected: "選択済み",
   review: "判断の振り返り",
   reviewBack: "セッションに戻る",

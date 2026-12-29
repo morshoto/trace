@@ -1,4 +1,18 @@
 export const en = {
+  editReason: "Edit rationale",
+  originalReason: "Original rationale",
+  correctedReason: "Corrected rationale",
+  saveReason: "Save correction",
+  cancelEdit: "Cancel",
+  excludeDecision: "Exclude from selection",
+  excludedDecision: "Excluded from future selection",
+  undoDecision: "Undo last change",
+  staleEdit: "Change not confirmed. Reload before editing again.",
+  reloadDecisions: "Reload decisions",
+  savingEdit: "Saving…",
+  localChanges: "Local changes",
+  editNote:
+    "Only the local rationale changes. The original evidence stays intact.",
   reviewSelected: "Selected",
   review: "Decision Review",
   reviewBack: "Back to session",

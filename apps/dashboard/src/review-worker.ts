@@ -1,5 +1,6 @@
 import {
   analyzeSession,
+  readCorrections,
   resolveExcerpt,
   replayDigest as digest,
   type Inspection,
@@ -17,7 +18,16 @@ export async function reviewSession(
 ) {
   const before = await inspect(key);
   if (!before.ok) return before;
-  const result = await analyzeSession(cache, root, key);
+  const overlay = await readCorrections(cache, root, key);
+  const result = await analyzeSession(cache, root, key, {
+    correctionRevision: overlay.revision,
+    includeExcluded: true,
+  });
+  if (
+    result.provenance.correctionScope !== overlay.scope ||
+    result.provenance.correctionRevision !== overlay.revision
+  )
+    return { ok: false, error: "stale" } as const;
   const after = await inspect(key);
   if (!after.ok) return after;
   const log = after.value.log;
@@ -28,6 +38,7 @@ export async function reviewSession(
   }
   const value: ReviewData = {
     key,
+    overlay,
     items: result.decisions.map((d, i) => {
       const v = result.verifications[i];
       if (v.decision.id !== d.id) throw Error("Missing verification");
