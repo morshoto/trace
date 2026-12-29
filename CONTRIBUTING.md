@@ -42,3 +42,13 @@ derived data under .trace/ and credentials outside Git. Check paths with
 `git check-ignore -v PATH`. Ignore rules cannot protect tracked files or
 forced additions. If sensitive data slips in, stop sharing, notify the
 maintainer privately and rotate exposed credentials.
+
+## Page review for every dashboard change
+
+Follow the [page checks](apps/dashboard/qa/page-coverage.md) for new routes,
+fallbacks and presentation-only views. Keep the page, scoped styles, named
+barrel, behavior tests and typed stories together. Update stories and tests
+with behavior changes. Run `sh tests/pages.sh` and compare the running app
+with its stories at all six combinations of theme and width. Record the
+reviewed commit and any intentional differences. A passing browser check
+alone cannot approve a visual change.
