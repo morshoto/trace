@@ -1,3 +1,4 @@
+import { project, type ProjectionRow } from "./projection.js";
 import type { Reader, Session, ReplayEvent } from "./ports.js";
 import { finish, record, timestamp } from "./replay.js";
 
@@ -94,6 +95,7 @@ export const claudeReader = {
         events: [],
       };
       const times: (number | null)[] = [];
+      const accepted: ProjectionRow[] = [];
       const seen = new Map<string, string>();
       const parents = new Map<string, string>();
       const ids = new Set<string>();
@@ -176,6 +178,13 @@ export const claudeReader = {
         const known =
           row.version === "2.1.231" ||
           (synthetic && row.version === "synthetic-1");
+        accepted.push({
+          line: i + 1,
+          segment: 1,
+          raw: row,
+          supported: known,
+          child: agent != null || !!row.isSidechain,
+        });
         const mixed = blocks.some((block) => block?.type !== "text");
         // The frozen view-only matrix erases versions but retains display roles.
         const legacyLabels =
@@ -247,7 +256,7 @@ export const claudeReader = {
       if (!summarized && header.revision == null)
         session.revision = Math.max(session.revision, session.events.length);
       const replay = finish(session, times);
-      return replay.ok ? { ...replay, details } : replay;
+      return project(replay.ok ? { ...replay, details } : replay, accepted);
     } catch {
       return { ok: false, error: "malformed" };
     }
