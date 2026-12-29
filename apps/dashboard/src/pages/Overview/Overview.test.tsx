@@ -81,20 +81,18 @@ test("empty and failed indexed activity never shows sample totals", async () => 
     change: vi.fn(),
     open: vi.fn(),
     detail: vi.fn(),
-    stats: vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        value: {
-          sessions: 0,
-          events: 0,
-          unknownDates: 0,
-          tokens: null,
-          observedSessions: 0,
-          recent: [],
-          daily: [],
-        },
-      }),
+    stats: vi.fn().mockResolvedValueOnce({
+      ok: true,
+      value: {
+        sessions: 0,
+        events: 0,
+        unknownDates: 0,
+        tokens: null,
+        observedSessions: 0,
+        recent: [],
+        daily: [],
+      },
+    }),
   };
   const { rerender } = render(<Overview local indexed={indexed} />);
   expect(await screen.findByText("No indexed sessions.")).toBeTruthy();
@@ -112,4 +110,35 @@ test("empty and failed indexed activity never shows sample totals", async () => 
   );
   expect(screen.queryByText("Synthetic example")).toBeNull();
   expect(screen.queryByText("No indexed sessions.")).toBeNull();
+});
+
+import { replayExample } from "../../../qa/replay-example.js";
+test("recent session preserves an uncertain block and returns focus", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const user = userEvent.setup();
+    render(
+      <Overview
+        local
+        indexed={{
+          ...replayExample,
+          filters: {},
+          change: vi.fn(),
+          open: vi.fn(),
+        }}
+      />,
+    );
+    const row = () => screen.findByRole("button", { name: /shared/ });
+    await user.click(await row());
+    await user.click(
+      await screen.findByRole("button", { name: /5 · unknown/ }),
+    );
+    const selected = screen.getByRole("article").textContent;
+    expect(selected).toContain("2026-01-02T00:00:00.000Z · result_b2");
+    expect(selected).toContain("Line 4 · Block 2");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(await row());
+  } finally {
+    scroll.mockRestore();
+  }
 });

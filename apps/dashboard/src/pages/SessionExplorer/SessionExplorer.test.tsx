@@ -36,12 +36,10 @@ test("no matches recover without changing providers behind the user's back", asy
 
 test("chart drill-down preserves activity days until filters are cleared", async () => {
   const user = userEvent.setup();
-  const search = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      value: { items: [], partial: false, cursor: null },
-    });
+  const search = vi.fn().mockResolvedValue({
+    ok: true,
+    value: { items: [], partial: false, cursor: null },
+  });
   const initialFilters = {
     provider: "codex",
     from: "1970-01-02",
@@ -59,4 +57,29 @@ test("chart drill-down preserves activity days until filters are cleared", async
   expect(
     screen.queryByText("Dates match any event in the session."),
   ).toBeNull();
+});
+
+import { replayExample } from "../../../qa/replay-example.js";
+test("round trips a tool pair without crediting adjacent blocks", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<SessionExplorer {...replayExample} />);
+  await user.click(await screen.findByRole("button", { name: /shared/ }));
+  const button = (name: RegExp) => screen.getByRole("button", { name });
+  const selected = () => screen.getByRole("article").textContent;
+  await user.click(
+    await screen.findByRole("button", { name: /2 · Tool call/ }),
+  );
+  expect(selected()).toContain("Call ID pair");
+  await user.click(button(/Go to result/));
+  expect(document.activeElement).toBe(button(/3 · Tool result/));
+  expect(selected()).toContain("Line 4 · Block 0 · Call ID pair");
+  await user.click(button(/Go to call/));
+  expect(document.activeElement).toBe(button(/2 · Tool call/));
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(selected()).toContain("4 · Gap");
+  expect(selected()).toContain("Line 4 · Block 1");
+  expect(selected()).not.toContain("Call ID");
+  await user.keyboard("{ArrowDown}");
+  expect(selected()).toContain("5 · unknown");
 });
