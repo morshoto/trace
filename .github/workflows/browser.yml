@@ -1,0 +1,47 @@
+name: Dashboard browser
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - name: Verify environment and failure reporting
+        run: |
+          cat /etc/os-release
+          test "$(uname -m)" = x86_64
+          test "$(node -v)" = v22.24.0
+          test "$(pnpm -v)" = 10.28.0
+          sh tests/browser-ci.sh
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @trace-internal/dashboard exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: sh tests/browser-suite.sh smoke 4
+        env:
+          TRACE_SHELL_DIFFS: ${{ runner.temp }}/shell-diffs
+      - name: Retain only mismatched synthetic headers
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-headers
+          path: ${{ runner.temp }}/shell-diffs/shell-*.png
+          retention-days: 1
+      - run: sh tests/browser-suite.sh integration 6
+      - run: git diff --exit-code --quiet HEAD -- contracts fixtures apps/dashboard/qa/baselines
