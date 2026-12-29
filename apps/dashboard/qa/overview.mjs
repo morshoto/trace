@@ -142,22 +142,26 @@ test("large daily counts and repeated days stay readable and focusable", async (
         name: new RegExp("^" + day.date + " UTC"),
       });
       await bar.waitFor();
+      assert.equal(await bar.locator(".value").count(),1);
       await page.keyboard.press("Tab");
       assert.equal(await bar.locator(".date").innerText(), day.date);
       assert.equal(
-        await bar.locator(".bar span").innerText(),
+        await bar.locator(".value").innerText(),
         String(day.events),
       );
       assert.ok(
-        (await bar.locator(".bar").boundingBox()).height >= 2,
+        (await bar.locator(".bar").boundingBox()).width >= 2,
         "nonzero bars remain visible",
       );
       assert.ok(
         await bar.evaluate((node) => {
           const rect = node.getBoundingClientRect();
+          const track=node.querySelector(".bar").getBoundingClientRect()
           return (
+            node.querySelector(".date").getBoundingClientRect().right<track.left &&
+            node.querySelector(".value").getBoundingClientRect().left>track.right &&
             node.matches(":focus-visible") &&
-            [...node.querySelectorAll(".bar span,.date")].every((el) => {
+            [...node.querySelectorAll(".value,.date")].every((el) => {
               const box = el.getBoundingClientRect();
               return (
                 box.left >= rect.left &&
