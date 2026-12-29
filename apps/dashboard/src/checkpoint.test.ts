@@ -43,6 +43,6 @@ test.each([
   "failed",
 ] as const)("announce %s without private residue", (state) => {
   const html = renderToStaticMarkup(createElement(Panel, { state }));
-  expect(html).toContain('role="status"');
+  expect(html).toContain("<output>");
   expect(html).not.toMatch(/normal|approved/);
 });

@@ -11,7 +11,7 @@ const messages = {
 };
 type State = Sample | keyof typeof messages;
 export function Panel({ state }: { state: State }) {
-  if (typeof state === "string") return <p role="status">{messages[state]}</p>;
+  if (typeof state === "string") return <output>{messages[state]}</output>;
   const { key, events, capability, status, lastSuccess, sharing } = state;
   return (
     <article className="checkpoint">
