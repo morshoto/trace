@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import {
   mkdtempSync,
-  readFileSync,
-  writeFileSync,
-  rmSync,
   readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { audit, prepare, checkFiles, observe } from "./disclosure-audit.mjs";
+import { join } from "node:path";
+import test from "node:test";
+import { audit, checkFiles, observe, prepare } from "./disclosure-audit.mjs";
 
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 const topic = "比較の結果。",
