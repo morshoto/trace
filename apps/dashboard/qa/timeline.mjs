@@ -80,7 +80,7 @@ for (const [width, theme] of [
         const { row, scroll } = await setup(page);
         const list = page.getByRole("list", { name: "Event timeline" });
         const rows = list.getByRole("listitem");
-        assert.ok((await rows.count()) < 30);
+        assert.ok((await rows.count()) <= 15);
         assert.deepEqual(
           await rows
             .locator("button")
@@ -113,12 +113,24 @@ for (const [width, theme] of [
         await page.waitForFunction(
           () => document.activeElement.dataset.event === "e2",
         );
+        await page.getByRole("button", { name: "First child" }).click();
+        await page.waitForFunction(
+          () => document.activeElement.dataset.event === "e3",
+        );
+        await page.getByRole("button", { name: "Next sibling" }).click();
+        await page.waitForFunction(
+          () => document.activeElement.dataset.event === "e8999",
+        );
+        await page.getByRole("button", { name: "Previous sibling" }).click();
+        await page.waitForFunction(
+          () => document.activeElement.dataset.event === "e3",
+        );
         await jump(10000);
         await page.keyboard.press("ArrowUp");
         await page.waitForFunction(
           () => document.activeElement.dataset.event === "e9998",
         );
-        assert.ok((await rows.count()) < 30);
+        assert.ok((await rows.count()) <= 15);
         await list.evaluate((e) => {
           e.parentElement.scrollTop = e.parentElement.scrollHeight / 2;
         });
@@ -127,7 +139,7 @@ for (const [width, theme] of [
           await page.evaluate(() => document.activeElement.dataset.event),
           "e9998",
         );
-        assert.ok((await rows.count()) < 30);
+        assert.ok((await rows.count()) <= 15);
         assert.ok(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
