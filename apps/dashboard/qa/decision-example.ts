@@ -132,3 +132,26 @@ export function decisionsExample(
   }
   return { key, items };
 }
+
+export function agendaExample(
+  decisionIds: string[] = ["d_line5_0"],
+  correctionRevision = 0,
+): import("@trace-internal/sdk").PrivateBriefing {
+  const { key, items } = decisionsExample();
+  return {
+    version: 1,
+    key,
+    scope: "a".repeat(64),
+    correctionRevision,
+    memo: "",
+    items: decisionIds.map((decisionId, i) => ({
+      decisionId,
+      suggestion: "proposal",
+      topic: "Open proposal " + (i + 1),
+      question: "What would help us assess this proposal?",
+      source:
+        items[items.findIndex((item) => item.id === decisionId)].proposal
+          .evidence,
+    })),
+  };
+}

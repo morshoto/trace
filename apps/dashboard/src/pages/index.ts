@@ -1,3 +1,4 @@
+import { OneOnOne } from "./OneOnOne/index.js";
 import { DecisionReview } from "./DecisionReview/index.js";
 import { Overview } from "./Overview/index.js";
 import { SessionExplorer } from "./SessionExplorer/index.js";
@@ -11,6 +12,7 @@ export const pages = {
   session: SessionSample,
   missing: NotFound,
   review: DecisionReview,
+  oneOnOne: OneOnOne,
   skills: SkillMap,
 } as const;
 export type Route = keyof typeof pages;

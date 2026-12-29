@@ -9,7 +9,12 @@ import {
   type Locale,
 } from "./locale.js";
 import type { LocalClient } from "./bridge.js";
-import type { Key, StatsFilters, ReplayV3 } from "@trace-internal/sdk";
+import type {
+  PrivateBriefing,
+  Key,
+  StatsFilters,
+  ReplayV3,
+} from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
@@ -55,6 +60,35 @@ export function Shell({
   }>();
   const restore = useRef<{ trigger: HTMLElement; top: number } | null>(null);
   const reviewing = review?.owner === current && review.client === local;
+  const [agenda, present] = useState<{
+    draft: PrivateBriefing;
+    trigger: HTMLElement;
+    top: number;
+  }>();
+  const agendaOrigin = useRef<
+    { trigger: HTMLElement; top: number } | undefined
+  >(undefined);
+  function openAgenda(draft: PrivateBriefing) {
+    if (document.activeElement instanceof HTMLElement) {
+      generation.current++;
+      present({ draft, trigger: document.activeElement, top: window.scrollY });
+    }
+  }
+  function closeAgenda() {
+    agendaOrigin.current = agenda;
+    present(undefined);
+  }
+  useLayoutEffect(() => {
+    if (!reviewing) {
+      present(undefined);
+      agendaOrigin.current = undefined;
+    } else if (agenda) window.scrollTo(0, 0);
+    else if (agendaOrigin.current) {
+      agendaOrigin.current.trigger.focus({ preventScroll: true });
+      window.scrollTo(0, agendaOrigin.current.top);
+      agendaOrigin.current = undefined;
+    }
+  }, [agenda, reviewing]);
   const [jump, visit] = useState<Citation | "missing">();
   const origin = useRef<{ trigger: HTMLElement; top: number } | null>(null);
   const generation = useRef(0);
@@ -148,14 +182,26 @@ export function Shell({
       />
     ),
     missing: <pages.missing />,
+    oneOnOne:
+      reviewing && agenda ? (
+        <pages.oneOnOne draft={agenda.draft} back={closeAgenda} />
+      ) : null,
     review:
       reviewing && !review.skillLog && local?.review ? (
         <pages.review
           sessionKey={review.key}
           load={local.review}
+          briefing={local.briefing}
+          onAgenda={openAgenda}
           save={local.save}
           onEvidence={openEvidence}
-          back={jump ? returnToReview : () => showReview(undefined)}
+          back={
+            agenda
+              ? closeAgenda
+              : jump
+                ? returnToReview
+                : () => showReview(undefined)
+          }
         />
       ) : null,
     skills:
@@ -176,7 +222,13 @@ export function Shell({
       settings={settings}
       local={!!local}
       reviewing={
-        reviewing && !jump ? (review.skillLog ? "skills" : "review") : undefined
+        reviewing && !jump
+          ? agenda
+            ? "oneOnOne"
+            : review.skillLog
+              ? "skills"
+              : "review"
+          : undefined
       }
       exitReview={() => showReview(undefined)}
     >
@@ -196,7 +248,8 @@ export function Shell({
           >
             <div hidden={reviewing && !jump}>{views[current]}</div>
           </EvidenceContext.Provider>
-          <div hidden={!!jump}>
+          {views.oneOnOne}
+          <div hidden={!!jump || !!agenda}>
             {views.review}
             {views.skills}
           </div>
@@ -212,7 +265,7 @@ type FrameProps = {
   local?: boolean;
   children: ReactNode;
   previewLocale?: Locale;
-  reviewing?: "review" | "skills";
+  reviewing?: "review" | "skills" | "oneOnOne";
   exitReview?: () => void;
 };
 export function PageFrame({ previewLocale, ...props }: FrameProps) {
@@ -240,7 +293,8 @@ function Frame({
     document.title = `${m[current]} · Trace`;
     if (
       previous.current !== current &&
-      previous.current !== "review" &&
+      (previous.current !== "review" || current === "oneOnOne") &&
+      previous.current !== "oneOnOne" &&
       previous.current !== "skills"
     )
       heading.current?.focus();

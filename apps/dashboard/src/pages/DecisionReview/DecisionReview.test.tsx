@@ -374,7 +374,8 @@ const suggest = async (
     correctionRevision: 0,
     memo: "",
     items: (selection?.decisionIds ?? []).map((decisionId) => {
-      const proposal = data.items.find((d) => d.id === decisionId)!.proposal;
+      const proposal = data.items.find((d) => d.id === decisionId)?.proposal;
+      if (!proposal) throw Error("Unknown topic");
       return {
         decisionId,
         suggestion: "proposal" as const,

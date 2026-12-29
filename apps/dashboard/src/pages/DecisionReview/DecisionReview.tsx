@@ -1,3 +1,4 @@
+import { scopedBriefing, type LoadBriefing } from "../../briefing.js";
 import { useEffect, useState, useId, useRef } from "react";
 import type {
   PrivateBriefing,
@@ -18,7 +19,7 @@ import styles from "./DecisionReview.module.scss";
 export type DecisionReviewProps = {
   sessionKey: Key;
   load: LoadReview;
-  briefing?: import("../../bridge.js").LocalClient["briefing"];
+  briefing?: LoadBriefing;
   onAgenda?: (draft: PrivateBriefing) => void;
   save?: SaveCorrection;
   back: () => void;
@@ -38,6 +39,7 @@ function Review({
   onEvidence,
 }: DecisionReviewProps) {
   const { m, number } = useLocale();
+  const [attempt, retry] = useState(0);
   const [topics, choose] = useState<string[]>([]);
   const toggle = useRef<HTMLInputElement>(null);
   const [items, set] = useState<ReviewItem[] | "failed">();
@@ -223,8 +225,14 @@ function Review({
             </ol>
             {briefing && overlay && !failed && topics.length > 0 && (
               <Agenda
-                key={JSON.stringify([overlay.scope, overlay.revision, topics])}
+                key={JSON.stringify([
+                  overlay.scope,
+                  overlay.revision,
+                  topics,
+                  attempt,
+                ])}
                 overlay={overlay}
+                retry={() => retry(attempt + 1)}
                 ids={topics}
                 items={items}
                 briefing={briefing}
@@ -457,6 +465,7 @@ function Agenda({
   overlay,
   items,
   ids,
+  retry,
   briefing,
   remove,
   onAgenda,
@@ -466,36 +475,32 @@ function Agenda({
   overlay: CorrectionOverlay;
   items: ReviewItem[];
   ids: string[];
+  retry: () => void;
   briefing: NonNullable<DecisionReviewProps["briefing"]>;
   disabled: boolean;
   remove: (id: string) => void;
 } & Pick<DecisionReviewProps, "onEvidence" | "onAgenda">) {
   const { m, number } = useLocale();
   const [preview, show] = useState<PrivateBriefing | "error">();
-  const [attempt, retry] = useState(0);
   useEffect(() => {
     let active = true;
     show(undefined);
-    briefing(overlay.key, {
+    const selection = {
       scope: overlay.scope,
       correctionRevision: overlay.revision,
       decisionIds: ids,
-    })
+    };
+    briefing(overlay.key, selection)
       .then((result) => {
         if (!active) return;
         if (!result.ok) return show("error");
         const draft = result.value;
         if (
-          !sameKey(draft.key, overlay.key) ||
-          draft.scope !== overlay.scope ||
-          draft.correctionRevision !== overlay.revision ||
-          draft.items.length !== ids.length ||
+          !scopedBriefing(overlay.key, selection, draft) ||
           !draft.items.every((item, i) => {
             const span = items.find((d) => d.id === ids[i])?.proposal.evidence;
             return (
               span &&
-              item.decisionId === ids[i] &&
-              sameKey(item.source, span) &&
               item.source.agent === span.agent &&
               item.source.event === span.event &&
               item.source.item === span.item &&
@@ -514,7 +519,7 @@ function Agenda({
     return () => {
       active = false;
     };
-  }, [briefing, ids, overlay, items, attempt]);
+  }, [briefing, ids, overlay, items]);
   return (
     <section aria-label={m.privateAgenda} className={styles.agenda}>
       <h2>
@@ -525,7 +530,7 @@ function Agenda({
       ) : preview === "error" ? (
         <>
           <p role="alert">{m.agendaError}</p>
-          <button type="button" onClick={() => retry(attempt + 1)}>
+          <button type="button" onClick={retry}>
             {m.retryAgenda}
           </button>
         </>
@@ -544,9 +549,10 @@ function Agenda({
                       disabled={disabled}
                       onClick={(e) => {
                         e.currentTarget.focus({ preventScroll: true });
-                        onEvidence(
-                          items.find((d) => d.id === item.decisionId)!.proposal,
+                        const found = items.find(
+                          (d) => d.id === item.decisionId,
                         );
+                        if (found) onEvidence(found.proposal);
                       }}
                     >
                       {m.topicSource} {number(i + 1)}

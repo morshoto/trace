@@ -90,11 +90,17 @@ async function review() {
     }
     if (process.argv.includes("--decisions")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
-      for (const variant of ["default", "corrected", "excluded"]) {
+      for (const variant of [
+        "default",
+        "corrected",
+        "excluded",
+        "selected-topics",
+        "agenda",
+      ]) {
         const { page } = await decisionFixture({
           after: (fn) => cleanups.unshift(fn),
         });
-        if (variant !== "default") {
+        if (variant === "corrected" || variant === "excluded") {
           const ok = await page.evaluate(async (excluded) => {
             const key = { provider: "codex", id: "harbor", revision: 2 };
             const { value } = await window.traceLocal.review(key);
@@ -274,7 +280,7 @@ async function review() {
                   return { ok: true, value };
                 };
               }, historyView(variant));
-            } else if (variant !== "default") {
+            } else if (variant === "corrected" || variant === "excluded") {
               const { skillsExample } = await import("./skill-example.ts");
               const mode =
                 variant === "long-label"
@@ -317,6 +323,25 @@ async function review() {
                 name: language === "ja" ? "判断の振り返り" : "Decision Review",
               })
               .click();
+            if (variant === "selected-topics" || variant === "agenda") {
+              await live.getByRole("checkbox").check();
+              if (variant === "agenda") {
+                await live
+                  .getByRole("button", { name: /Open 1on1|1on1を開く/ })
+                  .click();
+                await pair(
+                  "oneOnOne",
+                  "pages-oneonone--default",
+                  "main h2:visible:text-is('Open proposal 1')",
+                );
+              } else
+                await pair(
+                  "review",
+                  "pages-decisionreview--selected-topics",
+                  "main strong:visible:text-is('Open proposal 1')",
+                );
+              continue;
+            }
             await pair(
               "review",
               "pages-decisionreview--" + variant,

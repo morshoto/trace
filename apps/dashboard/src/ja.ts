@@ -106,6 +106,7 @@ export const ja = {
   skillWeight: "重み",
   skillScore: "点数",
   skillOriginal: "元の根拠",
+  oneOnOne: "1on1",
   discussTopic: "1on1で話す",
   privateAgenda: "非公開の議題",
   suggestedQuestion: "質問の提案",
