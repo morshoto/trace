@@ -72,3 +72,51 @@ test("two providers survive partial input, repeated sync and process restart", (
   assert.deepEqual(run("sync", 3), { count: 0, warnings: 1 });
   assert.deepEqual(run("sessions"), rows);
 });
+
+test("an empty root cannot list or overwrite another root's cache", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-cli-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const a = join(dir, "a"),
+    b = join(dir, "b"),
+    cache = join(dir, "cache");
+  mkdirSync(a);
+  mkdirSync(b);
+  const raw = readFileSync(
+    new URL("../../fixtures/synthetic/v1/codex-normal.jsonl", import.meta.url),
+  );
+  writeFileSync(join(a, "codex-normal.jsonl"), raw);
+  function invoke(cmd, root, dest = cache) {
+    return spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./dist/index.js", import.meta.url)),
+        cmd,
+        "--root",
+        root,
+        "--cache",
+        dest,
+        "--json",
+      ],
+      { cwd: dir, env: { HOME: dir }, encoding: "utf8" },
+    );
+  }
+  assert.equal(invoke("sync", a).status, 0);
+  const file = join(cache, "index.json");
+  const before = readFileSync(file);
+  for (const cmd of ["sessions", "sync"]) {
+    const result = invoke(cmd, b);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.ok(!result.stderr.includes(dir));
+    assert.doesNotMatch(result.stderr, /codex-normal/);
+    assert.deepEqual(readFileSync(file), before);
+  }
+  assert.equal(
+    JSON.parse(invoke("sessions", a + "/.").stdout)[0].id,
+    "codex-normal",
+  );
+  const other = join(dir, "other");
+  assert.equal(invoke("sync", b, other).status, 0);
+  assert.deepEqual(JSON.parse(invoke("sessions", b, other).stdout), []);
+  assert.deepEqual(readFileSync(join(a, "codex-normal.jsonl")), raw);
+});

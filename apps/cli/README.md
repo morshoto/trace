@@ -29,3 +29,8 @@ When none were readable the old cache remains. Exit 1 means a fatal error
 such as conflicting copies or invalid cache. Fix inputs and repeat sync.
 No automatic home scan, persistent process, package installation or scoring.
 Run `node --test apps/cli/*.test.mjs` after building to repeat the tests.
+
+Both commands reject a snapshot bound to a different canonical input
+directory. Use the original root or a separate cache. An explicit sync
+can rebuild legacy or corrupt snapshots from the selected input. If the
+original source is uncertain, choose a fresh cache to preserve the old one.
