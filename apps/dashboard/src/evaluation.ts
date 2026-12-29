@@ -1,0 +1,15 @@
+import type {Key,EvaluationAttempt,RunOptions} from "@trace-internal/sdk"
+import type {Result} from "../../../contracts/v2/client.mjs"
+import type {SkillReport} from "./skills.js"
+
+export type RunRecord=EvaluationAttempt & {report:SkillReport|null;evidenceAvailable:boolean}
+export type HistoryProps={sessionKey:Key;applied?:RunRecord;reports:RunRecord[];select:(item:RunRecord)=>void}
+export type Stage="preparing"|"running"|"saving"
+export type Choice={slot:"default"|"team";profile:EvaluationAttempt["profile"];expected:NonNullable<RunOptions["expected"]>}
+export type EvaluationView={key:Key;choices:Choice[];reports:RunRecord[];teamError?:boolean;redraw?:SkillReport;stage?:Stage}
+export type Action=
+|{type:"open"}
+|{type:"run";slot:Choice["slot"];expected:Choice["expected"];job:string}
+|{type:"cancel"|"progress";job:string}
+|{type:"weights";id:string;weights:Record<string,number>}
+export type EvaluationClient=(key:Key,action:Action)=>Promise<Result<EvaluationView>>
