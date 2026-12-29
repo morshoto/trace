@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { validQuery, type Inspection } from "./browser.js";
-import type { SessionRow, Provider } from "./ports.js";
+import type { SessionRow, Provider, Usage } from "./ports.js";
 
 export type StatsFilters = { provider?: Provider; from?: string; to?: string };
 type Day = { date: string; events: number; tokens: number | null };
@@ -46,6 +46,18 @@ function add(current: number | null, delta: number) {
   return value;
 }
 
+// Compute the counter delta in replay order, before filtering on UTC dates.
+function counter() {
+  let previous = 0;
+  return (usage?: Usage) => {
+    if (usage?.scope !== "cumulative") return usage?.tokens;
+    const delta =
+      usage.tokens >= previous ? usage.tokens - previous : usage.tokens;
+    previous = usage.tokens;
+    return delta;
+  };
+}
+
 export function sessionStats(
   inputs: readonly Inspection[],
   filters: StatsFilters = {},
@@ -61,19 +73,13 @@ export function sessionStats(
   for (const { session, activity, details } of latest(inputs)) {
     if (provider && session.provider !== provider) continue;
     const toolUsage = new Map(details?.map((d) => [d.id, d.usage]));
-    let previous = 0,
-      observed = false;
+    const count = counter();
+    let observed = false;
     let matched = !from && !to;
     for (const event of session.events) {
       const usage =
         event.kind === "message" ? event.usage : toolUsage.get(event.id);
-      let delta = usage?.tokens;
-      // Calculate before filtering so the first selected day keeps its baseline.
-      if (usage?.scope === "cumulative") {
-        delta =
-          usage.tokens >= previous ? usage.tokens - previous : usage.tokens;
-        previous = usage.tokens;
-      }
+      const delta = count(usage);
       const { time } = activity.events[event.order];
       const date =
         time === null ? null : new Date(time).toISOString().split("T")[0];
