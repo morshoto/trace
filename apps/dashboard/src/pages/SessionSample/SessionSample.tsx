@@ -1,3 +1,4 @@
+import { useLocale } from "../../locale.js";
 import { useState, useEffect } from "react";
 import { Panel, type State } from "../../checkpoint.js";
 import { sampleClient } from "../../sample.js";
@@ -14,6 +15,7 @@ export function SessionSample({
   initialName = "unevaluated",
   wait,
 }: SessionSampleProps) {
+  const { m, value } = useLocale();
   const [client] = useState(() => sampleClient(rows, wait));
   const [provider, setProvider] = useState<Provider>("codex");
   const [name, setName] = useState(initialName);
@@ -35,10 +37,10 @@ export function SessionSample({
     };
   }, [client, provider, name]);
   return (
-    <section aria-label="Synthetic sample">
+    <section aria-label={m.sample}>
       <div className={styles.selectors}>
         <label>
-          Provider
+          {m.provider}
           <select
             value={provider}
             onChange={(e) => {
@@ -53,7 +55,7 @@ export function SessionSample({
           </select>
         </label>
         <label>
-          Test scenario
+          {m.scenario}
           <select
             value={name}
             onChange={(e) => {
@@ -62,18 +64,18 @@ export function SessionSample({
               setName(e.target.value);
             }}
           >
-            <option value="">Choose a sample</option>
+            <option value="">{m.chooseSample}</option>
             {rows
               .filter((row) => row.provider === provider)
               .map((row) => (
                 <option key={row.name} value={row.name}>
-                  {row.name}
+                  {value(row.name)}
                 </option>
               ))}
           </select>
         </label>
       </div>
-      <p className={styles.scope}>Synthetic data only. Nothing is shared.</p>
+      <p className={styles.scope}>{m.nothingShared}</p>
       <div aria-live="polite">
         <Panel state={state} />
       </div>

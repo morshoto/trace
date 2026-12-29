@@ -43,10 +43,12 @@ export const SelectDay: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "2026-06-01 UTC, 12 events" }),
+      canvas.getByRole("button", {
+        name: /2026-06-01 UTC, 12 events|2026\/06\/01 UTC, 12 件/,
+      }),
     );
     await expect(canvas.getByRole("status")).toHaveTextContent(
-      "2026-06-01 · 12 events",
+      /2026-06-01 · 12 events|2026\/06\/01 · 12 件/,
     );
   },
 };
@@ -168,13 +170,13 @@ export const ExtendedRange: Story = {
   })),
   play: async ({ canvas }) => {
     const zero = await canvas.findByRole("button", {
-      name: "1970-01-01 UTC, 0 events",
+      name: /1970-01-01 UTC, 0 events|1970\/01\/01 UTC, 0 件/,
     });
     await expect(
       zero.querySelector(".bar")?.getBoundingClientRect().width,
     ).toBe(0);
     const last = await canvas.findByRole("button", {
-      name: "1970-02-11 UTC, 41 events",
+      name: /1970-02-11 UTC, 41 events|1970\/02\/11 UTC, 41 件/,
     });
     last.focus();
     await expect(last).toHaveFocus();
@@ -215,10 +217,12 @@ export const RecentReplay: Story = {
       await canvas.findByRole("button", { name: /shared/ }),
     );
     await userEvent.click(
-      await canvas.findByRole("button", { name: /5 · unknown/ }),
+      await canvas.findByRole("button", { name: /5 · (unknown|不明)/ }),
     );
     await expect(canvas.getByRole("article")).toHaveTextContent(
-      "Line 4 · Block 2",
+      /Line 4 · Block 2|行 4 · ブロック 2/,
     );
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };

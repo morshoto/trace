@@ -142,3 +142,25 @@ test("recent session preserves an uncertain block and returns focus", async () =
     scroll.mockRestore();
   }
 });
+
+import { LocaleProvider, LanguagePicker } from "../../locale.js";
+test("language changes preserve UTC selection and the chart", async () => {
+  const user = userEvent.setup();
+  render(
+    <LocaleProvider initial="en">
+      <LanguagePicker />
+      <Overview />
+    </LocaleProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: /2026-06-01 UTC/ }));
+  await user.selectOptions(screen.getByLabelText("Language"), "ja");
+  expect(
+    screen.getByRole("heading", { name: "日別のアクティビティ" }),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: /2026\/06\/01 UTC/ })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByRole("status").textContent).toContain("12 件");
+});

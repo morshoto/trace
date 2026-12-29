@@ -1,3 +1,4 @@
+const language = process.argv.includes("--japanese") ? "ja" : "en";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -22,6 +23,7 @@ export async function pageProof(page) {
     const box = main.getBoundingClientRect();
     const style = getComputedStyle(heading);
     return {
+      language: document.documentElement.lang,
       heading: heading.innerText,
       frameWidth: box.width,
       left: box.left,
@@ -106,13 +108,17 @@ async function review() {
         const page = await context.newPage();
         page.setDefaultTimeout(6000);
         const storyUrl = (id) =>
-          `${catalog}/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`;
+          `${catalog}/iframe.html?id=${id}&viewMode=story&globals=theme:${theme};locale:${language}`;
         async function capture(url, name, ready) {
           await page.goto(url);
           await page.locator(ready).first().waitFor();
-          if (url.startsWith(app))
+          if (url.startsWith(app)) {
             await page.locator(".theme select").selectOption(theme);
+            await page.locator(".language select").selectOption(language);
+            await page.evaluate(() => window.scrollTo(0, 0));
+          }
           const proof = await pageProof(page);
+          assert.equal(proof.language, language);
           if (width === 2326)
             assert.ok(
               proof.frameWidth > width * 0.55,
@@ -157,6 +163,8 @@ async function review() {
           await live.goto("https://trace.invalid/#overview");
           await live.reload();
           await live.locator(".theme select").selectOption(theme);
+          await live.locator(".language select").selectOption(language);
+          await live.evaluate(() => window.scrollTo(0, 0));
           async function pair(route, id, ready) {
             await live.locator(ready).first().waitFor();
             await live.mouse.move(0, 0);
@@ -186,13 +194,22 @@ async function review() {
             "overview",
             "pages-overview--" + state,
             state === "indexed-empty"
-              ? "main output:text-is('No indexed sessions.')"
+              ? language === "ja"
+                ? "main output:text-is('登録済みのセッションはありません。')"
+                : "main output:text-is('No indexed sessions.')"
               : "main li button",
           );
           if (state === "indexed") {
-            await live.getByLabel("Provider").selectOption("codex");
             await live
-              .getByRole("button", { name: "1970-01-02 UTC, 1 event" })
+              .getByLabel(language === "ja" ? "プロバイダー" : "Provider")
+              .selectOption("codex");
+            await live
+              .getByRole("button", {
+                name:
+                  language === "ja"
+                    ? "1970/01/02 UTC, 1 件"
+                    : "1970-01-02 UTC, 1 event",
+              })
               .click();
             await pair(
               "explorer",
