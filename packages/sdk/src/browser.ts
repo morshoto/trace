@@ -7,7 +7,7 @@ import { sources } from "./discovery.js";
 import { localIndex, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
-import { hash } from "./sync.js";
+import { hash, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 const identity = ({ provider, id, revision }: Key) =>
@@ -38,14 +38,7 @@ function load(root: string, files: Checkpoint[], keys: Key[]) {
       if (
         !item.ok ||
         identity(item.session) !== identity(file.row) ||
-        hash(
-          provider,
-          JSON.stringify([
-            item.session,
-            item.activity,
-            "details" in item ? item.details : null,
-          ]),
-        ) !== file.digest
+        replayDigest(item) !== file.digest
       )
         throw Error("stale");
       result.set(identity(file.row), item);
