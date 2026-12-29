@@ -51,7 +51,7 @@ export async function briefingCommand(args: string[]) {
   try {
     input = parse(args);
   } catch {
-    console.error("Usage: trace-mentor " + briefingUsage);
+    console.error(`Usage: trace-mentor ${briefingUsage}`);
     return 2;
   }
   const { root, cache, key, json, selection } = input;
