@@ -604,3 +604,46 @@ test("route restoration forgets an outdated preview revision", async () => {
   expect(screen.queryByRole("button", { name: "Open session" })).toBeNull();
   expect(memory.current.key).toBeUndefined();
 });
+
+import { Shell } from "../../shell.js";
+import { skillsExample } from "../../../qa/skill-example.js";
+test("a profile survives the exact delayed-reply return and locale switch", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const skills = vi.fn(async () => ({
+      ok: true as const,
+      value: skillsExample(),
+    }));
+    const client = { ...exchange(), skills };
+    render(<Shell local={client} explorer={() => client} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /harbor/ }));
+    await screen.findByRole("list", { name: "Event timeline" });
+    expect(skills).not.toHaveBeenCalled();
+    const trigger = screen.getByRole("button", { name: "Skill Map" });
+    await user.click(trigger);
+    const jump = await screen.findByRole("button", {
+      name: /Original evidence.*日程の明示/,
+    });
+    jump.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("button", { name: "Back to Skill Map" });
+    expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
+    expect(document.activeElement?.getAttribute("data-item")).toBe("0");
+    await user.selectOptions(screen.getByLabelText("Language"), "ja");
+    await user.click(
+      screen.getByRole("button", { name: "スキルマップに戻る" }),
+    );
+    expect(document.activeElement).toBe(jump);
+    expect(screen.getByText("Planning · 計画")).toBeTruthy();
+    expect(skills).toHaveBeenCalledExactlyOnceWith(harbor);
+    expect(location.hash).toBe("#explorer");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    location.hash = previous;
+    localStorage.clear();
+  }
+});

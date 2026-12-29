@@ -37,3 +37,5 @@ export {
 } from "./corrections.js";
 export * from "./profile.js";
 export { loadProfile, ProfileError } from "./load-profile.js";
+export * from "./evaluate.js";
+export * from "./attempts.js";

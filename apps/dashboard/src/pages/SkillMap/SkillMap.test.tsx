@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { skillsExample } from "../../../qa/skill-example.js";
+import { SkillMap } from "./index.js";
+afterEach(cleanup);
+const report = skillsExample();
+const base = { sessionKey: report.key, back: vi.fn(), onEvidence: vi.fn() };
+test.each([
+  "partial",
+  "zero",
+  "missing",
+  "long",
+] as const)("chart and table agree for %s", async (mode) => {
+  const data = skillsExample(mode);
+  const user = userEvent.setup(),
+    onEvidence = vi.fn();
+  render(
+    <SkillMap
+      {...base}
+      onEvidence={onEvidence}
+      load={async () => ({ ok: true, value: data })}
+    />,
+  );
+  const table = await screen.findByRole("table", {
+    name: "Scores and evidence",
+  });
+  const chart = screen.getByRole("figure", { name: "Skill scores" });
+  const rows = within(table).getAllByRole("rowgroup");
+  expect(rows).toHaveLength(3);
+  expect(rows[1].textContent).toContain(data.metrics[0].label);
+  expect(rows[1].textContent).toContain("60%");
+  expect(rows[2].textContent).toContain("Insufficient evidence");
+  expect(
+    screen.getByText(mode === "missing" ? "0%" : "60%", { selector: "dd" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      data.total === null ? "Insufficient evidence" : String(data.total),
+      { selector: "dd" },
+    ),
+  ).toBeTruthy();
+  if (data.total === null) {
+    expect(within(chart).queryByRole("meter")).toBeNull();
+    expect(within(table).queryByRole("button")).toBeNull();
+  } else {
+    const meter = within(chart).getByRole("meter", {
+      name: data.metrics[0].label,
+    });
+    expect(meter.getAttribute("aria-valuenow")).toBe(String(data.total));
+    const action = within(rows[1]).getByRole("button");
+    action.focus();
+    await user.keyboard("{Enter}");
+    expect(onEvidence).toHaveBeenCalledExactlyOnceWith(
+      data.metrics[0].evidence[0],
+    );
+  }
+});
+test("foreign revisions never reveal another map or evidence", async () => {
+  const stale = skillsExample();
+  stale.metrics[0].evidence[0].evidence.revision = 1;
+  render(
+    <SkillMap {...base} load={async () => ({ ok: true, value: stale })} />,
+  );
+  await screen.findByRole("alert");
+  expect(screen.queryByText(stale.profileLabel)).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+test("late loaders cannot replace a new session", async () => {
+  let release!: () => void;
+  const slow = async () => {
+    await new Promise<void>((r) => {
+      release = r;
+    });
+    return { ok: true as const, value: report };
+  };
+  const app = render(<SkillMap {...base} load={slow} />);
+  expect(screen.getByRole("status")).toBeTruthy();
+  app.rerender(
+    <SkillMap {...base} sessionKey={{ ...report.key, revision: 3 }} />,
+  );
+  release();
+  expect(await screen.findByText("Trace default")).toBeTruthy();
+  expect(screen.queryByText(report.profileLabel)).toBeNull();
+});
+test("a scored axis opens its first citation from the keyboard", async () => {
+  const onEvidence = vi.fn();
+  render(
+    <SkillMap
+      {...base}
+      onEvidence={onEvidence}
+      load={async () => ({ ok: true, value: report })}
+    />,
+  );
+  const chart = await screen.findByRole("figure");
+  const axis = within(chart).getByRole("button", { name: /日程の明示/ });
+  axis.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onEvidence).toHaveBeenCalledExactlyOnceWith(
+    report.metrics[0].evidence[0],
+  );
+});
+test("long rubric labels span the table rather than a narrow score column", async () => {
+  const value = skillsExample("long");
+  render(<SkillMap {...base} load={async () => ({ ok: true, value })} />);
+  const table = await screen.findByRole("table");
+  const header = within(table).getByRole("rowheader", {
+    name: value.metrics[0].label,
+  });
+  expect(header.getAttribute("colspan")).toBe("3");
+});
+import {evaluationFixture} from "../../../qa/evaluation-example.js"
+test("selecting or opening the dialog never invokes an evaluator and failure preserves the applied profile",async()=>{
+const fixture=evaluationFixture("failed")
+const user=userEvent.setup()
+render(<SkillMap {...base} evaluation={fixture.client}/>)
+await user.selectOptions(await screen.findByLabelText("Profile"),"team")
+await user.click(screen.getByRole("button",{name:"Evaluate"}))
+const dialog=screen.getByRole("dialog")
+for(const text of ["harbor","2.1","local-rubric-v1"])expect(dialog.textContent).toContain(text)
+expect(fixture.calls).toEqual(["open"])
+await user.click(within(dialog).getByRole("button",{name:"Run evaluation"}))
+expect((await screen.findByRole("alert")).textContent).toContain("previous")
+expect(fixture.calls).toEqual(["open","run"])
+expect(screen.getByRole("meter").getAttribute("value")).toBe("80")
+})
+test("redrawing weight is local and leaves the original report untouched",async()=>{
+const fixture=evaluationFixture("ready")
+const user=userEvent.setup()
+render(<SkillMap {...base} evaluation={fixture.client}/>)
+const weight=await screen.findByLabelText("Weight · 日程の明示")
+await user.clear(weight);await user.type(weight,"10")
+await user.click(screen.getByRole("button",{name:"Apply weights"}))
+expect(await screen.findByText("20%",{selector:"dd"})).toBeTruthy()
+expect(fixture.calls).toEqual(["open","weights"])
+expect(fixture.view.reports[0].report?.coverage).toBe(.6)
+})
+test("a pending evaluation cancels and cannot publish into a different session",async()=>{
+const fixture=evaluationFixture("pending")
+const user=userEvent.setup()
+const app=render(<SkillMap {...base} evaluation={fixture.client}/>)
+await user.click(await screen.findByRole("button",{name:"Evaluate"}))
+await user.click(screen.getByRole("button",{name:"Run evaluation"}))
+await user.click(await screen.findByRole("button",{name:"Cancel active evaluation"}))
+expect(fixture.calls).toContain("cancel")
+app.rerender(<SkillMap {...base} sessionKey={{...report.key,revision:5}}/>)
+fixture.finish()
+expect(await screen.findByText("Trace default")).toBeTruthy()
+expect(screen.queryByRole("meter")).toBeNull()
+})

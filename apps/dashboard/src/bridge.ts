@@ -1,3 +1,4 @@
+import type { EvaluationClient } from "./evaluation.js";
 import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
 import { commandCounts, matchReplies, readReplay } from "@trace-internal/sdk";
 import type {
@@ -16,6 +17,7 @@ type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
   commandCounts?: ReturnType<typeof commandCounts>;
 };
 type SessionBrowser = {
+ evaluation?:EvaluationClient;
   review?: LoadReview;
   save?: SaveCorrection;
   stats?: LocalClient["stats"];
@@ -59,7 +61,17 @@ const edit = z.discriminatedUnion("op", [
   z.strictObject({ ...target, op: z.literal("exclude") }),
   z.strictObject({ ...target, op: z.literal("undo") }),
 ]);
+const hash=z.string().regex(/^[a-f0-9]{64}$/)
+const job=z.uuid()
+const action=z.discriminatedUnion("type",[
+ z.strictObject({type:z.literal("open")}),
+ z.strictObject({type:z.literal("cancel"),job}),
+ z.strictObject({type:z.literal("progress"),job}),
+ z.strictObject({type:z.literal("weights"),id:z.uuid(),weights:z.record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),z.number().min(0).max(100))}),
+ z.strictObject({type:z.literal("run"),job,slot:z.enum(["default","team"]),expected:z.strictObject({model:z.string().min(1).max(96),configHash:hash,promptHash:hash,source:hash,replay:hash,correctionScope:hash,correctionRevision:z.int().nonnegative()})})
+])
 const request = z.discriminatedUnion("op", [
+ z.strictObject({op:z.literal("evaluation"),key,action}),
   z.strictObject({
     op: z.literal("stats"),
     filters: query.pick({ facets: true, provider: true, from: true, to: true }),
@@ -72,6 +84,8 @@ const request = z.discriminatedUnion("op", [
 ]);
 export type Request = z.infer<typeof request>;
 export type LocalClient = {
+ evaluation?:EvaluationClient;
+  skills?: import("./skills.js").LoadSkills;
   review?: LoadReview;
   save?: SaveCorrection;
   search: SessionSearch;
@@ -80,6 +94,7 @@ export type LocalClient = {
 };
 
 export interface Send {
+(request:Extract<Request,{op:"evaluation"}>):ReturnType<EvaluationClient>;
   (request: Extract<Request, { op: "correct" }>): ReturnType<SaveCorrection>;
   (request: Extract<Request, { op: "review" }>): ReturnType<LoadReview>;
   (
@@ -98,6 +113,12 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const parsed = request.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid" } as const;
     const q = parsed.data;
+    if(q.op==="evaluation"){
+ if(!browser.evaluation)return {ok:false,error:"invalid"} as const
+ const result=await browser.evaluation(q.key,q.action)
+ if(result.ok&&(!sameKey(q.key,result.value.key)||result.value.reports.some(r=>!sameKey(q.key,r.key)||(r.scores&&!sameKey(q.key,r.scores.key))||(r.report&&!sameKey(q.key,r.report.key)))||(result.value.redraw&&!sameKey(q.key,result.value.redraw.key))))return {ok:false,error:"conflict"} as const
+ return result
+}
     if (q.op === "correct") {
       if (!browser.save) return { ok: false, error: "invalid" } as const;
       const result = await browser.save(q.key, q.edit);

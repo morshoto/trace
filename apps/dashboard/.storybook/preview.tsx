@@ -1,4 +1,3 @@
-import type { Preview } from "@storybook/react-vite";
 import {
   Controls,
   Description,
@@ -6,11 +5,14 @@ import {
   Stories,
   Title,
 } from "@storybook/addon-docs/blocks";
+import type { Preview } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { ReviewContext } from "../src/timeline.js";
 import { PageFrame } from "../src/shell.js";
+import { SkillContext } from "../src/skills.js";
 import { ThemePicker } from "../src/theme.js";
+import { ReviewContext } from "../src/timeline.js";
 
+const openSkills = fn();
 const openReview = fn();
 const preview: Preview = {
   globalTypes: {
@@ -78,7 +80,11 @@ const preview: Preview = {
           <ReviewContext.Provider
             value={parameters.local === true ? openReview : undefined}
           >
-            <Story />
+            <SkillContext.Provider
+              value={parameters.local === true ? openSkills : undefined}
+            >
+              <Story />
+            </SkillContext.Provider>
           </ReviewContext.Provider>
         </PageFrame>
       );

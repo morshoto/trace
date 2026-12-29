@@ -76,3 +76,21 @@ session in the offline worker, invokes Decision Review and compares it
 with `pages-decisionreview--default`. Check the selected response, the
 unknown rationale, and the absence of a verification claim in both themes.
 Also inspect the Ambiguous, Long Proposal, Outcomes and Lifecycle stories.
+
+### Session Skill Map
+
+Open a local session in Overview or Session Explorer and choose Skill Map.
+The registry key `skills` uses the selected session and revision in memory.
+Its default profile shows unassessed criteria without running an evaluator.
+The custom examples supply previously scored synthetic reports to the local
+read-only client. They do not evaluate the delayed-reply history.
+
+After both builds run `node qa/page-review.mjs --skills` and repeat with
+`--japanese` from the dashboard. Compare `pages-skillmap--default`, `--partial`,
+`--zero`, `--insufficient` and `--long-label` with the running app in each
+theme and viewport. Run `node qa/replay-review.mjs --exchange` in both languages
+to compare the two owning Session Detail views. Check the arrow on each
+observed criterion, evidence in the matching table, and the difference
+between zero, insufficient evidence and an unevaluated profile. The
+`skills` offline suite follows a citation from either owner and tests return
+focus after a language switch and after removing the synthetic source.
