@@ -49,6 +49,7 @@ jobs:
       - run: sh tests/browser-suite.sh integration 6
       - run: sh tests/browser-suite.sh explorer 4
       - run: sh tests/browser-suite.sh timeline 3
+      - run: sh tests/browser-suite.sh directory-activity 3
       - run: sh tests/browser-suite.sh facet-preview 3
       - run: sh tests/browser-suite.sh locale 4
       - run: sh tests/browser-suite.sh acceptance 2
