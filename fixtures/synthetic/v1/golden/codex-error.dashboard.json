@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "state": "error",
+  "review": {
+    "version": 1,
+    "session": {
+      "version": 1,
+      "id": "codex-error",
+      "revision": 1,
+      "provider": "codex",
+      "providerVersion": "synthetic-1",
+      "events": [
+        {
+          "id": "line2",
+          "order": 0,
+          "source": {
+            "segment": 1,
+            "line": 2
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "We could test the boundary."
+        },
+        {
+          "id": "line3",
+          "order": 1,
+          "source": {
+            "segment": 1,
+            "line": 3
+          },
+          "kind": "message",
+          "speaker": "developer",
+          "text": "I chose to test the boundary."
+        },
+        {
+          "id": "line4",
+          "order": 2,
+          "source": {
+            "segment": 1,
+            "line": 4
+          },
+          "kind": "message",
+          "speaker": "assistant",
+          "text": "Recorded step 2"
+        }
+      ]
+    },
+    "decisions": [
+      {
+        "id": "d1",
+        "state": "adoption",
+        "event": "line3",
+        "proposal": "line2",
+        "rationale": "Review the error choice"
+      }
+    ],
+    "corrections": [],
+    "runs": [
+      {
+        "id": "r1",
+        "revision": 1,
+        "profile": "team",
+        "profileVersion": "1",
+        "promptHash": "prompt1",
+        "configHash": "config1",
+        "model": "rules",
+        "time": 1,
+        "status": "error",
+        "metrics": []
+      }
+    ]
+  },
+  "briefing": null,
+  "approval": null
+}
