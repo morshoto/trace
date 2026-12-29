@@ -23,11 +23,12 @@ serving cached detail across a rescan. Keep projects and roots separate.
 
 ## Private evidence
 
-Only matching user and assistant roles in the 2.1.231 layout or reviewed
+Matching user and assistant roles in the 2.1.231 layout or reviewed
 synthetic-1 format receive ordinary speaker labels. Unrecognized versions
 are view-only with unknown authorship. Child and meta prompts are context.
 In local records, orphaned user text and text mixed with tool output have
-unknown authorship. Legacy synthetic speaker expectations stay unchanged.
+unknown authorship. Legacy synthetic speaker expectations stay unchanged, including the
+null-version summary case that remains view-only.
 A missing or later ancestor creates a missing-parent gap. Resolved v1
 parents point to the earlier envelope's final block, preferring the same
 agent before falling back to the main branch.

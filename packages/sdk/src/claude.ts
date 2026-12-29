@@ -177,9 +177,12 @@ export const claudeReader = {
           row.version === "2.1.231" ||
           (synthetic && row.version === "synthetic-1");
         const mixed = blocks.some((block) => block?.type !== "text");
+        // The frozen view-only matrix erases versions but retains display roles.
+        const legacyLabels =
+          summarized && header.version === null && row.version === null;
         const speaker = attribution(
           row,
-          known,
+          known || legacyLabels,
           !synthetic && (mixed || missingParent),
         );
         const time = timestamp(row.timestamp);
