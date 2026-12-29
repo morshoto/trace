@@ -299,3 +299,32 @@ summary prints the period start, unique session count, mean score and
 exclusions. JSON adds metric means and the original session and run keys.
 The unchanged v1 normal fixtures have no dated activity. Their completed
 results appear separately under `undated`. See [growth](../../packages/sdk/growth.md).
+
+### Prepare a private 1on1 draft
+
+After syncing, run the following with the current provider, session ID and
+revision. Omit selection arguments for an empty memo template. This works
+even if the session has no structured decisions.
+
+```sh
+trace-mentor briefing --root "$root" --cache "$cache" --provider codex \
+  --id harbor --revision 2 --json
+```
+
+For the synthetic `v3/codex-log.jsonl` control, inspect `decisions --json`
+with the same root, cache, provider, ID and revision. Take `scope` from
+`provenance.correctionScope` and `revision` from
+`provenance.correctionRevision`. Supply each chosen ID once, in the order
+you want to discuss it.
+
+```sh
+trace-mentor briefing --root "$root" --cache "$cache" --provider codex \
+  --id harbor --revision 2 --scope "$scope" --correction-revision "$revision" \
+  --decision d_line5_2 --decision d_line5_0 --json
+```
+
+The result contains two prompts in that order. Changing the source or
+correcting a decision requires a fresh selection. An unknown or excluded
+ID rejects the entire request. The command never invokes a model, saves
+a draft or grants sharing permission. Keep the JSON private because it
+contains local session and evidence references.
