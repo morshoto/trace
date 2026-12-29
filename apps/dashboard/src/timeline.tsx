@@ -1,3 +1,4 @@
+import { useLocale } from "./locale.js";
 import type { Activity, Key, ReplayEvent, Session } from "@trace-internal/sdk";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -37,6 +38,7 @@ export function SessionDetail({
   detail: Detail;
   close: () => void;
 }) {
+  const { m } = useLocale();
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -69,24 +71,22 @@ export function SessionDetail({
     };
   }, [sessionKey, detail, close]);
   return (
-    <section className="timeline" aria-label="Session detail">
+    <section className="timeline" aria-label={m.detail}>
       <button ref={back} type="button" onClick={close}>
-        Back to sessions
+        {m.back}
       </button>
       <h2>{sessionKey.id}</h2>
       <p>
-        {sessionKey.provider} · Revision {sessionKey.revision}
+        {sessionKey.provider} · {m.revision} {sessionKey.revision}
       </p>
       {state === "loading" ? (
-        <output>Loading events…</output>
+        <output>{m.loadingEvents}</output>
       ) : state === "failed" ? (
-        <p role="alert">
-          Session unavailable. Return to the list and refresh your search.
-        </p>
+        <p role="alert">{m.sessionUnavailable}</p>
       ) : state.session.events.length ? (
         <Timeline replay={state} />
       ) : (
-        <output>No events recorded.</output>
+        <output>{m.noEvents}</output>
       )}
     </section>
   );
@@ -133,11 +133,13 @@ function linkEvents({ session, details, activity }: Replay) {
       parentUuid: detail?.parentUuid,
       label:
         event.kind === "gap"
-          ? "Gap"
+          ? "gap"
           : event.kind === "tool" && tool
-            ? `Tool ${tool.kind}`
+            ? tool.kind === "call"
+              ? "toolCall"
+              : "toolResult"
             : event.speaker,
-      stamp: time === null ? "Unknown date" : new Date(time).toISOString(),
+      stamp: time === null ? null : new Date(time).toISOString(),
     };
   });
   return { rows, pairs, firstChild, previousSibling, nextSibling };
@@ -152,6 +154,12 @@ function content(event: ReplayEvent) {
 
 const height = 96;
 function Timeline({ replay }: { replay: Replay }) {
+  const { m, number, value } = useLocale();
+  function describe(label: string) {
+    return label === "gap" || label === "toolCall" || label === "toolResult"
+      ? m[label]
+      : value(label);
+  }
   const { rows, pairs, firstChild, previousSibling, nextSibling } = useMemo(
     () => linkEvents(replay),
     [replay],
@@ -165,11 +173,11 @@ function Timeline({ replay }: { replay: Replay }) {
   const { event, parent, parentUuid } = current;
   const pair = pairs.get(index);
   const links = [
-    ["Go to parent", parent],
-    ["First child", firstChild.get(index)],
-    ["Previous sibling", previousSibling.get(index)],
-    ["Next sibling", nextSibling.get(index)],
-    [pair !== undefined && pair < index ? "Go to call" : "Go to result", pair],
+    ["goParent", parent],
+    ["firstChild", firstChild.get(index)],
+    ["previousSibling", previousSibling.get(index)],
+    ["nextSibling", nextSibling.get(index)],
+    [pair !== undefined && pair < index ? "goCall" : "goResult", pair],
   ] as const;
   const start = Math.max(0, Math.floor(top / height) - 3);
   // Pin the selected button so scrolling cannot unmount keyboard focus.
@@ -202,7 +210,9 @@ function Timeline({ replay }: { replay: Replay }) {
   return (
     <>
       <div className="jump">
-        <h3>{rows.length.toLocaleString("en-US")} events</h3>
+        <h3>
+          {number(rows.length)} {m.timelineCount}
+        </h3>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -210,7 +220,7 @@ function Timeline({ replay }: { replay: Replay }) {
           }}
         >
           <label>
-            Event number
+            {m.eventNumber}
             <input
               name="number"
               type="number"
@@ -219,7 +229,7 @@ function Timeline({ replay }: { replay: Replay }) {
               max={rows.length}
             />
           </label>
-          <button type="submit">Jump</button>
+          <button type="submit">{m.jump}</button>
         </form>
       </div>
       <div
@@ -227,10 +237,7 @@ function Timeline({ replay }: { replay: Replay }) {
         ref={viewport}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       >
-        <ol
-          aria-label="Event timeline"
-          style={{ height: rows.length * height }}
-        >
+        <ol aria-label={m.timeline} style={{ height: rows.length * height }}>
           {visible.map((i) => {
             const { event: row, label, stamp } = rows[i];
             return (
@@ -261,9 +268,9 @@ function Timeline({ replay }: { replay: Replay }) {
                   }}
                 >
                   <strong>
-                    {i + 1} · {label}
+                    {i + 1} · {describe(label)}
                   </strong>
-                  <span>{stamp}</span>
+                  <span>{stamp ?? m.unknownDate}</span>
                   <span>{content(row)}</span>
                 </button>
               </li>
@@ -271,26 +278,27 @@ function Timeline({ replay }: { replay: Replay }) {
           })}
         </ol>
       </div>
-      <article aria-label="Selected event">
+      <article aria-label={m.selectedEvent}>
         <h3>
-          {index + 1} · {current.label}
+          {index + 1} · {describe(current.label)}
         </h3>
         <p>
-          {current.stamp} · {event.id}
+          {current.stamp ?? m.unknownDate} · {event.id}
         </p>
         <p>
-          Segment {event.source.segment} · Line {event.source.line}
-          {event.source.block !== undefined && ` · Block ${event.source.block}`}
-          {event.kind === "tool" && ` · Call ID ${event.callId}`}
-          {event.source.agent && ` · Agent ${event.source.agent}`}
-          {parentUuid && ` · Parent ${parentUuid}`}
+          {m.segment} {event.source.segment} · {m.line} {event.source.line}
+          {event.source.block !== undefined &&
+            ` · ${m.block} ${event.source.block}`}
+          {event.kind === "tool" && ` · ${m.callId} ${event.callId}`}
+          {event.source.agent && ` · ${m.agent} ${event.source.agent}`}
+          {parentUuid && ` · ${m.parent} ${parentUuid}`}
         </p>
         <p className="event-content">{content(event)}</p>
         {links.map(
           ([label, target]) =>
             target !== undefined && (
               <button key={label} type="button" onClick={() => jump(target)}>
-                {label}
+                {m[label]}
               </button>
             ),
         )}

@@ -59,5 +59,5 @@ export async function fixture(t, empty = false, multi = false) {
   const app = await openDashboard(cache, root, true);
   t.after(() => app.close());
   app.page.setDefaultTimeout(5000);
-  return { page: app.page, run, root };
+  return { page: app.page, run, root, cache, close: app.close };
 }

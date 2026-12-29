@@ -14,4 +14,4 @@ if ! pnpm --filter @trace-internal/dashboard build-storybook >"$dir/build.log" 2
   exit 1
 fi
 node --test tests/pages.test.mjs apps/dashboard/qa/page-body.test.mjs
-node apps/dashboard/qa/page-previews.mjs
+node apps/dashboard/qa/page-previews.mjs "$@"

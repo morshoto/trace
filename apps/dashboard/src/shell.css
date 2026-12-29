@@ -68,3 +68,29 @@ main h1 {
     padding: 0.75rem 0;
   }
 }
+.language {
+  max-width: var(--frame-width);
+  margin: auto;
+  padding: 0.5rem var(--space) var(--space);
+}
+.language label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.language select {
+  min-height: 2.75rem;
+}
+.language-skip {
+  position: absolute;
+  left: -100vw;
+}
+.language-skip:focus {
+  left: var(--space);
+  z-index: 1;
+  background: var(--surface);
+  padding: 0.5rem 1rem;
+}

@@ -148,3 +148,40 @@ screenshots and a route-to-story manifest under a fresh ignored
 in light and dark at 360, 1280 and 2326 CSS pixels. Inspect the chart labels,
 spacing, contrast, long identifiers and timeline. A matching image does
 not replace visual review. The command never updates baselines.
+
+## Dashboard language
+
+Choose **Language** or **言語** at the bottom of a page. Keyboard users
+can tab once from Theme and activate the language shortcut. The choice
+takes effect immediately and stays local. A supported saved choice wins,
+then the first supported browser language (including regional variants),
+then English. The bundled English and Japanese catalogs work offline.
+Storybook has an independent locale toolbar and Japanese stories.
+
+The preview stores only the locale code under `trace.locale`. The offline
+launcher also remembers that code for the next launch in the active
+cache's `locale` file. Its main-frame binding accepts only `en` and `ja`.
+It creates a private file through atomic replacement and ignores linked
+or unavailable storage. The browser profile remains disposable. No worker
+operation, source file, session key or evidence record changes.
+
+Keep product language separate from the language of evidence. Localize
+labels, counts and UTC day labels. Keep provider text, model and command
+names, choices, notes, event IDs and precise evidence stamps as recorded.
+Native date inputs use browser conventions. Filters retain ISO dates.
+
+### Add a locale
+
+1. Use `src/en.ts` as the canonical shape. Add a bundled catalog like
+   `src/ja.ts` with every message, status code and count formatter.
+   Use `useLocale()` in components and dialogs. Keep machine keys stable.
+2. Register the supported code in `src/locale.tsx`, the launcher setting
+   validator and Storybook toolbar. Use the English catalog as fallback.
+   Expose the choice only when its catalog is ready.
+3. Extend parity, fallback and language-variant tests. Exercise switches
+   with a pending input and mixed-language evidence. After `pnpm build`,
+   run `sh tests/browser-suite.sh locale 4`, `sh tests/pages.sh` and
+   `sh tests/pages.sh --japanese`. From this directory run both
+   `node qa/page-review.mjs --indexed` and `node qa/replay-review.mjs`
+   with and without `--japanese`. Inspect each app and Storybook pair in
+   both themes at all three widths. These commands never approve images.

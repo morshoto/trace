@@ -1,3 +1,4 @@
+import { useLocale } from "../../locale.js";
 import type { Key, SessionStats, StatsFilters } from "@trace-internal/sdk";
 import {
   useEffect,
@@ -30,16 +31,17 @@ export function Overview({
   local = false,
   indexed,
 }: OverviewProps) {
+  const { m } = useLocale();
   if (indexed) return <IndexedActivity {...indexed} />;
   return (
     <>
       {!local && <Activity samples={samples} />}
-      <nav className={styles.actions} aria-label="Session navigation">
-        <a href="#explorer">Session Explorer</a>
+      <nav className={styles.actions} aria-label={m.sessionNav}>
+        <a href="#explorer">{m.explorer}</a>
         {!local && (
           <>
             {" "}
-            · <a href="#session">Open session sample</a>
+            · <a href="#session">{m.openSample}</a>
           </>
         )}
       </nav>
@@ -48,6 +50,7 @@ export function Overview({
 }
 
 function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
+  const { m, date, eventLabel } = useLocale();
   const [result, setResult] = useState<SessionStats | "loading" | "failed">(
     "loading",
   );
@@ -91,10 +94,10 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
       <SessionDetail sessionKey={selected} close={close} detail={detail} />
     );
   return (
-    <section className={styles.indexed} aria-label="Workspace activity">
+    <section className={styles.indexed} aria-label={m.workspaceActivity}>
       <div className={styles.filters}>
         <label>
-          Provider
+          {m.provider}
           <select
             value={filters.provider ?? ""}
             onChange={(e) =>
@@ -104,13 +107,13 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
               })
             }
           >
-            <option value="">All providers</option>
+            <option value="">{m.allProviders}</option>
             <option value="codex">Codex</option>
             <option value="claude">Claude Code</option>
           </select>
         </label>
         <label>
-          From (UTC)
+          {m.from}
           <input
             type="date"
             value={filters.from ?? ""}
@@ -118,7 +121,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           />
         </label>
         <label>
-          Through (UTC)
+          {m.through}
           <input
             type="date"
             value={filters.to ?? ""}
@@ -126,21 +129,19 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           />
         </label>
         <button type="button" onClick={() => apply({})}>
-          Clear filters
+          {m.clear}
         </button>
       </div>
       {invalid ? (
-        <p role="alert">Choose a start date on or before the end date.</p>
+        <p role="alert">{m.invalidRange}</p>
       ) : result === "loading" ? (
-        <output>Loading activity…</output>
+        <output>{m.loadingActivity}</output>
       ) : result === "failed" ? (
-        <p role="alert">
-          Activity unavailable. Sync and reopen this workspace.
-        </p>
+        <p role="alert">{m.unavailable}</p>
       ) : (
         <>
           <ActivityChart
-            label="Daily activity"
+            label={m.daily}
             sessions={result.sessions}
             unknown={result.unknownDates}
             days={result.daily.map((d) => [d.date, d.events])}
@@ -150,12 +151,12 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           {result.sessions ? (
             <>
               <div className="preview-title">
-                <h2>Recent sessions</h2>
+                <h2>{m.recent}</h2>
                 <button type="button" onClick={() => open(filters)}>
-                  View matching sessions
+                  {m.viewMatches}
                 </button>
               </div>
-              <ul ref={list} aria-label="Recent sessions">
+              <ul ref={list} aria-label={m.recent}>
                 {result.recent.map((row, index) => (
                   <li key={JSON.stringify([row.provider, row.id])}>
                     <button
@@ -171,14 +172,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
                       </span>
                       <span>
                         {row.lastActivity === null
-                          ? "Unknown date"
-                          : new Date(row.lastActivity)
-                              .toISOString()
-                              .slice(0, 10)}
+                          ? m.unknownDate
+                          : date(
+                              new Date(row.lastActivity)
+                                .toISOString()
+                                .slice(0, 10),
+                            )}
                       </span>
-                      <span>
-                        {row.count} total {row.count === 1 ? "event" : "events"}
-                      </span>
+                      <span>{eventLabel(row.count, true)}</span>
                     </button>
                   </li>
                 ))}
@@ -186,9 +187,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
             </>
           ) : (
             <output>
-              {Object.keys(filters).length
-                ? "No matching sessions."
-                : "No indexed sessions."}
+              {Object.keys(filters).length ? m.noMatches : m.noIndex}
             </output>
           )}
         </>
