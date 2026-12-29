@@ -289,6 +289,9 @@ function summary(mode: Parameters<typeof summaryExample>[0]): Story {
           name: /Common commands|よく使うコマンド/,
         }),
       ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /^Skill Map$|^スキルマップ$/ }),
+      ).toBeVisible();
       if (mode !== "missing") {
         await expect(
           canvas.getByRole("button", { name: /^rg 1/ }),

@@ -21,6 +21,7 @@
     "goals": "node --test qa/goals.mjs",
     "decisions": "node --test qa/decisions.mjs qa/title-parity.mjs",
     "corrections": "node --test qa/corrections.mjs",
+    "skills": "node --test qa/skills.mjs",
     "rehearsal": "node --test qa/rehearsal.mjs qa/attribution.mjs",
     "acceptance": "node --test qa/acceptance.mjs",
     "matrix": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/matrix.mjs",

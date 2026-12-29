@@ -1,4 +1,5 @@
 const language = process.argv.includes("--japanese") ? "ja" : "en";
+
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -68,6 +69,21 @@ async function review() {
     const report = [];
     const indexed = process.argv.includes("--indexed");
     const workspaces = [];
+    if (process.argv.includes("--skills")) {
+      const { decisionFixture } = await import("./decision-fixture.mjs");
+      for (const variant of [
+        "default",
+        "partial",
+        "zero",
+        "insufficient",
+        "long-label",
+      ]) {
+        const { page } = await decisionFixture({
+          after: (fn) => cleanups.unshift(fn),
+        });
+        workspaces.push({ state: "skills", page, variant });
+      }
+    }
     if (process.argv.includes("--decisions")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
       for (const variant of ["default", "corrected", "excluded"]) {
@@ -239,6 +255,44 @@ async function review() {
               identical: png.equals(story.png),
               ...proof,
             });
+          }
+          if (state === "skills") {
+            await live.goto("https://trace.invalid/#explorer");
+            await live
+              .getByRole("button", { name: /harbor/ })
+              .first()
+              .click();
+            if (variant !== "default") {
+              const { skillsExample } = await import("./skill-example.ts");
+              const mode =
+                variant === "long-label"
+                  ? "long"
+                  : variant === "insufficient"
+                    ? "missing"
+                    : variant;
+              await live.evaluate((report) => {
+                window.traceLocal.skills = async () => ({
+                  ok: true,
+                  value: report,
+                });
+              }, skillsExample(mode));
+            }
+            await live
+              .getByRole("button", {
+                name: language === "ja" ? "スキルマップ" : "Skill Map",
+                exact: true,
+              })
+              .click();
+            await pair(
+              "skills",
+              "pages-skillmap--" + variant,
+              "main table:visible caption",
+            );
+            assert.equal(
+              await page.locator("main").innerText(),
+              await live.locator("main").innerText(),
+            );
+            continue;
           }
           if (state === "review") {
             await live.goto("https://trace.invalid/#explorer");

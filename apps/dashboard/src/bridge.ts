@@ -72,6 +72,7 @@ const request = z.discriminatedUnion("op", [
 ]);
 export type Request = z.infer<typeof request>;
 export type LocalClient = {
+  skills?: import("./skills.js").LoadSkills;
   review?: LoadReview;
   save?: SaveCorrection;
   search: SessionSearch;

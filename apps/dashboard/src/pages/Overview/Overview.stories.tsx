@@ -389,6 +389,9 @@ function recentConversation(mode: Parameters<typeof exchange>[0]): Story {
           selector: "button span",
         }),
       ).toBeVisible();
+      await expect(
+        canvas.getByRole("button", { name: /^Skill Map$|^スキルマップ$/ }),
+      ).toBeVisible();
       if (mode !== "missing") {
         const label =
           document.documentElement.lang === "ja"

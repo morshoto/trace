@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import type { Result } from "../../../contracts/v2/client.mjs";
+import { SkillContext } from "./skills.js";
 import { EvidenceContext } from "./evidence.js";
 import { useLocale } from "./locale.js";
 import "./timeline.css";
@@ -82,6 +83,7 @@ function ScopedDetail({
 }: DetailProps) {
   const { m } = useLocale();
   const visit = useContext(EvidenceContext);
+  const skills = useContext(SkillContext);
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
@@ -131,7 +133,7 @@ function ScopedDetail({
   return (
     <section className="timeline" aria-label={m.detail}>
       <button ref={back} type="button" onClick={visit?.back ?? close}>
-        {visit ? m.toDecision : m.back}
+        {visit ? (visit.fromSkills ? m.toSkills : m.toDecision) : m.back}
       </button>
       {visit && !visit.target && <p role="alert">{m.originalMissing}</p>}
       {open && typeof state !== "string" && (
@@ -145,6 +147,19 @@ function ScopedDetail({
           }}
         >
           {m.review}
+        </button>
+      )}
+      {skills && typeof state !== "string" && state.log && (
+        <button
+          hidden={!!visit}
+          type="button"
+          className="review-trigger"
+          onClick={(e) => {
+            e.currentTarget.focus({ preventScroll: true });
+            if (state.log) skills(state.log.key, state.log);
+          }}
+        >
+          {m.skills}
         </button>
       )}
       {typeof state !== "string" && state.log ? (

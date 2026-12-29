@@ -1,3 +1,4 @@
+import { SkillContext } from "./skills.js";
 import { EvidenceContext, matchesCitation } from "./evidence.js";
 import type { Citation } from "./review.js";
 import { ReviewContext } from "./timeline.js";
@@ -8,7 +9,7 @@ import {
   type Locale,
 } from "./locale.js";
 import type { LocalClient } from "./bridge.js";
-import type { Key, StatsFilters } from "@trace-internal/sdk";
+import type { Key, StatsFilters, ReplayV3 } from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
@@ -50,6 +51,7 @@ export function Shell({
     key: Key;
     owner: Route;
     client: LocalClient;
+    skillLog?: ReplayV3;
   }>();
   const restore = useRef<{ trigger: HTMLElement; top: number } | null>(null);
   const reviewing = review?.owner === current && review.client === local;
@@ -84,14 +86,14 @@ export function Shell({
       origin.current = null;
     }
   }, [reviewing, jump]);
-  function openReview(key: Key) {
-    if (!local?.review) return;
+  function openReview(key: Key, skillLog?: ReplayV3) {
+    if (!local || (!skillLog && !local.review)) return;
     if (document.activeElement instanceof HTMLElement)
       restore.current = {
         trigger: document.activeElement,
         top: window.scrollY,
       };
-    showReview({ key, owner: current, client: local });
+    showReview({ key, owner: current, client: local, skillLog });
   }
   useLayoutEffect(() => {
     if (reviewing) window.scrollTo(0, 0);
@@ -147,11 +149,21 @@ export function Shell({
     ),
     missing: <pages.missing />,
     review:
-      reviewing && local?.review ? (
+      reviewing && !review.skillLog && local?.review ? (
         <pages.review
           sessionKey={review.key}
           load={local.review}
           save={local.save}
+          onEvidence={openEvidence}
+          back={jump ? returnToReview : () => showReview(undefined)}
+        />
+      ) : null,
+    skills:
+      reviewing && review.skillLog ? (
+        <pages.skills
+          sessionKey={review.key}
+          log={review.skillLog}
+          load={review.client.skills}
           onEvidence={openEvidence}
           back={jump ? returnToReview : () => showReview(undefined)}
         />
@@ -162,25 +174,33 @@ export function Shell({
       current={current}
       settings={settings}
       local={!!local}
-      reviewing={reviewing && !jump}
+      reviewing={
+        reviewing && !jump ? (review.skillLog ? "skills" : "review") : undefined
+      }
       exitReview={() => showReview(undefined)}
     >
-      <ReviewContext.Provider value={local?.review ? openReview : undefined}>
-        <EvidenceContext.Provider
-          value={
-            reviewing && jump
-              ? {
-                  target: jump === "missing" ? undefined : jump.evidence,
-                  onTarget,
-                  back: returnToReview,
-                }
-              : undefined
-          }
-        >
-          <div hidden={reviewing && !jump}>{views[current]}</div>
-        </EvidenceContext.Provider>
-        <div hidden={!!jump}>{views.review}</div>
-      </ReviewContext.Provider>
+      <SkillContext.Provider value={local ? openReview : undefined}>
+        <ReviewContext.Provider value={local?.review ? openReview : undefined}>
+          <EvidenceContext.Provider
+            value={
+              reviewing && jump
+                ? {
+                    target: jump === "missing" ? undefined : jump.evidence,
+                    onTarget,
+                    fromSkills: !!review.skillLog,
+                    back: returnToReview,
+                  }
+                : undefined
+            }
+          >
+            <div hidden={reviewing && !jump}>{views[current]}</div>
+          </EvidenceContext.Provider>
+          <div hidden={!!jump}>
+            {views.review}
+            {views.skills}
+          </div>
+        </ReviewContext.Provider>
+      </SkillContext.Provider>
     </PageFrame>
   );
 }
@@ -191,7 +211,7 @@ type FrameProps = {
   local?: boolean;
   children: ReactNode;
   previewLocale?: Locale;
-  reviewing?: boolean;
+  reviewing?: "review" | "skills";
   exitReview?: () => void;
 };
 export function PageFrame({ previewLocale, ...props }: FrameProps) {
@@ -209,7 +229,7 @@ function Frame({
   reviewing,
   exitReview,
 }: FrameProps) {
-  const current = reviewing ? "review" : owner;
+  const current = reviewing ?? owner;
   const { m } = useLocale();
   const pickerId = useId();
   const picker = useRef<HTMLElement>(null);
@@ -217,7 +237,11 @@ function Frame({
   const previous = useRef(current);
   useLayoutEffect(() => {
     document.title = `${m[current]} · Trace`;
-    if (previous.current !== current && previous.current !== "review")
+    if (
+      previous.current !== current &&
+      previous.current !== "review" &&
+      previous.current !== "skills"
+    )
       heading.current?.focus();
     previous.current = current;
   }, [current, m]);
