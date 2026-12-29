@@ -2,7 +2,10 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
-    "paths": { "@trace-internal/sdk": ["./packages/sdk/src/index.ts"] }
+    "paths": {
+      "@trace-internal/sdk": ["./packages/sdk/src/index.ts"]
+    },
+    "jsx": "react-jsx"
   },
   "include": ["apps/*/src", "packages/*/src", "tests/**/*.ts"]
 }
