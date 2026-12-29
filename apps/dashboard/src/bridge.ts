@@ -1,3 +1,4 @@
+import { readReplay } from "@trace-internal/sdk";
 import type {
   Key,
   Reader,
@@ -86,6 +87,8 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const result = await browser.inspect(q.key);
     if (!result.ok) return result;
     const { session, activity, ...metadata } = result.value;
+    if (metadata.log !== undefined)
+      metadata.log = readReplay(q.key, metadata.log);
     const detail = privateDetail(
       q.key,
       { version: 1, session, decisions: [], corrections: [], runs: [] },
