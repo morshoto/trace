@@ -12,3 +12,9 @@ export {
   validQuery,
   type Inspection,
 } from "./browser.js";
+export {
+  sessionStats,
+  validStatsFilters,
+  type SessionStats,
+  type StatsFilters,
+} from "./stats.js";
