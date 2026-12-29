@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { userEvent } from "@testing-library/user-event";
 import { demoDetail, demoSearch } from "../../demo-search.js";
 import { SessionExplorer } from "./index.js";
 afterEach(() => {

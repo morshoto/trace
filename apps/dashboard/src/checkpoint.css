@@ -1,22 +1,6 @@
-.selectors {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-.selectors label,
-.scope,
 .checkpoint dt {
   font-size: 0.875rem;
   color: var(--muted);
-}
-.selectors select {
-  display: block;
-  margin-top: 0.35rem;
-  min-width: min(10rem, 100%);
-  font-size: 1rem;
-}
-.scope {
-  margin: 1rem 0;
 }
 .checkpoint {
   border: var(--border);

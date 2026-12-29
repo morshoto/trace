@@ -1,6 +1,9 @@
 {
   "name": "@trace-internal/sdk",
   "private": true,
+  "engines": {
+    "node": "22.24.0"
+  },
   "type": "module",
   "scripts": {
     "build": "tsc"
