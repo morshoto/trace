@@ -109,7 +109,11 @@ function duration(body: Record<string, unknown>) {
 }
 function command(value: unknown): Summary {
   if (typeof value === "string") return summarizeCommand(value);
-  if (!Array.isArray(value) || !value.every((x) => typeof x === "string"))
+  if (
+    !Array.isArray(value) ||
+    value.length > 1024 ||
+    !value.every((x) => typeof x === "string" && x.length <= 8192)
+  )
     return unknown();
   if (
     value.length === 3 &&
@@ -119,7 +123,11 @@ function command(value: unknown): Summary {
     return summarizeCommand(value[2]);
   const first = value[0];
   return known.has(first)
-    ? { names: [first], match: "observed", skills: [] }
+    ? {
+        names: [first],
+        match: "observed",
+        skills: readers.has(first) ? value.slice(1).flatMap(references) : [],
+      }
     : unknown();
 }
 function fromArgs(args: unknown): Summary {
@@ -202,6 +210,18 @@ export function executions({ session, rows }: Input): Execution[] | null {
         ))
     )
       continue;
+    if (
+      !direct &&
+      (typeof body.output !== "string" ||
+        (body.status !== undefined &&
+          body.status !== "completed" &&
+          body.status !== "failed") ||
+        body.session_id != null ||
+        /^(?:Process|Script) running with (?:session|cell) ID /im.test(
+          body.output.slice(0, 1024),
+        ))
+    )
+      continue;
     const summary =
       direct && body.command !== undefined
         ? command(body.command)
@@ -222,4 +242,27 @@ export function executions({ session, rows }: Input): Execution[] | null {
   return [...completed.values()]
     .sort((a, b) => a.order - b.order)
     .map((r) => r.entry);
+}
+
+// The caller supplies a single validated revision. Unsupported differs from empty.
+export function commandCounts(rows: readonly Execution[] | null) {
+  if (rows === null) return null;
+  const counts = new Map<
+    string,
+    { name: string; count: number; heuristic: number }
+  >();
+  for (const row of rows) {
+    if (row.kind !== "shell" || row.match === "unknown") continue;
+    for (const name of new Set(row.names)) {
+      if (!known.has(name)) continue;
+      const item = counts.get(name) ?? { name, count: 0, heuristic: 0 };
+      item.count++;
+      if (row.match === "heuristic") item.heuristic++;
+      counts.set(name, item);
+    }
+  }
+  return [...counts.values()].sort(
+    (a, b) =>
+      b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+  );
 }

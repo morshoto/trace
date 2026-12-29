@@ -19,3 +19,4 @@ export {
   type StatsFilters,
 } from "./stats.js";
 export * from "./replay-v3.js";
+export { commandCounts } from "./executions.js";
