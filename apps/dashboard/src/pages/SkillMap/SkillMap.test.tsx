@@ -110,3 +110,42 @@ test("long rubric labels span the table rather than a narrow score column", asyn
   });
   expect(header.getAttribute("colspan")).toBe("3");
 });
+import {evaluationFixture} from "../../../qa/evaluation-example.js"
+test("selecting or opening the dialog never invokes an evaluator and failure preserves the applied profile",async()=>{
+const fixture=evaluationFixture("failed")
+const user=userEvent.setup()
+render(<SkillMap {...base} evaluation={fixture.client}/>)
+await user.selectOptions(await screen.findByLabelText("Profile"),"team")
+await user.click(screen.getByRole("button",{name:"Evaluate"}))
+const dialog=screen.getByRole("dialog")
+for(const text of ["harbor","2.1","local-rubric-v1"])expect(dialog.textContent).toContain(text)
+expect(fixture.calls).toEqual(["open"])
+await user.click(within(dialog).getByRole("button",{name:"Run evaluation"}))
+expect((await screen.findByRole("alert")).textContent).toContain("previous")
+expect(fixture.calls).toEqual(["open","run"])
+expect(screen.getByRole("meter").getAttribute("value")).toBe("80")
+})
+test("redrawing weight is local and leaves the original report untouched",async()=>{
+const fixture=evaluationFixture("ready")
+const user=userEvent.setup()
+render(<SkillMap {...base} evaluation={fixture.client}/>)
+const weight=await screen.findByLabelText("Weight · 日程の明示")
+await user.clear(weight);await user.type(weight,"10")
+await user.click(screen.getByRole("button",{name:"Apply weights"}))
+expect(await screen.findByText("20%",{selector:"dd"})).toBeTruthy()
+expect(fixture.calls).toEqual(["open","weights"])
+expect(fixture.view.reports[0].report?.coverage).toBe(.6)
+})
+test("a pending evaluation cancels and cannot publish into a different session",async()=>{
+const fixture=evaluationFixture("pending")
+const user=userEvent.setup()
+const app=render(<SkillMap {...base} evaluation={fixture.client}/>)
+await user.click(await screen.findByRole("button",{name:"Evaluate"}))
+await user.click(screen.getByRole("button",{name:"Run evaluation"}))
+await user.click(await screen.findByRole("button",{name:"Cancel active evaluation"}))
+expect(fixture.calls).toContain("cancel")
+app.rerender(<SkillMap {...base} sessionKey={{...report.key,revision:5}}/>)
+fixture.finish()
+expect(await screen.findByText("Trace default")).toBeTruthy()
+expect(screen.queryByRole("meter")).toBeNull()
+})
