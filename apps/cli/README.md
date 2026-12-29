@@ -219,3 +219,34 @@ The JSON summary includes separate SHA-256 identities for the decoded
 prompt and validated configuration. Formatting and prompt filenames do
 not affect the configuration hash. Metric order, labels, weights and
 examples do. A prompt edit changes the prompt hash independently.
+
+### Evaluate a reviewed session offline
+
+After syncing an isolated synthetic root, select the exact indexed revision.
+For example, with the unchanged v1 codex-normal fixture in that root, run
+
+```sh
+node apps/cli/dist/index.js evaluate --root "$ROOT" --cache "$CACHE" \
+  --provider codex --id codex-normal --revision 1 --evaluator local-rubric-v1 --json
+```
+
+The default returns one observed decision axis out of six, with total 50.
+Add `--profile fixtures/synthetic/profiles/team.yaml` for a team rubric.
+This case has insufficient evidence for both team metrics. JSON includes
+the evaluator, configuration and prompt hashes, scores and source coordinates.
+Keep results local. Invalid arguments return 2 and rejected evaluations return 1.
+
+Only the two reviewed v1 normal controls pass the v2 capability gate. The
+provider identifies the source. The explicitly selected evaluator is a
+deterministic local calibration rule. It matches unique rubric examples and
+a narrow English direct-choice pattern in the default rubric. It cannot
+interpret arbitrary instructions or measure hosted model quality.
+
+SDK callers can pass a trusted local adapter to `prepareEvaluation`. Preparation
+can reuse cached analysis and does not invoke the adapter. Explicit `run()`
+passes rubric instructions, unweighted metrics and eligible developer
+evidence with opaque IDs. It omits source locations, transcript context and
+other sessions. Changed inputs, unknown evidence and malformed results fail
+closed. Adapter code runs in-process and must be trusted to stay offline.
+No remote mode or fallback is available. Any future remote mode would need
+a policy decision, destination and payload preview, and fresh explicit consent.
