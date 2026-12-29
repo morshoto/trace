@@ -1,3 +1,5 @@
+import { readIndexedSessions } from "./browser.js";
+import { readSessionEvaluations } from "./attempts.js";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { EvaluationAttempt } from "./attempts.js";
@@ -258,4 +260,28 @@ export function growthReport(
     profiles: [...profiles.keys()].sort().map((id) => profiles.get(id)!),
     excluded,
   };
+}
+
+// Use the verified latest activity and all available historical evaluations.
+// A restored older snapshot cannot authorize reading a future revision.
+export function readGrowth(
+  cache: string,
+  root: string,
+  query: GrowthQuery,
+): GrowthReport {
+  if (!growthQuery.safeParse(query).success)
+    throw Error("Invalid growth query");
+  const inputs = readIndexedSessions(cache, root).map(
+    ({ activity: { provider, id, revision, lastActivity } }) => {
+      const key = { provider, id, revision };
+      return {
+        key,
+        lastActivity,
+        attempts: readSessionEvaluations(cache, root, key).filter(
+          (a) => a.key.revision <= revision,
+        ),
+      };
+    },
+  );
+  return growthReport(inputs, query);
 }

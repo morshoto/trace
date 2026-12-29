@@ -4,6 +4,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import {
   createSessionBrowser,
   writeCorrection,
+  readGrowth,
   readIndexedSessions,
   sessionStats,
   validStatsFilters,
@@ -38,6 +39,13 @@ port.on("message", async ({ id, input }: { id: number; input: Request }) => {
       {
         ...browser,
         evaluation,
+        growth: async (query) => {
+          const before = await browser.search({ limit: 1 });
+          if (!before.ok) return before;
+          const value = readGrowth(workerData.cache, workerData.root, query);
+          const after = await browser.search({ limit: 1 });
+          return after.ok ? { ok: true, value } : after;
+        },
         stats,
         save: async (key, edit) => {
           const check = await browser.inspect(key);
