@@ -35,7 +35,7 @@ jobs:
       - run: sh tests/pages.sh
       - run: pnpm build
       - run: sh tests/browser-suite.sh local 3
-      - run: sh tests/browser-suite.sh overview 4
+      - run: sh tests/browser-suite.sh overview 5
       - run: sh tests/browser-suite.sh smoke 4
         env:
           TRACE_SHELL_DIFFS: ${{ runner.temp }}/shell-diffs
