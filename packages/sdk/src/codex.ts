@@ -14,9 +14,8 @@ function inherited(row: ReturnType<typeof record>) {
     body?.isMeta ||
     [body?.source, row?.source].some(
       (source) =>
-        source?.subagent !== undefined ||
-        source === "subagent" ||
-        source?.thread_spawn !== undefined,
+        source !== undefined &&
+        !["cli", "vscode", "desktop", "exec"].includes(source),
     )
   );
 }
@@ -56,6 +55,7 @@ export const codexReader: Reader = {
       const calls = new Map<string, string>();
       const identities = new Map<string, string>();
       const segments = new Set<string>();
+      const history: string[] = [];
       let child = false;
       let segment = 0;
       let supported = false;
@@ -91,8 +91,20 @@ export const codexReader: Reader = {
           supported = [null, "synthetic-1", "synthetic-2", "0.169.1"].includes(
             version,
           );
+          // Only a complete, timestamped prefix identifies a replay without IDs.
+          if (
+            history.length &&
+            end - i - 1 >= history.length &&
+            history.every(
+              (line, j) =>
+                line === lines[i + j + 1] &&
+                timestamp(rows[i + j + 1]?.timestamp) !== null,
+            )
+          )
+            i += history.length;
           continue;
         }
+        history.push(lines[i]);
         const agent = row?.agentId ?? body?.agentId;
         const providerId = row?.id ?? body?.id;
         if (identifier(providerId)) {
@@ -131,12 +143,19 @@ export const codexReader: Reader = {
           body?.type === "token_count" &&
           Number.isSafeInteger(tokens) &&
           tokens >= 0 &&
-          previous?.kind === "message" &&
-          previous.order >= firstEvent &&
-          previous.speaker === "assistant"
+          previous &&
+          previous.order >= firstEvent
         ) {
-          previous.usage = { scope: "cumulative", tokens };
-          continue;
+          const usage = { scope: "cumulative" as const, tokens };
+          if (previous.kind === "message" && previous.speaker === "assistant") {
+            previous.usage = usage;
+            continue;
+          }
+          const detail = details.at(-1);
+          if (previous.kind === "tool" && detail?.id === previous.id) {
+            detail.usage = usage;
+            continue;
+          }
         }
         if (
           supported &&
