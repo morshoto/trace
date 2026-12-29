@@ -51,6 +51,15 @@ test("memo-only save, locale, second session, restart and explicit deletion", as
   await open(app);
   await select(app, "codex-normal");
   assert.equal(await memo(app).inputValue(), note);
+  await app.setViewportSize({ width: 2326, height: 1300 });
+  const heading = await app
+    .getByRole("heading", { name: /Private agenda/ })
+    .boundingBox();
+  const field = await memo(app).boundingBox();
+  assert.ok(
+    heading && field && Math.abs(field.x - heading.x) < 50,
+    "A memo without topics follows its prompt in one column",
+  );
   assert.equal(await app.getByRole("button", { name: /Share/ }).count(), 0);
   await button(app, "Delete saved draft").click();
   await button(app, "Confirm deletion").click();
