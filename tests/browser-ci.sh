@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+workflow=.github/workflows/browser.yml
+for requirement in 'pull_request:' 'branches: [main]' 'contents: read' 'runs-on: macos-26' \
+  'persist-credentials: false' 'pnpm install --frozen-lockfile' 'pnpm build' \
+  'playwright install chromium' 'sh tests/browser-suite.sh smoke 4' \
+  'sh tests/browser-suite.sh integration 6'; do
+  grep -Fq "$requirement" "$workflow" || { echo "Missing $requirement"; exit 1; }
+done
+if grep -E 'secrets\.|continue-on-error|: write|TRACE_CANDIDATES|\|\| true' "$workflow"; then exit 1; fi
+
+# Exercise the same job boundary without a browser or any network access.
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cat >"$dir/pnpm" <<'STUB'
+#!/bin/sh
+echo synthetic-private-diagnostic
+echo "# tests 6"
+echo "# pass 6"
+echo "# skipped $SKIPPED"
+exit "$RESULT"
+STUB
+chmod +x "$dir/pnpm"
+export PATH="$dir:$PATH"
+for pair in 1:0 0:1 0:0; do
+  status=0
+  RESULT=${pair%:*} SKIPPED=${pair#*:} sh tests/browser-suite.sh integration 6 >"$dir/log" 2>&1 || status=$?
+  if grep -q synthetic-private-diagnostic "$dir/log"; then exit 1; fi
+  if [ "$pair" = 0:0 ]; then test "$status" = 0; else test "$status" != 0; fi
+done
