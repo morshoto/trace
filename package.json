@@ -4,11 +4,12 @@
   "packageManager": "pnpm@10.28.0",
   "type": "module",
   "scripts": {
-    "build": "pnpm -r run build && node --test tests/workspace.test.mjs",
+    "build": "pnpm contracts && pnpm -r run build && node --test tests/workspace.test.mjs",
     "lint": "biome lint .",
     "format:check": "biome format .",
     "typecheck": "tsc -p tsconfig.check.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "contracts": "node contracts/v1/validation.mjs && node --test contracts/v1/*.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.11",
