@@ -346,7 +346,7 @@ async function review() {
                   return { ok: true, value };
                 };
               }, historyView(variant));
-            } else if (variant === "corrected" || variant === "excluded") {
+            } else if (variant !== "default") {
               const { skillsExample } = await import("./skill-example.ts");
               const mode =
                 variant === "long-label"
