@@ -94,7 +94,7 @@ for (const [width, theme] of [
           await page.keyboard.press("Enter");
           await page.waitForFunction(
             (id) => document.activeElement.dataset.event === id,
-            "e" + (n - 1),
+            `e${n - 1}`,
           );
         };
         await jump(5);
