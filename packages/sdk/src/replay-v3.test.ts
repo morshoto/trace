@@ -82,3 +82,36 @@ test("analytics validate bounds, coverage and disclosure", () => {
     expect(() => sdk.readReplay(replay.key, { ...replay, ...patch })).toThrow();
   }
 });
+
+test("unknown summaries remain unavailable and known zero stays measured", () => {
+  const input = sample();
+  input.usage = null;
+  input.executions = null;
+  input.directory = null;
+  expect(sdk.readReplay(input.key, input)).toEqual(input);
+  const measured = sample();
+  measured.usage = {
+    input: 0,
+    cachedInput: 0,
+    output: 0,
+    total: 0,
+    coverage: "complete",
+    bins: [{ start: 0, end: 1, output: 0 }],
+    models: [],
+  };
+  expect(sdk.readReplay(input.key, measured).usage?.output).toBe(0);
+});
+test("directory drill-down keys are unique and scoped to a revision", () => {
+  for (const mutate of [
+    (s: sdk.WorkspaceV3) => s.hours.push(s.hours[0]),
+    (s: sdk.WorkspaceV3) => s.hours[0].sessions[0].revision++,
+    (s: sdk.WorkspaceV3) =>
+      s.directories[0].sessions.push(s.directories[0].sessions[0]),
+    (s: sdk.WorkspaceV3) => (s.directories[0].coverage = "unknown" as const),
+    (s: sdk.WorkspaceV3) => (s.hours[0].count = 0),
+  ]) {
+    const workspace = sample("workspace");
+    mutate(workspace);
+    expect(() => sdk.readWorkspace(workspace)).toThrow();
+  }
+});

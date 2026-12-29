@@ -13,13 +13,11 @@ test("display answers beside original options without moving delayed replies", (
   const input = sample();
   const data = sdk.readReplay(input.key, input);
   expect(
-    sdk
-      .matchReplies(data)
-      .map(({ status, selected, reply }) => ({
-        status,
-        selected,
-        reply: reply?.event ?? null,
-      })),
+    sdk.matchReplies(data).map(({ status, selected, reply }) => ({
+      status,
+      selected,
+      reply: reply?.event ?? null,
+    })),
   ).toEqual(sample("answers"));
   expect(data.events.map((e) => e.event)).toEqual(
     input.events.map((e: { event: string }) => e.event),
@@ -42,4 +40,32 @@ test("wrong question, child and duplicate replies cannot select a choice", () =>
   expect(sdk.matchReplies(sdk.readReplay(input.key, input))[0].status).toBe(
     "ambiguous",
   );
+});
+
+test("retain unmatched replies without attaching them to repeated prompts", () => {
+  const input = sample();
+  input.events[8].question = "Another request";
+  const data = sdk.readReplay(input.key, input);
+  expect(sdk.unmatchedReplies(data)).toEqual([data.events[8]]);
+  const duplicate = sample();
+  duplicate.events.splice(6, 0, { ...duplicate.events[2], item: 4 });
+  expect(sdk.matchReplies(sdk.readReplay(input.key, duplicate))[0].status).toBe(
+    "ambiguous",
+  );
+  expect(sdk.unmatchedReplies(sdk.readReplay(input.key, duplicate))).toEqual([
+    duplicate.events[9],
+  ]);
+});
+test("uncertain prompts and empty acknowledgements cannot establish choices", () => {
+  for (const field of ["confidence", "text"]) {
+    const input = sample();
+    if (field === "confidence") input.events[2].confidence = "uncertain";
+    else input.events[8].text = "";
+    expect(
+      sdk.matchReplies(sdk.readReplay(input.key, input))[0].selected,
+    ).toBeNull();
+    expect(
+      sdk.matchReplies(sdk.readReplay(input.key, input))[0].reply,
+    ).toBeNull();
+  }
 });
