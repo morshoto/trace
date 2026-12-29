@@ -270,17 +270,12 @@ export const MissingPreview: Story = {
   },
 };
 
-import { ReviewContext } from "../../timeline.js";
 import { summaryExample } from "../../../qa/summary-example.js";
 function summary(mode: Parameters<typeof summaryExample>[0]): Story {
   const client = summaryExample(mode);
   return {
     parameters: { local: true },
-    render: () => (
-      <ReviewContext.Provider value={() => {}}>
-        <SessionExplorer facets {...client} />
-      </ReviewContext.Provider>
-    ),
+    render: () => <SessionExplorer facets {...client} />,
     play: async ({ canvas }) => {
       await userEvent.click(
         await canvas.findByRole("button", { name: /調査/ }),
