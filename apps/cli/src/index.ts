@@ -120,7 +120,14 @@ async function main(args: string[]): Promise<number> {
     else printRows(rows);
     return 0;
   } catch {
-    console.error("Local index failed. Check inputs or use a separate cache.");
+    if (command === "analyze" || command === "decisions")
+      console.error(
+        "Analysis evidence unavailable. Check the revision and run sync.",
+      );
+    else
+      console.error(
+        "Local index failed. Check inputs or use a separate cache.",
+      );
     return 1;
   }
 }
