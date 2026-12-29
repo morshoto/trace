@@ -322,7 +322,16 @@ export function SessionExplorer({
                         ref={i === 0 ? first : undefined}
                         type="button"
                         aria-pressed={selected === row}
+                        aria-keyshortcuts={
+                          facets && detail ? "ArrowRight" : undefined
+                        }
                         onFocus={() => highlight(row)}
+                        onKeyDown={(e) => {
+                          if (facets && detail && e.key === "ArrowRight") {
+                            e.preventDefault();
+                            focus(row);
+                          }
+                        }}
                         onPointerEnter={(e) => {
                           if (e.pointerType === "mouse") highlight(row);
                         }}
@@ -330,7 +339,7 @@ export function SessionExplorer({
                       >
                         <strong>{title(row)}</strong>
                         {facets && row.labelSource === "derived" && (
-                          <span>{m.derived}</span>
+                          <span className={styles.derived}>{m.derived}</span>
                         )}
                         {facets && <span>{directory(row)}</span>}
                         <span>{names[row.provider]}</span>
@@ -393,6 +402,19 @@ export function SessionExplorer({
                           <>
                             <button
                               ref={openPreview}
+                              onKeyDown={(e) => {
+                                if (
+                                  e.key === "Escape" ||
+                                  e.key === "ArrowLeft"
+                                ) {
+                                  e.preventDefault();
+                                  section.current
+                                    ?.querySelector<HTMLButtonElement>(
+                                      "li button[aria-pressed=true]",
+                                    )
+                                    ?.focus();
+                                }
+                              }}
                               type="button"
                               onClick={() =>
                                 inspect(
@@ -485,8 +507,7 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
             e.confidence === "observed" &&
             (e.kind === "prompt" ||
               e.kind === "question" ||
-              e.kind === "reply" ||
-              (e.kind === "message" && e.role === "developer")),
+              e.kind === "reply"),
         );
         set({ text: event?.text });
       })
