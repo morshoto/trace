@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "build": "tsc && node --test commands.test.mjs sync.test.mjs query.test.mjs stats.test.mjs analysis.test.mjs"
+    "build": "tsc && node --test commands.test.mjs sync.test.mjs query.test.mjs stats.test.mjs analysis.test.mjs profile.test.mjs"
   },
   "dependencies": {
     "@trace-internal/sdk": "workspace:*"
