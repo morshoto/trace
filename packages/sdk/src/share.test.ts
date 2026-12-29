@@ -282,3 +282,22 @@ test("Claude requires an actual decision, even with a recorded reply and collidi
   await expect(preview(request, empty)).rejects.toThrow(error);
   await expect(preview(request, a)).rejects.toThrow(error);
 });
+
+test("mask repeated and incomplete private key headers without scanning for a suffix", async () => {
+  const { save, choices, preview } = setup();
+  const header = "-----begin ";
+  for (const value of [
+    header.repeat(12) + "INCOMPLETE",
+    header.repeat(10000),
+    "-----BEGIN TEST PRIVATE KEY-----",
+  ]) {
+    await save(value, "Question?");
+    const [choice] = await choices();
+    expect(choice.topic).toBe(redacted);
+    const result = await preview({
+      format: "html",
+      items: [{ token: choice.token, topic: "Topic", question: value }],
+    });
+    expect(result.items).toEqual([{ topic: "Topic", question: redacted }]);
+  }
+});
