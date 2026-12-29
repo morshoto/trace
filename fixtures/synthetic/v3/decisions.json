@@ -1,0 +1,9 @@
+[
+  { "question": "Which check?", "options": ["Apply", "Defer"], "answer": "Apply", "expected": ["choice", 0, "adoption"] },
+  { "question": "Which check?", "options": ["Apply", "Apply"], "answer": "Apply", "expected": ["ambiguous", null, "proposal"] },
+  { "question": "Which check?", "options": ["Apply", "Defer"], "answer": null, "expected": ["pending", null, "proposal"] },
+  { "question": "Which check?", "options": ["Apply", "Defer"], "answer": "Instead, use a bounded queue.", "expected": ["free-text", null, "revision"] },
+  { "question": "どの方法を選びますか？", "options": ["採用します", "保留します"], "answer": "保留します", "expected": ["choice", 1, "deferral"] },
+  { "question": "どの方法を選びますか？", "options": [], "answer": "まだ分かりません。", "expected": ["free-text", null, "proposal"] },
+  { "question": "Which check?", "options": ["Apply (recommended)"], "answer": "Maybe later?", "expected": ["free-text", null, "proposal"] }
+]
