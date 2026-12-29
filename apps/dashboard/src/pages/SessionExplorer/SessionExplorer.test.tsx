@@ -159,6 +159,7 @@ async function evidence(key: Key) {
   const data = await demoDetail(key);
   if (!data.ok) throw Error();
   const log = legacyReplay(data.value.session, data.value.activity);
+  log.events[0].kind = "prompt";
   log.events[0].text = key.id + " <img> 参考";
   return { ok: true as const, value: { ...data.value, log } };
 }
@@ -267,4 +268,46 @@ test("discard a foreign revision and clear its preview on filter changes", async
   expect(screen.queryByText(/<img>/)).toBeNull();
   await user.type(screen.getByLabelText("Keyword"), "z");
   expect(screen.queryByText("Preview unavailable.")).toBeNull();
+});
+test("only observed prompts, questions or replies are eligible for preview", async () => {
+  const user = userEvent.setup();
+  const detail = async (key: Key) => {
+    const data = await evidence(key);
+    data.value.log.events[0].kind = "message";
+    return data;
+  };
+  render(<SessionExplorer facets search={richPage} detail={detail} />);
+  await user.hover(await screen.findByText("Study plan"));
+  expect(
+    await screen.findByText("No recorded prompt, question or reply."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/<img>/)).toBeNull();
+});
+test("preview focus can return directly to the same row across pages", async () => {
+  const user = userEvent.setup();
+  const search = vi.fn(async ({ cursor }: { cursor?: string }) => {
+    const { value } = await richPage();
+    return {
+      ok: true as const,
+      value: {
+        ...value,
+        items: [value.items[cursor ? 1 : 0]],
+        cursor: cursor ? null : "next",
+      },
+    };
+  });
+  render(<SessionExplorer facets search={search} detail={evidence} />);
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  const row = await screen.findByRole("button", { name: /見直し/ });
+  expect(document.activeElement).toBe(row);
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Open session" }),
+  );
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(row);
+  await user.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(await screen.findByRole("button", { name: /Study plan/ })).toBe(
+    document.activeElement,
+  );
 });
