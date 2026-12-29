@@ -322,7 +322,10 @@ export const LongProgress = conversation("long");
 export const MissingStart = conversation("missing");
 
 import { EvidenceContext } from "../../evidence.js";
-import { replyVisit } from "../../../qa/exchange-example.js";
+import {
+  replyVisit,
+  requireVisibleReply,
+} from "../../../qa/exchange-example.js";
 
 function evidence(missing: boolean): Story {
   const client = exchange();
@@ -352,6 +355,7 @@ function evidence(missing: boolean): Story {
         await expect(reply).toHaveAttribute("data-event", "line9");
         await expect(reply).toHaveAttribute("data-item", "0");
         await expect(reply).toHaveFocus();
+        await requireVisibleReply(reply);
       }
     },
   };
