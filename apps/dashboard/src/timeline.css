@@ -80,8 +80,13 @@
   font-size: 0.875rem;
   color: var(--muted);
 }
-.timeline article {
-  margin-top: 1rem;
+.timeline article .diagnostics {
+  color: var(--accent);
+  margin: 0.75rem 0;
+  min-height: 44px;
+}
+.timeline article > div {
+  overflow-wrap: anywhere;
   padding: 1rem;
   border: var(--border);
   background: var(--surface);

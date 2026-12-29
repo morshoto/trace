@@ -1,18 +1,26 @@
-import { EvidenceContext } from "./evidence.js";
-import { createContext, useContext } from "react";
-import { useLocale } from "./locale.js";
 import type {
-  Answer,
-  LogEvent,
-  EvidenceSpan,
   Activity,
+  Answer,
+  EvidenceSpan,
   Key,
+  LogEvent,
   ReplayEvent,
-  Session,
   ReplayV3,
+  Session,
 } from "@trace-internal/sdk";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Result } from "../../../contracts/v2/client.mjs";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { EvidenceContext } from "./evidence.js";
+import { useLocale } from "./locale.js";
 import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
 
@@ -287,6 +295,8 @@ function revealCitation(button: HTMLButtonElement) {
 }
 function Timeline({ replay, target, onTarget }: TimelineProps) {
   const { m, number, value } = useLocale();
+  const [expandedDetails, showDetails] = useState(false);
+  const panelId = useId();
   const {
     rows,
     groups,
@@ -781,29 +791,51 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
         </ol>
       </div>
       <article aria-label={m.selectedEvent}>
-        <h3>
-          {index + 1} · {describeEntry(selected, current.label)}
-        </h3>
-        <p>
-          {current.stamp ?? m.unknownDate} · {event.id}
-        </p>
-        <p>
-          {m.segment} {event.source.segment} · {m.line} {event.source.line}
-          {event.source.block !== undefined &&
-            " · " + m.block + " " + event.source.block}
-          {event.kind === "tool" && " · " + m.callId + " " + event.callId}
-          {event.source.agent && " · " + m.agent + " " + event.source.agent}
-          {parentUuid && " · " + m.parent + " " + parentUuid}
-        </p>
-        <p className="event-content">{body(selected, event)}</p>
-        {links.map(
-          ([label, dest]) =>
-            dest !== undefined && (
-              <button key={label} type="button" onClick={() => jump(dest)}>
-                {m[label]}
-              </button>
-            ),
-        )}
+        <button
+          type="button"
+          className="diagnostics"
+          aria-controls={panelId}
+          aria-expanded={expandedDetails}
+          onClick={() => showDetails((open) => !open)}
+        >
+          <span aria-hidden="true">{expandedDetails ? "−" : "+"}</span>{" "}
+          {m.technicalDetails}
+        </button>
+        <div id={panelId} hidden={!expandedDetails}>
+          {expandedDetails && (
+            <>
+              <h3>
+                {index + 1} · {describeEntry(selected, current.label)}
+              </h3>
+              <p>
+                {current.stamp ?? m.unknownDate} · {event.id}
+              </p>
+              <p>
+                {m.segment} {event.source.segment} · {m.line}{" "}
+                {event.source.line}
+                {event.source.block !== undefined &&
+                  " · " + m.block + " " + event.source.block}
+                {event.kind === "tool" && " · " + m.callId + " " + event.callId}
+                {event.source.agent &&
+                  " · " + m.agent + " " + event.source.agent}
+                {parentUuid && " · " + m.parent + " " + parentUuid}
+              </p>
+              <p className="event-content">{body(selected, event)}</p>
+              {links.map(
+                ([label, dest]) =>
+                  dest !== undefined && (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => jump(dest)}
+                    >
+                      {m[label]}
+                    </button>
+                  ),
+              )}
+            </>
+          )}
+        </div>
       </article>
     </>
   );

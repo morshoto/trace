@@ -1,4 +1,5 @@
 import type { en } from "./en.js";
+
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
   editReason: "理由を編集",
@@ -262,6 +263,7 @@ export const ja = {
   eventNumber: "イベント番号",
   jump: "移動",
   timeline: "イベント履歴",
+  technicalDetails: "技術情報",
   selectedEvent: "選択したイベント",
   segment: "区間",
   line: "行",
