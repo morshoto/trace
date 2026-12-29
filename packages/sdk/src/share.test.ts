@@ -215,3 +215,70 @@ test("bind colliding decision IDs to one session, generation, correction revisio
   await expect(preview(request(remaining[0].token))).rejects.toThrow(error);
   await expect(choices()).rejects.toThrow(error);
 });
+
+test("mask segmented credential prefixes before private listing and direct edits", async () => {
+  const { save, choices, preview } = setup();
+  const demo = "a".repeat(20);
+  for (const secret of [
+    `sk-proj-${demo}`,
+    `sk-svcacct-${demo}`,
+    `sk-ant-api03-${demo}`,
+    `sk-live-${demo}`,
+    `sk_test_${demo}`,
+    `xoxb-${demo}`,
+    `Bearer ${demo}`,
+    ".env.local",
+    "資料／内部",
+    "a".repeat(64),
+  ]) {
+    await save(secret, "Question?");
+    const [{ topic, token }] = await choices();
+    expect(topic).toBe(redacted);
+    expect(
+      await preview({
+        format: "presentation",
+        items: [{ token, question: secret }],
+      }),
+    ).toEqual({ version: 1, items: [{ topic: redacted, question: redacted }] });
+  }
+});
+
+test("Claude requires an actual decision, even with a recorded reply and colliding session key", async () => {
+  const { root, cache, choices, preview } = setup();
+  const normal = readFileSync(
+    new URL(
+      "../../../fixtures/synthetic/v1/claude-normal.jsonl",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const empty = {
+    provider: "claude",
+    id: "claude-normal",
+    revision: 1,
+  } as const;
+  const key = { ...empty, id: "harbor" };
+  writeFileSync(join(root, "claude-a.jsonl"), normal);
+  writeFileSync(
+    join(root, "claude-b.jsonl"),
+    normal
+      .replaceAll(empty.id, key.id)
+      .replace("We could test the boundary.", "I propose a length check."),
+  );
+  syncSessions(cache, root, () => {});
+  expect(await choices(empty)).toEqual([]);
+  const list = await choices(key);
+  expect(list).toHaveLength(1);
+  const request = { format: "html", items: [{ token: list[0].token }] };
+  expect(await preview(request, key)).toEqual({
+    version: 1,
+    items: [
+      {
+        topic: "Open proposal 1",
+        question: "What would help us assess this proposal?",
+      },
+    ],
+  });
+  await expect(preview(request, empty)).rejects.toThrow(error);
+  await expect(preview(request, a)).rejects.toThrow(error);
+});
