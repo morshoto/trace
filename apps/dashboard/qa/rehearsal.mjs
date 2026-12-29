@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { decisionFixture } from "./decision-fixture.mjs";
+
+for (const touch of [false, true]) {
+  test(`offline exchange and filter return by ${touch ? "touch" : "keyboard"}`, async (t) => {
+    const { page, run, file } = await decisionFixture(t, { rehearsal: true });
+    const source = readFileSync(file);
+    const client = await page.context().newCDPSession(page);
+    await page.setViewportSize({ width: touch ? 360 : 1280, height: 800 });
+    if (touch) {
+      await client.send("Emulation.setTouchEmulationEnabled", {
+        enabled: true,
+      });
+      await page.locator(".language select").selectOption("ja");
+    }
+    const activate = async (el) => {
+      await el.waitFor();
+      if (!touch) {
+        await el.focus();
+        await page.keyboard.press("Enter");
+        return;
+      }
+      await el.scrollIntoViewIfNeeded();
+      const box = await el.boundingBox();
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    };
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await activate(
+      page.getByRole("link", { name: touch ? "概要" : "Overview" }),
+    );
+    await activate(button(/00:00 UTC, (1 execution|実行 1 回)/));
+    const filter = button(/(Remove|解除).*00:00 UTC/);
+    await filter.waitFor();
+    const row = page.locator("main li button[aria-pressed]");
+    await activate(row);
+    const review = button(touch ? "判断の振り返り" : "Decision Review");
+    await review.waitFor();
+    assert.match(await page.locator("main").innerText(), /Plan a visit/);
+    await activate(review);
+    await activate(button(/Notes\?/));
+    const card = page.getByRole("article", { name: "Notes?" });
+    await card.getByText("午後", { exact: true }).waitFor();
+    const result = run(
+      "decisions",
+      "--provider",
+      "codex",
+      "--id",
+      "harbor",
+      "--revision",
+      "2",
+    );
+    assert.equal(result.status, 0);
+    const { decisions, verifications } = JSON.parse(result.stdout);
+    assert.deepEqual(
+      decisions.map((d) => d.status),
+      ["choice", "ambiguous", "free-text", "pending"],
+    );
+    assert.ok(verifications.every((v) => v.state !== "verified"));
+    const d = decisions[2];
+    for (const [name, target, text] of [
+      [touch ? "元の提案" : "Original proposal", d.proposal, "Notes?"],
+      [
+        touch ? "元の回答 1" : "Original response 1",
+        d.responses[0].evidence,
+        "午後",
+      ],
+    ]) {
+      const chip = button(name);
+      await activate(chip);
+      const selected = page.locator(
+        `button[data-event="${target.event}"][data-item="${target.item}"][aria-pressed=true]`,
+      );
+      await selected.waitFor();
+      assert.ok((await selected.innerText()).includes(text));
+      assert.ok(await selected.evaluate((e) => e === document.activeElement));
+      await activate(button(touch ? "判断に戻る" : "Back to decision"));
+      await chip.waitFor();
+      assert.ok(await chip.evaluate((e) => e === document.activeElement));
+    }
+    await activate(button(touch ? "セッションに戻る" : "Back to session"));
+    await review.waitFor();
+    assert.ok(await review.evaluate((e) => e === document.activeElement));
+    await activate(button(touch ? "セッションに戻る" : "Back to sessions"));
+    await filter.waitFor();
+    await row.waitFor();
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    assert.equal(page.url(), "https://trace.invalid/#explorer");
+    assert.ok(readFileSync(file).equals(source));
+  });
+}
