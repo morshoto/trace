@@ -123,8 +123,8 @@ test("conflicting duplicate UUID is a visible gap", () => {
   assert.equal(result.gaps.length, 1);
 });
 
-test("self-parent cannot establish a valid branch edge",()=>{
- const result=read(line("loop","loop","unresolved"),root)
- assert.equal(result.gaps.length,1)
- assert.equal(result.events.at(-1).uuid,"a")
-})
+test("self-parent cannot establish a valid branch edge", () => {
+  const result = read(line("loop", "loop", "unresolved"), root);
+  assert.equal(result.gaps.length, 1);
+  assert.equal(result.events.at(-1).uuid, "a");
+});
