@@ -104,6 +104,7 @@ export const en = {
   skillScore: "Score",
   skillOriginal: "Original evidence",
   oneOnOne: "1on1",
+  goToAgenda: "Go to agenda",
   discussTopic: "Discuss in 1on1",
   privateAgenda: "Private agenda",
   suggestedQuestion: "Suggested question",

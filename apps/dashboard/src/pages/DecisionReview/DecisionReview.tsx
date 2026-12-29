@@ -41,6 +41,7 @@ function Review({
   const { m, number } = useLocale();
   const [attempt, retry] = useState(0);
   const [topics, choose] = useState<string[]>([]);
+  const agendaRef = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLInputElement>(null);
   const [items, set] = useState<ReviewItem[] | "failed">();
   const [overlay, update] = useState<CorrectionOverlay>();
@@ -225,6 +226,7 @@ function Review({
             </ol>
             {briefing && overlay && !failed && topics.length > 0 && (
               <Agenda
+                agendaRef={agendaRef}
                 key={JSON.stringify([
                   overlay.scope,
                   overlay.revision,
@@ -278,6 +280,15 @@ function Review({
                   />
                   {m.discussTopic}
                 </label>
+              )}
+              {briefing && overlay && !failed && topics.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => agendaRef.current?.focus()}
+                >
+                  {m.goToAgenda} {number(topics.length)}
+                </button>
               )}
               {!!d.options.length && (
                 <ol aria-label={m.alternatives} className={styles.options}>
@@ -462,6 +473,7 @@ function focusDraft(node: HTMLTextAreaElement | null) {
 }
 
 function Agenda({
+  agendaRef,
   overlay,
   items,
   ids,
@@ -472,6 +484,7 @@ function Agenda({
   onEvidence,
   disabled,
 }: {
+  agendaRef: React.RefObject<HTMLElement | null>;
   overlay: CorrectionOverlay;
   items: ReviewItem[];
   ids: string[];
@@ -521,7 +534,12 @@ function Agenda({
     };
   }, [briefing, ids, overlay, items]);
   return (
-    <section aria-label={m.privateAgenda} className={styles.agenda}>
+    <section
+      ref={agendaRef}
+      tabIndex={-1}
+      aria-label={m.privateAgenda}
+      className={styles.agenda}
+    >
       <h2>
         {m.privateAgenda} <span>{number(ids.length)}</span>
       </h2>
