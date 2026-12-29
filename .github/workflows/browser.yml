@@ -51,7 +51,7 @@ jobs:
       - run: sh tests/browser-suite.sh timeline 3
       - run: sh tests/browser-suite.sh decisions 1
       - run: sh tests/browser-suite.sh directory-activity 3
-      - run: sh tests/browser-suite.sh facet-preview 3
+      - run: sh tests/browser-suite.sh facet-preview 4
       - run: sh tests/browser-suite.sh locale 4
       - run: sh tests/browser-suite.sh acceptance 2
       - run: git diff --exit-code --quiet HEAD -- contracts fixtures apps/dashboard/qa/baselines
