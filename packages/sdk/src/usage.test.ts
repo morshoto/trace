@@ -145,3 +145,44 @@ test("adjacent mirrored last-usage rows keep one sample per observation", () => 
   });
   expect(usage?.samples).toHaveLength(2);
 });
+
+test("an unchanged snapshot preserves a pending mirror in any channel order", () => {
+  const values = {
+    input_tokens: 4,
+    cached_input_tokens: 1,
+    output_tokens: 2,
+    total_tokens: 6,
+  };
+  const snapshot = {
+    type: "event_msg",
+    timestamp: 1,
+    payload: {
+      type: "token_count",
+      turn_id: "t",
+      info: { total_token_usage: values },
+    },
+  };
+  const delta = {
+    type: "token_usage_record",
+    timestamp: 1,
+    payload: { turn_id: "t", usage: values },
+  };
+  for (const rows of [
+    [snapshot, snapshot, delta],
+    [snapshot, delta, snapshot],
+    [delta, snapshot, snapshot],
+  ]) {
+    const usage = inspect([header, ...rows]).log?.usage;
+    expect(usage).toMatchObject({
+      input: 4,
+      cachedInput: 1,
+      output: 2,
+      total: 6,
+    });
+    expect(usage?.samples).toHaveLength(1);
+  }
+  const next = { ...delta, payload: { ...delta.payload, turn_id: "other" } };
+  expect(inspect([header, snapshot, snapshot, next]).log?.usage?.output).toBe(
+    4,
+  );
+});
