@@ -106,3 +106,112 @@ test("structured custom tool results retain call identity", () => {
     output: "a\nb",
   });
 });
+
+function version(cli_version: string) {
+  return { ...header, payload: { ...header.payload, cli_version } };
+}
+
+test("exact segment replay keeps first coordinates and distinct utterances", () => {
+  const start = version("0.169.1");
+  const resume = { ...start, revision: 2 };
+  const step = { ...b, timestamp: 3 };
+  const result = run(start, b, b, resume, step, resume, step);
+  expect(result.session.revision).toBe(2);
+  expect(result.session.events.map((e) => e.source)).toEqual([
+    { segment: 1, line: 2 },
+    { segment: 1, line: 3 },
+    { segment: 2, line: 5 },
+  ]);
+  expect(result.activity.events.map((e) => e.time)).toEqual([null, null, 3]);
+  expect(run(start, a, b, start, a, b).session.events).toHaveLength(2);
+  const raw = [start, a, resume, a, resume, b]
+    .map((r) => JSON.stringify(r))
+    .join("\n");
+  expect(reader.read(raw)).toEqual({ ok: false, error: "conflict" });
+});
+
+test("stable event IDs collapse copies but reject divergence", () => {
+  const first = { ...a, id: "ev1" };
+  const second = { ...a, id: "ev2" };
+  const events = run(header, first, header, first, second).session.events;
+  expect(events.map((e) => e.source.providerId)).toEqual(["ev1", "ev2"]);
+  expect(
+    reader.read(
+      [header, first, { ...b, id: "ev1" }]
+        .map((r) => JSON.stringify(r))
+        .join("\n"),
+    ),
+  ).toEqual({ ok: false, error: "conflict" });
+});
+
+test.each([
+  "function_call",
+  "custom_tool_call",
+])("links %s without copying arguments", (type) => {
+  const call = {
+    type: "response_item",
+    payload: { type, call_id: "check", name: "verify", arguments: "OMIT" },
+  };
+  const output = {
+    type: "response_item",
+    payload: {
+      type: type + "_output",
+      call_id: "check",
+      output: "user_message",
+    },
+  };
+  const result = run(version("synthetic-2"), call, header, output);
+  const [request, response] = result.session.events;
+  expect(request).toMatchObject({
+    kind: "tool",
+    speaker: "tool",
+    callId: "check",
+    output: "verify",
+  });
+  expect(response).toMatchObject({
+    kind: "tool",
+    speaker: "tool",
+    callId: "check",
+    parent: request.id,
+    output: "user_message",
+  });
+  expect(result.details).toEqual([
+    { id: request.id, tool: { kind: "call", callId: "check" } },
+    { id: response.id, tool: { kind: "result", callId: "check" } },
+  ]);
+  expect(JSON.stringify(result)).not.toContain("OMIT");
+});
+
+test("unknown versions, compaction and ambiguous child markers stay uncredited", () => {
+  expect(
+    run(version("future"), a, b).session.events.map((e) => e.kind),
+  ).toEqual(["gap", "gap"]);
+  const result = run(
+    header,
+    { ...b, payload: { ...b.payload, isMeta: true } },
+    { type: "compacted" },
+    { ...header, payload: { ...header.payload, source: "subagent" } },
+    b,
+  );
+  expect(result.session.events).toMatchObject([
+    { speaker: "context" },
+    { kind: "gap", reason: "compacted" },
+    { speaker: "context" },
+  ]);
+  expect(result.warnings).toEqual(["partial"]);
+});
+
+test("cumulative snapshots retain observed zero", () => {
+  const usage = (total_tokens: number) => ({
+    type: "event_msg",
+    payload: {
+      type: "token_count",
+      info: { total_token_usage: { total_tokens } },
+    },
+  });
+  const result = run(header, a, usage(0), usage(0), a, usage(9));
+  expect(result.session.events).toMatchObject([
+    { usage: { scope: "cumulative", tokens: 0 } },
+    { usage: { scope: "cumulative", tokens: 9 } },
+  ]);
+});
