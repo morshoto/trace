@@ -10,7 +10,7 @@ function log(...rows: object[]): sdk.ReplayV3 {
     usage: null,
     executions: null,
     events: rows.map((r, i) => ({
-      event: "e" + i,
+      event: `e${i}`,
       item: 0,
       order: i,
       time: null,
@@ -118,7 +118,8 @@ test("later corrections supersede an explicit choice without overwriting it", ()
     ["e1", "choice", 0],
     ["e2", "statement", null],
   ]);
-  expect(sdk.resolveExcerpt(sample, d.rationale!).text).toBe(
+  if (!d.rationale) throw Error("Missing rationale");
+  expect(sdk.resolveExcerpt(sample, d.rationale).text).toBe(
     "memory is limited.",
   );
   expect(sdk.readDecisions(sample, structuredClone([d]))).toEqual([d]);

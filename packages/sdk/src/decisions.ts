@@ -72,6 +72,7 @@ function classify(text: string, offered: string, choice: boolean): State {
     return "adoption";
   if (choice && /^(Defer|Postpone|保留します|延期します)$/u.test(text))
     return "deferral";
+  if (choice) return "proposal";
   if (
     /\b(if|unless|not|but|never|maybe|would|might|assuming)\b|[?？\n]/iu.test(
       text,
@@ -83,7 +84,7 @@ function classify(text: string, offered: string, choice: boolean): State {
   const accepted = /^I accept the proposed ([\w -]+)\.?$/i.exec(text);
   if (
     accepted &&
-    offered.toLowerCase().endsWith(" " + accepted[1].toLowerCase() + ".")
+    offered.toLowerCase().endsWith(` ${accepted[1].toLowerCase()}.`)
   )
     return "adoption";
   if (
@@ -155,65 +156,74 @@ function observed(e: LogEvent) {
 export function analyzeDecisions(input: ReplayV3): Decision[] {
   const log = readReplay(input.key, input);
   const out: Decision[] = [];
-  const answers = new Map(matchReplies(log).map((a) => [a.question, a]));
-  const targets = new Map<string, Target | null>();
-  const owners = new Map<Reply, { target: Target; answer: Answer }>();
-  const grouped = new Set<string>();
-  for (const [i, e] of log.events.entries()) {
-    if (e.kind === "question" && observed(e)) {
-      const answer = answers.get(e)!;
-      const target = { decision: proposal(log.key, e), offered: e.text };
-      target.decision.status = answer.status;
-      const token = identity(e);
-      targets.set(token, targets.has(token) ? null : target);
-      if (answer.reply) owners.set(answer.reply, { target, answer });
-    }
-    if (log.events[i - 1]?.event === e.event) grouped.add(e.event);
+  const answers = matchReplies(log);
+  const targets = new Map<string, { target: Target; answer: Answer } | null>();
+  const questions = new Map<Answer["question"], Target>();
+  for (const answer of answers) {
+    const q = answer.question;
+    if (!observed(q)) continue;
+    const target = { decision: proposal(log.key, q), offered: q.text };
+    target.decision.status = answer.status;
+    questions.set(q, target);
+    const token = identity(q);
+    // Multiple identical requests cannot share one attributable reply.
+    targets.set(token, targets.has(token) ? null : { target, answer });
   }
-  let current: Target | undefined;
-  for (const e of log.events) {
+
+  // Statements may follow one open proposal, never a guessed alternative.
+  // null means competing proposals, undefined means no open proposal.
+  let current: Target | null | undefined;
+  for (const [i, e] of log.events.entries()) {
     if (e.kind === "progress" || e.kind === "tool") continue;
-    if (e.kind === "question" && observed(e)) {
-      const answer = answers.get(e)!;
-      const decision =
-        targets.get(identity(e))?.decision ?? proposal(log.key, e);
-      decision.status = answer.status;
-      out.push(decision);
+    if (e.kind === "question") {
+      const target = questions.get(e);
+      if (target) out.push(target.decision);
       current = undefined;
-    } else if (e.kind === "reply") {
+      continue;
+    }
+    if (e.kind === "reply") {
       current = undefined;
-      if (!observed(e) || e.role !== "developer") continue;
-      const owner = owners.get(e);
-      const target = owner?.target ?? targets.get(identity(e));
-      if (!target || target.decision.proposal.event === e.event) continue;
+      const link = targets.get(identity(e));
       if (
-        owner &&
-        (owner.answer.status === "choice" ||
-          owner.answer.status === "free-text")
-      ) {
-        record(target, e, owner.answer.status, owner.answer.selected);
-        if (!grouped.has(e.event)) current = target;
-      } else if (
-        target.decision.status === "ambiguous" &&
-        out.includes(target.decision)
+        !link ||
+        !observed(e) ||
+        e.role !== "developer" ||
+        link.answer.question.order >= e.order
       )
+        continue;
+      const { answer, target } = link;
+      if (answer.status === "ambiguous") {
         record(target, e, "ambiguous", null);
-    } else if (
+      } else if (answer.reply === e && answer.status !== "pending") {
+        record(target, e, answer.status, answer.selected);
+        if (
+          log.events[i - 1]?.event !== e.event &&
+          log.events[i + 1]?.event !== e.event
+        )
+          current = target;
+      }
+      continue;
+    }
+    if (
       e.role === "assistant" &&
       observed(e) &&
       /^(?:I propose |I recommend |We should |提案します[。:]|提案：)/u.test(
         e.text,
       )
     ) {
-      current = { decision: proposal(log.key, e), offered: e.text };
-      out.push(current.decision);
-    } else if (
-      !(
-        e.role === "developer" &&
-        observed(e) &&
-        current &&
-        record(current, e, "statement", null)
-      )
+      const decision = proposal(log.key, e);
+      out.push(decision);
+      current =
+        current === undefined || current?.decision.responses.length
+          ? { decision, offered: e.text }
+          : null;
+      continue;
+    }
+    if (
+      !current ||
+      e.role !== "developer" ||
+      !observed(e) ||
+      !record(current, e, "statement", null)
     )
       current = undefined;
   }
