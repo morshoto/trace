@@ -23,6 +23,11 @@ test("the four redraw paths alternate evenly without pooling measurements", () =
   for (const path of names) {
     assert.deepEqual(summary[path], {
       n: 20,
+      ...(path === "reuse"
+        ? { targetMs: 5000, misses: 0 }
+        : path === "weights"
+          ? { targetMs: 100, misses: 0 }
+          : {}),
       failures: 0,
       min: 1,
       median: 10.5,
@@ -32,6 +37,18 @@ test("the four redraw paths alternate evenly without pooling measurements", () =
     });
   }
   assert.deepEqual(rows, before);
+  // A single slow trial sits beyond nearest-rank p95. Count it explicitly.
+  for (const [path, target] of [
+    ["weights", 100],
+    ["reuse", 5000],
+  ]) {
+    const edge = structuredClone(rows);
+    const trials = edge.filter((r) => r.path === path);
+    trials[0].ms = target;
+    trials[1].ms = target + 1;
+    assert.equal(report(edge)[path].misses, 1);
+    assert.equal(report(edge)[path].p95, target);
+  }
 });
 
 test("a wrong cache path, failed result or missing timing invalidates that distribution", () => {
