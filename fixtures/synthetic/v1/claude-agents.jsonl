@@ -1,0 +1,6 @@
+{"type":"summary","sessionId":"claude-agents","version":"synthetic-1"}
+{"type":"assistant","sessionId":"claude-agents","uuid":"u0","parentUuid":null,"version":"synthetic-1","message":{"role":"assistant","content":"We could delegate a review."}}
+{"type":"user","sessionId":"claude-agents","uuid":"u1","parentUuid":"u0","version":"synthetic-1","message":{"role":"user","content":"I chose to delegate a review."}}
+{"type":"assistant","sessionId":"claude-agents","uuid":"u2","parentUuid":"u1","version":"synthetic-1","message":{"role":"assistant","content":"Recorded step 2"}}
+{"type":"user","sessionId":"claude-agents","uuid":"u3","parentUuid":"u2","agentId":"child","version":"synthetic-1","message":{"role":"user","content":"I chose to delegate a review."}}
+{"type":"assistant","sessionId":"claude-agents","uuid":"u4","parentUuid":"u3","agentId":"child","version":"synthetic-1","message":{"role":"assistant","content":"Recorded step 4"}}

@@ -1,0 +1,2 @@
+{"type":"summary","sessionId":"claude-insufficient","version":"synthetic-1"}
+{"type":"assistant","sessionId":"claude-insufficient","uuid":"u0","parentUuid":null,"version":"synthetic-1","message":{"role":"assistant","content":"We could test the boundary."}}

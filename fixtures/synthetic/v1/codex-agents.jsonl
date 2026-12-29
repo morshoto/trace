@@ -1,0 +1,6 @@
+{"type":"session_meta","payload":{"id":"codex-agents","cli_version":"synthetic-1"}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"We could delegate a review."}}
+{"type":"event_msg","payload":{"type":"user_message","message":"I chose to delegate a review."}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"Recorded step 2"}}
+{"type":"event_msg","payload":{"type":"user_message","message":"I chose to delegate a review."},"agentId":"child"}
+{"type":"event_msg","payload":{"type":"agent_message","message":"Recorded step 4"},"agentId":"child"}

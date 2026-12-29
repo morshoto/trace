@@ -1,0 +1,4 @@
+{"type":"summary","sessionId":"claude-sensitive","version":"synthetic-1"}
+{"type":"assistant","sessionId":"claude-sensitive","uuid":"u0","parentUuid":null,"version":"synthetic-1","message":{"role":"assistant","content":"We could mask FAKE_PRIVATE_A."}}
+{"type":"user","sessionId":"claude-sensitive","uuid":"u1","parentUuid":"u0","version":"synthetic-1","message":{"role":"user","content":"I chose to mask FAKE_PRIVATE_A."}}
+{"type":"assistant","sessionId":"claude-sensitive","uuid":"u2","parentUuid":"u1","version":"synthetic-1","message":{"role":"assistant","content":"Recorded step 2"}}
