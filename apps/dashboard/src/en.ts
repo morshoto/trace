@@ -13,6 +13,16 @@ export const en = {
   localChanges: "Local changes",
   editNote:
     "Only the local rationale changes. The original evidence stays intact.",
+  sourceProposal: "Original proposal",
+  sourceOption: "Original option",
+  sourceResponse: "Original response",
+  sourceReason: "Original rationale",
+  sourceRisk: "Original risk",
+  sourceCheck: "Original check",
+  sourceReport: "Original report",
+  toDecision: "Back to decision",
+  originalMissing:
+    "Original evidence is unavailable. Return to the decision and reload the session.",
   reviewSelected: "Selected",
   review: "Decision Review",
   reviewBack: "Back to session",
