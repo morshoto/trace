@@ -7,3 +7,4 @@ for workflow in ci codeql assign security; do
   done
 done
 grep -q 'pnpm build' .github/workflows/ci.yml
+grep -Fq 'category: /language:javascript-typescript' .github/workflows/codeql.yml
