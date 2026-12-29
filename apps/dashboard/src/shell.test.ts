@@ -15,6 +15,7 @@ test("route registry resolves every page barrel, including fallback", async () =
   const { pages } = await import("./pages/index.js");
   expect(Object.keys(pages).sort()).toEqual([
     "explorer",
+    "growth",
     "missing",
     "overview",
     "review",
@@ -24,6 +25,7 @@ test("route registry resolves every page barrel, including fallback", async () =
   for (const [hash, name] of [
     ["#overview", "Overview"],
     ["#explorer", "SessionExplorer"],
+    ["#growth", "Growth"],
     ["#session", "SessionSample"],
     ["#other", "NotFound"],
   ]) {
