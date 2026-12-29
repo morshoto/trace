@@ -99,3 +99,21 @@ Reproduce with the direct package command locally. A failed assertion,
 missing summary or skip blocks the job. Candidate capture is disabled in
 the wrapper. The job retains only mismatched synthetic header PNGs for
 one day for manual review. Never overwrite references automatically.
+
+## Session Explorer
+
+Open **Session Explorer** below the Overview chart. The offline double uses
+the 14 synthetic chart sessions and searches their IDs. Select a provider,
+keyword and inclusive UTC start dates. Dates outside the range and unknown
+start dates are excluded when filtering by date. Tab through the results
+and press Enter to select a revision. Page changes focus the first result.
+
+The additive SDK search port returns up to 25 session summaries per dashboard
+request. It accepts opaque cursors, reports partial results separately from
+failures and uses the v2 Result envelope. A stale cursor requires starting
+again. The browser keeps search terms and selection in memory. The frozen
+v2 sample client and its fixture selectors stay separate.
+
+Run `sh tests/browser-suite.sh explorer 4` after the regular build.
+The QA bundle alone accepts a synthetic search probe for exercising 1,000
+rows, delayed responses, partial reads, failures and stale cursors.
