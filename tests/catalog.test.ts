@@ -12,3 +12,14 @@ test("dashboard catalog stays local with telemetry disabled", () => {
     expect(command).toContain("STORYBOOK_DISABLE_TELEMETRY=1");
   }
 });
+
+test("the catalog omits usage metadata and update notifications", async () => {
+  const { default: config } = await import(
+    "../apps/dashboard/.storybook/main.js"
+  );
+  expect(config.core).toMatchObject({
+    disableTelemetry: true,
+    disableProjectJson: true,
+    disableWhatsNewNotifications: true,
+  });
+});
