@@ -53,6 +53,7 @@ jobs:
       - run: sh tests/browser-suite.sh png 3
       - run: sh tests/browser-suite.sh studio 3
       - run: sh tests/browser-suite.sh mentoring 3
+      - run: sh tests/browser-suite.sh meeting 4
       - run: sh tests/browser-suite.sh agenda 2
       - run: sh tests/browser-suite.sh decisions 6
       - run: sh tests/browser-suite.sh corrections 2

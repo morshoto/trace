@@ -24,6 +24,7 @@
     "goals": "node --test qa/goals.mjs",
     "png": "node --test qa/png.mjs",
     "studio": "node --test qa/studio.mjs",
+    "meeting": "node --test qa/meeting.mjs",
     "mentoring": "node --test qa/mentoring.mjs",
     "agenda": "node --test qa/agenda.mjs",
     "decisions": "node --test qa/decisions.mjs qa/title-parity.mjs",
