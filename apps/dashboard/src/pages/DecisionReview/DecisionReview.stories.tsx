@@ -4,7 +4,8 @@ import { decisionsExample } from "../../../qa/decision-example.js";
 import { DecisionReview } from "./index.js";
 
 import type { CorrectionOverlay } from "@trace-internal/sdk";
-import type { SaveCorrection } from "../../review.js";
+import { useMemo } from "react";
+import type { LoadReview, SaveCorrection } from "../../review.js";
 const value = decisionsExample();
 const text = "Keep the afternoon free. 午後の予定を確認";
 const entry = { decisionId: value.items[0].id, text };
@@ -25,26 +26,47 @@ const snapshot = (revision: number) => async () => ({
   ok: true as const,
   value: { ...value, overlay: changes(revision) },
 });
-const save: SaveCorrection = async (key, edit) => {
-  const change =
-    edit.op === "replace"
-      ? { text: edit.text }
-      : edit.op === "exclude"
-        ? { excluded: true }
-        : null;
-  return {
-    ok: true,
-    value: {
-      key,
-      scope: edit.scope,
-      revision: edit.expectedRevision + 1,
-      entries: change ? [{ decisionId: edit.decisionId, ...change }] : [],
-    },
+function previewSave(load: LoadReview): SaveCorrection {
+  type Entry = CorrectionOverlay["entries"][number];
+  const history = new Map<string, Entry[]>();
+  let initialized = false;
+  return async (key, edit) => {
+    if (!initialized) {
+      const initial = await load(key);
+      if (initial.ok)
+        for (const e of initial.value.overlay?.entries ?? []) {
+          const stack: Entry[] = [];
+          if (e.text) stack.push({ decisionId: e.decisionId, text: e.text });
+          if (e.excluded) stack.push(e);
+          history.set(e.decisionId, stack);
+        }
+      initialized = true;
+    }
+    const id = edit.decisionId;
+    const stack = history.get(id) ?? [];
+    if (edit.op === "undo") stack.pop();
+    else if (edit.op === "exclude")
+      stack.push({ ...stack.at(-1), decisionId: id, excluded: true });
+    else stack.push({ decisionId: id, text: edit.text });
+    history.set(id, stack);
+    return {
+      ok: true,
+      value: {
+        key,
+        scope: edit.scope,
+        revision: edit.expectedRevision + 1,
+        entries: [...history.values()].flatMap((s) => s.slice(-1)),
+      },
+    };
   };
-};
+}
 const meta = {
   title: "Pages/DecisionReview",
   component: DecisionReview,
+  render: function ReviewCanvas(args) {
+    const preview = useMemo(() => previewSave(args.load), [args.load]);
+    return <DecisionReview {...args} save={args.save ?? preview} />;
+  },
   tags: ["autodocs"],
   parameters: {
     route: "review",
@@ -59,7 +81,6 @@ const meta = {
   args: {
     sessionKey: value.key,
     load: snapshot(0),
-    save,
     back: fn(),
   },
   argTypes: {
@@ -142,9 +163,9 @@ export const UndoExclusion: Story = {
         name: /Undo last change|直前の変更を元に戻す/,
       }),
     );
-    await expect(canvas.getByText(text)).toBeVisible();
     await expect(
-      canvas.getByRole("button", { name: /Edit rationale|理由を編集/ }),
+      await canvas.findByRole("button", { name: /Edit rationale|理由を編集/ }),
     ).toHaveFocus();
+    await expect(canvas.getByText(text)).toBeVisible();
   },
 };
