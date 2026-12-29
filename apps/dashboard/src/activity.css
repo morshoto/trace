@@ -141,3 +141,25 @@
     border-bottom: var(--border);
   }
 }
+.indexed .filters {
+  align-items: end;
+}
+.indexed .filters button {
+  font-size: 0.875rem;
+  min-height: 2.75rem;
+}
+.indexed .totals {
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+}
+.indexed .totals dd {
+  font-size: clamp(1.25rem, 3vw, 1.7rem);
+}
+.indexed .plot {
+  overflow: auto;
+}
+@media (max-width: 42rem) {
+  .indexed .plot {
+    max-height: 26rem;
+    overflow: auto;
+  }
+}

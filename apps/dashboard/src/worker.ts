@@ -1,11 +1,31 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { createSessionBrowser } from "@trace-internal/sdk";
-import { dispatch, type Request } from "./bridge.js";
+import {
+  createSessionBrowser,
+  readIndexedSessions,
+  sessionStats,
+  validStatsFilters,
+} from "@trace-internal/sdk";
+import { dispatch, type Request, type LocalClient } from "./bridge.js";
 
 const port = parentPort;
 if (!port) throw Error("Worker only");
 const browser = createSessionBrowser(workerData.cache, workerData.root);
+const stats: LocalClient["stats"] = async (filters) => {
+  if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
+  // Keep statistics on the worker's pinned snapshot, including during a resync.
+  const before = await browser.search({ limit: 1 });
+  if (!before.ok) return before;
+  const value = sessionStats(
+    readIndexedSessions(workerData.cache, workerData.root),
+    filters,
+  );
+  const after = await browser.search({ limit: 1 });
+  return after.ok ? { ok: true, value } : after;
+};
 port.on("message", async ({ id, input }: { id: number; input: Request }) => {
-  port.postMessage({ id, result: await dispatch(browser, input) });
+  port.postMessage({
+    id,
+    result: await dispatch({ ...browser, stats }, input),
+  });
 });
 port.postMessage({ ready: true });

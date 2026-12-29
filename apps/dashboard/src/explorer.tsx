@@ -27,11 +27,16 @@ function date(time: number | null) {
 export function Explorer({
   search,
   detail,
+  initialFilters,
 }: {
   search: SessionSearch;
   detail?: Detail;
+  initialFilters?: Filters;
 }) {
-  const [request, setRequest] = useState(initial);
+  const [request, setRequest] = useState<Request>(() => ({
+    ...initial,
+    filters: initialFilters ?? {},
+  }));
   const { filters, pages } = request;
   const [result, show] = useState<SessionPage | "loading" | "failed" | "stale">(
     "loading",
@@ -103,6 +108,9 @@ export function Explorer({
     );
   return (
     <section ref={section} className="explorer" aria-label="Search sessions">
+      {filters.dateMode === "activity" && (
+        <p className="context">Dates match any event in the session.</p>
+      )}
       <div className="filters">
         <label>
           Keyword
