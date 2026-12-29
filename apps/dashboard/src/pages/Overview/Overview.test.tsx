@@ -165,48 +165,109 @@ test("language changes preserve UTC selection and the chart", async () => {
   expect(screen.getByRole("status").textContent).toContain("12 件");
 });
 
-const range = {provider:"codex",from:"2026-01-01",to:"2026-01-31"} as const;
-const key={provider:"codex",id:"sample-1234567890-revision",revision:4} as const;
-const activity={
- sessions:1,events:3,unknownDates:0,tokens:null,observedSessions:0,daily:[],
- executionCoverage:"partial",
- workspace:{version:3,timezone:"UTC",fromDate:range.from,toDate:range.to,
- directories:[{key:"folder",label:"作業",output:0,coverage:"partial",sessions:[key]}],
- hours:[0,23].map(hour=>({hour,directory:"folder",count:hour?2:1,sessions:[key]}))},
- recent:[{...key,startedAt:0,lastActivity:1,count:3,label:"Review",labelSource:"derived",directory:{key:"folder",label:"作業"}}]
+const range = {
+  provider: "codex",
+  from: "2026-01-01",
+  to: "2026-01-31",
+} as const;
+const key = {
+  provider: "codex",
+  id: "sample-1234567890-revision",
+  revision: 4,
+} as const;
+const activity = {
+  sessions: 1,
+  events: 3,
+  unknownDates: 0,
+  tokens: null,
+  observedSessions: 0,
+  daily: [],
+  executionCoverage: "partial",
+  workspace: {
+    version: 3,
+    timezone: "UTC",
+    fromDate: range.from,
+    toDate: range.to,
+    directories: [
+      {
+        key: "folder",
+        label: "作業",
+        output: 0,
+        coverage: "partial",
+        sessions: [key],
+      },
+    ],
+    hours: [0, 23].map((hour) => ({
+      hour,
+      directory: "folder",
+      count: hour ? 2 : 1,
+      sessions: [key],
+    })),
+  },
+  recent: [
+    {
+      ...key,
+      startedAt: 0,
+      lastActivity: 1,
+      count: 3,
+      label: "Review",
+      labelSource: "derived",
+      directory: { key: "folder", label: "作業" },
+    },
+  ],
 };
-function show(value:unknown) {
- const open = vi.fn(),detail=vi.fn().mockResolvedValue({ok:false,error:"missing"});
- const stats=vi.fn().mockResolvedValue({ok:true,value});
- render(<Overview local indexed={{stats,filters:range,change:vi.fn(),open,detail}}/>);
- return {stats,open,detail};
+function show(value: unknown) {
+  const open = vi.fn(),
+    detail = vi.fn().mockResolvedValue({ ok: false, error: "missing" });
+  const stats = vi.fn().mockResolvedValue({ ok: true, value });
+  render(
+    <Overview
+      local
+      indexed={{ stats, filters: range, change: vi.fn(), open, detail }}
+    />,
+  );
+  return { stats, open, detail };
 }
-test("keyboard drills through UTC boundary hours and a directory with the same range",async()=>{
- const user=userEvent.setup();
- const {stats,open,detail}=show(activity);
- const start=await screen.findByRole("button",{name:/00:00 UTC.*1 execution.*作業/});
- expect(stats).toHaveBeenCalledWith({...range,facets:true});
- start.focus();
- await user.keyboard("{Enter}");
- expect(open).toHaveBeenCalledWith({...range,hour:0});
- await user.click(screen.getByRole("button",{name:/23:00 UTC.*2 executions.*作業/}));
- expect(open).toHaveBeenCalledWith({...range,hour:23});
- await user.click(screen.getByRole("button",{name:/作業.*0.*Partial/}));
- expect(open).toHaveBeenCalledWith({...range,directory:"folder"});
- await user.click(screen.getByRole("button",{name:/Review.*Derived/}));
- expect(detail).toHaveBeenCalledWith(key);
+test("keyboard drills through UTC boundary hours and a directory with the same range", async () => {
+  const user = userEvent.setup();
+  const { stats, open, detail } = show(activity);
+  const start = await screen.findByRole("button", {
+    name: /00:00 UTC.*1 execution.*作業/,
+  });
+  expect(stats).toHaveBeenCalledWith({ ...range, facets: true });
+  start.focus();
+  await user.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledWith({ ...range, hour: 0 });
+  await user.click(
+    screen.getByRole("button", { name: /23:00 UTC.*2 executions.*作業/ }),
+  );
+  expect(open).toHaveBeenCalledWith({ ...range, hour: 23 });
+  await user.click(screen.getByRole("button", { name: /作業.*0.*Partial/ }));
+  expect(open).toHaveBeenCalledWith({ ...range, directory: "folder" });
+  await user.click(screen.getByRole("button", { name: /Review.*Derived/ }));
+  expect(detail).toHaveBeenCalledWith(key);
 });
-test("partial and unknown output remain distinct with many directories",async()=>{
- const directories=Array.from({length:20},(_,i)=>({key:"d"+i,label:"work "+i,coverage:i?"partial":"unknown",output:i?1000:null,sessions:[]}));
- show({...activity,executionCoverage:"unknown",workspace:{...activity.workspace,directories,hours:[]}});
- expect(await screen.findByText("19,000 · Partial")).toBeTruthy();
- expect(screen.getByRole("button",{name:/work 0.*Unknown/})).toBeTruthy();
- expect(screen.getByRole("button",{name:/work 19.*1,000/})).toBeTruthy();
- expect(screen.queryByRole("button",{name:/00:00 UTC/})).toBeNull();
- expect(screen.getByText("Execution counts unavailable.")).toBeTruthy();
+test("partial and unknown output remain distinct with many directories", async () => {
+  const directories = Array.from({ length: 20 }, (_, i) => ({
+    key: "d" + i,
+    label: "work " + i,
+    coverage: i ? "partial" : "unknown",
+    output: i ? 1000 : null,
+    sessions: [],
+  }));
+  show({
+    ...activity,
+    executionCoverage: "unknown",
+    workspace: { ...activity.workspace, directories, hours: [] },
+  });
+  expect(await screen.findByText("19,000 · Partial")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /work 0.*Unknown/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /work 19.*1,000/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /00:00 UTC/ })).toBeNull();
+  expect(screen.getByText("Execution counts unavailable.")).toBeTruthy();
 });
-test("rejects a workspace for a different range",async()=>{
- show({...activity,workspace:{...activity.workspace,fromDate:null}});
- expect(await screen.findByRole("alert")).toBeTruthy();
- expect(screen.queryByText("Review")).toBeNull();
+test("rejects a workspace for a different range", async () => {
+  show({ ...activity, workspace: { ...activity.workspace, fromDate: null } });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Review")).toBeNull();
 });

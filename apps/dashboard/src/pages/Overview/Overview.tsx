@@ -19,7 +19,7 @@ type Indexed = {
   detail: LocalClient["detail"];
   filters: StatsFilters;
   change: (filters: StatsFilters) => void;
-  open: (next: StatsFilters) => void;
+  open: (next: StatsFilters & { hour?: number; directory?: string }) => void;
 };
 export type OverviewProps = {
   indexed?: Indexed;
@@ -74,9 +74,18 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
   useEffect(() => {
     if (invalid) return;
     let current = true;
-    stats(filters)
+    stats({ ...filters, facets: true })
       .then((r) => {
-        if (current) setResult(r.ok ? r.value : "failed");
+        if (!current) return;
+        const scope = r.ok && r.value.workspace;
+        if (
+          scope &&
+          (scope.fromDate !== (filters.from ?? null) ||
+            scope.toDate !== (filters.to ?? null) ||
+            scope.timezone !== "UTC")
+        )
+          return setResult("failed");
+        setResult(r.ok ? r.value : "failed");
       })
       .catch(() => {
         if (current) setResult("failed");
@@ -150,6 +159,13 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           />
           {result.sessions ? (
             <>
+              {result.workspace && (
+                <DirectoryActivity
+                  data={result.workspace}
+                  coverage={result.executionCoverage}
+                  open={(facet) => open({ ...filters, ...facet })}
+                />
+              )}
               <div className="preview-title">
                 <h2>{m.recent}</h2>
                 <button type="button" onClick={() => open(filters)}>
@@ -163,10 +179,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
                       type="button"
                       onClick={() => {
                         restore.current = { index, top: window.scrollY };
-                        select(row);
+                        select({
+                          provider: row.provider,
+                          id: row.id,
+                          revision: row.revision,
+                        });
                       }}
                     >
-                      <strong>{row.id}</strong>
+                      <RecentTitle row={row} />
                       <span>
                         {row.provider === "codex" ? "Codex" : "Claude Code"}
                       </span>
@@ -193,5 +213,195 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
         </>
       )}
     </section>
+  );
+}
+
+function RecentTitle({ row }: { row: SessionStats["recent"][number] }) {
+  const { m } = useLocale();
+  const chars = Array.from(row.id);
+  const short =
+    chars.length > 20
+      ? chars.slice(0, 10).join("") + "…" + chars.slice(-6).join("")
+      : row.id;
+  const label = row.labelSource !== "id" && row.label;
+  return (
+    <div className={styles.title}>
+      <strong>{label || short}</strong>
+      {row.labelSource === "derived" && <span>{m.derived}</span>}
+      {row.directory && (
+        <span>
+          {row.directory.key === "unknown" ? m.unknown : row.directory.label}
+        </span>
+      )}
+      <span>
+        {label && short + " · "}
+        {m.revision} {row.revision}
+      </span>
+    </div>
+  );
+}
+type Workspace = NonNullable<SessionStats["workspace"]>;
+function DirectoryActivity({
+  data,
+  coverage,
+  open,
+}: {
+  data: Workspace;
+  coverage: SessionStats["executionCoverage"];
+  open: (facet: { hour: number } | { directory: string }) => void;
+}) {
+  const { m, date, number } = useLocale();
+  const dirs = data.directories.map((d, i) => ({
+    ...d,
+    name: d.key === "unknown" ? m.unknown : d.label,
+    color:
+      "light-dark(hsl(" +
+      ((161 + i * 137.508) % 360) +
+      " 56% 35%), hsl(" +
+      ((161 + i * 137.508) % 360) +
+      " 60% 69%))",
+  }));
+  const byKey = new Map(dirs.map((d) => [d.key, d]));
+  const groups = Array.from({ length: 24 }, (_, hour) => {
+    const parts = data.hours
+      .filter((h) => h.hour === hour && h.count > 0)
+      .map((h) => ({ ...h, dir: byKey.get(h.directory)! }));
+    return { hour, parts, total: parts.reduce((n, p) => n + p.count, 0) };
+  }).filter((h) => h.total > 0);
+  const peak = Math.max(...groups.map((g) => g.total), 1);
+  const total = groups.reduce((n, g) => n + g.total, 0);
+  const output = dirs.reduce((n, d) => n + (d.output ?? 0), 0);
+  const status = (s: typeof coverage) =>
+    s === "complete"
+      ? m.completeCoverage
+      : s === "partial"
+        ? m.incomplete
+        : m.unknown;
+  const range =
+    !data.fromDate && !data.toDate
+      ? m.allDates
+      : (data.fromDate ? date(data.fromDate) : m.rangeStart) +
+        " – " +
+        (data.toDate ? date(data.toDate) : m.rangeEnd);
+  const known = dirs.some((d) => d.output !== null);
+  const period = (hour: number) => String(hour).padStart(2, "0") + ":00 UTC";
+  return (
+    <>
+      <p className={styles.scope}>
+        {range} · UTC · {m.chartHelp}
+      </p>
+      <div className={styles.panels}>
+        <section aria-label={m.hourly}>
+          <h2>{m.hourly}</h2>
+          {coverage === "unknown" || !coverage ? (
+            <p>{m.noExecutions}</p>
+          ) : (
+            <>
+              <p>
+                {number(total)} · {status(coverage)}
+              </p>
+              {!groups.length ? (
+                <p>{m.zeroExecutions}</p>
+              ) : (
+                <>
+                  <div className={styles.chart}>
+                    {groups.map(({ hour, parts, total }) => {
+                      const summary = parts
+                        .map((p) => p.dir.name + " " + number(p.count))
+                        .join(", ");
+                      return (
+                        <button
+                          type="button"
+                          key={hour}
+                          onClick={() => open({ hour })}
+                          aria-label={
+                            period(hour) +
+                            ", " +
+                            m.executionLabel(total) +
+                            ", " +
+                            summary
+                          }
+                          title={summary}
+                        >
+                          <span>{period(hour).slice(0, 5)}</span>
+                          <span className={styles.track}>
+                            {parts.map((p) => (
+                              <i
+                                key={p.directory}
+                                style={{
+                                  background: p.dir.color,
+                                  width: (p.count / peak) * 100 + "%",
+                                }}
+                              />
+                            ))}
+                          </span>
+                          <b>{number(total)}</b>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <details>
+                    <summary>{m.breakdown}</summary>
+                    {groups.map(({ hour, parts }) => (
+                      <p key={hour}>
+                        <b>{period(hour)}</b> ·{" "}
+                        {parts
+                          .map((p) => p.dir.name + " " + number(p.count))
+                          .join(", ")}
+                      </p>
+                    ))}
+                  </details>
+                </>
+              )}
+            </>
+          )}
+        </section>
+        <section aria-label={m.outputByFolder}>
+          <h2>{m.outputByFolder}</h2>
+          <p>
+            {known
+              ? number(output) +
+                " · " +
+                (dirs.every((d) => d.coverage === "complete")
+                  ? m.completeCoverage
+                  : m.incomplete)
+              : m.unknown}
+          </p>
+          {output > 0 && (
+            <div className={styles.track}>
+              {dirs.map((d) =>
+                d.output ? (
+                  <i
+                    key={d.key}
+                    style={{
+                      background: d.color,
+                      width: (d.output / output) * 100 + "%",
+                    }}
+                  />
+                ) : null,
+              )}
+            </div>
+          )}
+          <div className={styles.legend}>
+            {dirs.map((d) => (
+              <button
+                type="button"
+                key={d.key}
+                onClick={() => open({ directory: d.key })}
+              >
+                <i style={{ background: d.color }} />
+                <span>{d.name}</span>
+                <b>
+                  {d.output === null
+                    ? m.unknown
+                    : number(d.output) +
+                      (d.coverage === "partial" ? " · " + m.incomplete : "")}
+                </b>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
