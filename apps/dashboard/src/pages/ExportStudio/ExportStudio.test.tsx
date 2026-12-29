@@ -84,6 +84,8 @@ test("no automatic selection or write, inspect the exact masked projection and e
   await user.click(button("Review preview"));
   const preview = await screen.findByRole("region", { name: "Export preview" });
   expect(preview.textContent).toContain("[redacted]");
+  expect((field as HTMLTextAreaElement).value).toBe("[redacted]");
+  expect(first.closest("label")?.textContent).not.toContain("Bearer");
   expect(preview.textContent).not.toMatch(/synthetic|OMIT|harbor/);
   expect(within(preview).getByText("What changed?")).toBeTruthy();
   expect(write).not.toHaveBeenCalled();
