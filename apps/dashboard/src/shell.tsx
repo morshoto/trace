@@ -1,10 +1,15 @@
-import { useLocale } from "./locale.js";
-import { LocaleProvider, LanguagePicker, type Locale } from "./locale.js";
+import {
+  useLocale,
+  LocaleProvider,
+  LanguagePicker,
+  type Locale,
+} from "./locale.js";
 import type { LocalClient } from "./bridge.js";
 import type { StatsFilters } from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
+  useId,
   useState,
   useRef,
   useSyncExternalStore,
@@ -90,6 +95,7 @@ export function PageFrame({ previewLocale, ...props }: FrameProps) {
 }
 function Frame({ current, settings, local, children }: FrameProps) {
   const { m } = useLocale();
+  const pickerId = useId();
   const picker = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(current);
@@ -131,7 +137,7 @@ function Frame({ current, settings, local, children }: FrameProps) {
         </div>
       </header>
       <a
-        href="#trace-language"
+        href={"#" + pickerId}
         className="language-skip"
         onClick={(event) => {
           event.preventDefault();
@@ -150,7 +156,7 @@ function Frame({ current, settings, local, children }: FrameProps) {
         {children}
       </main>
       <footer ref={picker} className="language">
-        <LanguagePicker />
+        <LanguagePicker id={pickerId} />
       </footer>
     </>
   );

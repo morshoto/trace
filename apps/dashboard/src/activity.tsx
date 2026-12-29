@@ -90,7 +90,13 @@ export function ActivityChart({
   stats?: SessionStats;
   open?: (date: string) => void;
 }) {
-  const { m, eventLabel, date: formatDate, coverage } = useLocale();
+  const {
+    m,
+    eventLabel,
+    date: formatDate,
+    coverage,
+    count: display,
+  } = useLocale();
   const [selected, select] = useState("");
   const peak = days.reduce((max, [, n]) => Math.max(max, n), 1);
   const count = days.reduce((sum, d) => sum + d[1], 0);
@@ -107,21 +113,23 @@ export function ActivityChart({
       <dl className="totals">
         <div>
           <dt>{m.sessions}</dt>
-          <dd>{sessions}</dd>
+          <dd>{display(sessions)}</dd>
         </div>
         <div>
           <dt>{stats ? m.events : m.datedEvents}</dt>
-          <dd>{stats?.events ?? count}</dd>
+          <dd>{display(stats?.events ?? count)}</dd>
         </div>
         <div>
           <dt>{m.unknownDate}</dt>
-          <dd>{unknown}</dd>
+          <dd>{display(unknown)}</dd>
         </div>
         {stats && (
           <>
             <div>
               <dt>{m.tokens}</dt>
-              <dd>{stats.tokens ?? m.unknown}</dd>
+              <dd>
+                {stats.tokens === null ? m.unknown : display(stats.tokens)}
+              </dd>
             </div>
             <div>
               <dt>{m.usage}</dt>
@@ -168,7 +176,7 @@ export function ActivityChart({
                         width: n ? "max(2px, " + (n / peak) * 100 + "%)" : "0",
                       }}
                     />
-                    <span className="value">{n}</span>
+                    <span className="value">{display(n)}</span>
                   </>
                 ) : (
                   <>
@@ -176,7 +184,7 @@ export function ActivityChart({
                       className="bar"
                       style={{ height: `${(n / peak) * 75}%` }}
                     >
-                      <span>{n}</span>
+                      <span>{display(n)}</span>
                     </span>
                     <span className="date">{date.slice(-2)}</span>
                   </>
@@ -197,7 +205,7 @@ export function ActivityChart({
                 {days.map(([date, n]) => (
                   <tr key={date}>
                     <th scope="row">{formatDate(date)}</th>
-                    <td>{n}</td>
+                    <td>{display(n)}</td>
                   </tr>
                 ))}
               </tbody>

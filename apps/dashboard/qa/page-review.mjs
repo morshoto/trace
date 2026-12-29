@@ -112,9 +112,8 @@ async function review() {
         async function capture(url, name, ready) {
           await page.goto(url);
           await page.locator(ready).first().waitFor();
-          if (url.startsWith(app))
-            await page.locator(".theme select").selectOption(theme);
           if (url.startsWith(app)) {
+            await page.locator(".theme select").selectOption(theme);
             await page.locator(".language select").selectOption(language);
             await page.evaluate(() => window.scrollTo(0, 0));
           }

@@ -1,5 +1,39 @@
 import type { en } from "./en.js";
+const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  codes: {
+    developer: "開発者",
+    assistant: "アシスタント",
+    context: "コンテキスト",
+    tool: "ツール",
+    unknown: "不明",
+    system: "システム",
+    user: "ユーザー",
+    supported: "対応",
+    view_only: "閲覧のみ",
+    reviewed: "確認済み",
+    version: "バージョン",
+    unsupported: "非対応",
+    unevaluated: "未評価",
+    complete: "完了",
+    cancelled: "キャンセル済み",
+    error: "エラー",
+    failed: "失敗",
+    draft: "下書き",
+    private: "非公開",
+    approved: "承認済み",
+    revoked: "取り消し済み",
+    unknown_date: "日時不明",
+    rerun: "再実行",
+    conflict: "競合",
+  },
+  timelineCount: "件のイベント",
+  eventLabel: (n: number, total = false) =>
+    `${total ? "合計 " : ""}${number(n)} 件`,
+  coverage: (observed: number, count: number) =>
+    `${number(count)} 件中 ${number(observed)} 件`,
+  pageCount: (n: number) => `このページに ${number(n)} 件`,
+
   language: "言語",
   theme: "テーマ",
   dark: "ダーク",
@@ -23,7 +57,7 @@ export const ja = {
   example: "サンプルデータ",
   sessions: "セッション",
   events: "イベント",
-  datedEvents: "日時のあるイベント",
+  datedEvents: "日時あり",
   unknownDate: "日時不明",
   tokens: "トークン",
   unknown: "不明",

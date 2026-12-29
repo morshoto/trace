@@ -50,10 +50,14 @@ async function preview({ route, page: name }, id, width, theme) {
       failed = true;
     });
     page.setDefaultTimeout(10000);
+    const language =
+      id.endsWith("--japanese") || process.argv.includes("--japanese")
+        ? "ja"
+        : "en";
     const query = new URLSearchParams({
       viewMode: "story",
       id,
-      globals: `theme:${theme}`,
+      globals: `theme:${theme};locale:${language}`,
     });
     await page.goto(`${origin}/iframe.html?${query}`);
     await page.locator("#storybook-root main h1").waitFor();
@@ -77,7 +81,6 @@ async function preview({ route, page: name }, id, width, theme) {
         !!getComputedStyle(main).getPropertyValue("--ink").trim()
       );
     });
-    const language = id.endsWith("--japanese") ? "ja" : "en";
     if ((await pageProof(page)).language !== language) throw Error();
     if (!valid || failed || !(await page.evaluate(hasPageBody, route)))
       throw Error();

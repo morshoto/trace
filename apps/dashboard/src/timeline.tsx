@@ -154,7 +154,7 @@ function content(event: ReplayEvent) {
 
 const height = 96;
 function Timeline({ replay }: { replay: Replay }) {
-  const { m, number, value, locale } = useLocale();
+  const { m, number, value } = useLocale();
   function describe(label: string) {
     return label === "gap" || label === "toolCall" || label === "toolResult"
       ? m[label]
@@ -211,7 +211,7 @@ function Timeline({ replay }: { replay: Replay }) {
     <>
       <div className="jump">
         <h3>
-          {number(rows.length)} {locale === "ja" ? "件のイベント" : "events"}
+          {number(rows.length)} {m.timelineCount}
         </h3>
         <form
           onSubmit={(e) => {

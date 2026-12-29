@@ -38,32 +38,6 @@ function preference() {
 export function catalog(translation: Partial<typeof en>) {
   return { ...en, ...translation };
 }
-const values: Record<string, string> = {
-  developer: "開発者",
-  assistant: "アシスタント",
-  context: "コンテキスト",
-  tool: "ツール",
-  unknown: "不明",
-  system: "システム",
-  user: "ユーザー",
-  supported: "対応",
-  view_only: "閲覧のみ",
-  reviewed: "確認済み",
-  version: "バージョン",
-  unsupported: "非対応",
-  unevaluated: "未評価",
-  complete: "完了",
-  cancelled: "キャンセル済み",
-  error: "エラー",
-  failed: "失敗",
-  draft: "下書き",
-  private: "非公開",
-  approved: "承認済み",
-  revoked: "取り消し済み",
-  unknown_date: "日時不明",
-  rerun: "再実行",
-  conflict: "競合",
-};
 function messages(locale: Locale) {
   const japanese = locale === "ja";
   const m = japanese ? catalog(ja) : en;
@@ -80,19 +54,13 @@ function messages(locale: Locale) {
     number: numerals.format,
     date: (iso: string) => (japanese ? calendar.format(new Date(iso)) : iso),
     value: (code: string) =>
-      japanese && Object.hasOwn(values, code) ? values[code] : code,
-    eventLabel: (n: number, total = false) =>
-      japanese
-        ? `${total ? "合計 " : ""}${numerals.format(n)} 件`
-        : `${n} ${total ? "total " : ""}${n === 1 ? "event" : "events"}`,
-    coverage: (observed: number, count: number) =>
-      japanese
-        ? `${numerals.format(count)} 件中 ${numerals.format(observed)} 件`
-        : `${observed} of ${count}`,
-    pageCount: (n: number) =>
-      japanese
-        ? `このページに ${numerals.format(n)} 件`
-        : `${n} ${n === 1 ? "session" : "sessions"} on this page`,
+      Object.hasOwn(m.codes, code)
+        ? m.codes[code as keyof typeof m.codes]
+        : code,
+    eventLabel: m.eventLabel,
+    pageCount: m.pageCount,
+    coverage: m.coverage,
+    count: japanese ? numerals.format : String,
   };
 }
 const bundles = { en: messages("en"), ja: messages("ja") };
@@ -133,13 +101,13 @@ export function LocaleProvider({
     </Context.Provider>
   );
 }
-export function LanguagePicker() {
+export function LanguagePicker({ id }: { id?: string }) {
   const { m, locale, setLocale } = useLocale();
   return (
     <label>
       {m.language}
       <select
-        id="trace-language"
+        id={id}
         value={locale}
         onChange={(e) =>
           setLocale(e.currentTarget.value === "ja" ? "ja" : "en")

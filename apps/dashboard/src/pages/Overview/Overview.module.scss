@@ -73,4 +73,7 @@
   }
 }
 
-.indexed:lang(ja) :global(.totals) dt { text-wrap: balance; line-break: strict; }
+.indexed:lang(ja) :global(.totals) dt {
+  text-wrap: balance;
+  line-break: strict;
+}
