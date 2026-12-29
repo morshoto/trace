@@ -27,6 +27,7 @@ const host = window as Window & {
 const send = host.traceRequest;
 if (send)
   host.traceLocal = {
+    review: (key) => send({ op: "review", key }),
     stats: (filters) => send({ op: "stats", filters }),
     search: (query) => send({ op: "search", query }),
     detail: (key) => send({ op: "detail", key }),

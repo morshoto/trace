@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { useLocale } from "./locale.js";
 import type { Activity, Key, ReplayEvent, Session } from "@trace-internal/sdk";
 import type { Result } from "../../../contracts/v2/client.mjs";
@@ -29,16 +30,22 @@ function matches(key: Key, value: Replay) {
   );
 }
 
+type OpenReview = (key: Key) => void;
+export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 export function SessionDetail({
+  onReview,
   sessionKey,
   detail,
   close,
 }: {
+  onReview?: OpenReview;
   sessionKey: Key;
   detail: Detail;
   close: () => void;
 }) {
   const { m } = useLocale();
+  const review = useContext(ReviewContext);
+  const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -75,6 +82,17 @@ export function SessionDetail({
       <button ref={back} type="button" onClick={close}>
         {m.back}
       </button>
+      {open && typeof state !== "string" && (
+        <button
+          type="button"
+          onClick={() => {
+            const { provider, id, revision } = sessionKey;
+            open({ provider, id, revision });
+          }}
+        >
+          {m.review}
+        </button>
+      )}
       <h2>{sessionKey.id}</h2>
       <p>
         {sessionKey.provider} · {m.revision} {sessionKey.revision}

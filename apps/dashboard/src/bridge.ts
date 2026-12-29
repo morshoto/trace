@@ -1,3 +1,4 @@
+import { sameKey, type LoadReview } from "./review.js";
 import { readReplay } from "@trace-internal/sdk";
 import type {
   Key,
@@ -12,6 +13,7 @@ import { privateDetail } from "../../../contracts/v2/detail.mjs";
 
 type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 type SessionBrowser = {
+  review?: LoadReview;
   stats?: LocalClient["stats"];
   search: SessionSearch;
   inspect: (key: Key) => Promise<Result<Replay>>;
@@ -38,18 +40,21 @@ const request = z.discriminatedUnion("op", [
     op: z.literal("stats"),
     filters: query.pick({ provider: true, from: true, to: true }),
   }),
+  z.strictObject({ op: z.literal("review"), key }),
   z.strictObject({ op: z.literal("list"), cursor }),
   z.strictObject({ op: z.literal("detail"), key }),
   z.strictObject({ op: z.literal("search"), query }),
 ]);
 export type Request = z.infer<typeof request>;
 export type LocalClient = {
+  review?: LoadReview;
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
   stats: (filters: StatsFilters) => Promise<Result<SessionStats>>;
 };
 
 export interface Send {
+  (request: Extract<Request, { op: "review" }>): ReturnType<LoadReview>;
   (
     request: Extract<Request, { op: "stats" }>,
   ): ReturnType<LocalClient["stats"]>;
@@ -66,6 +71,13 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const parsed = request.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid" } as const;
     const q = parsed.data;
+    if (q.op === "review") {
+      if (!browser.review) return { ok: false, error: "invalid" } as const;
+      const result = await browser.review(q.key);
+      if (result.ok && !sameKey(q.key, result.value.key))
+        return { ok: false, error: "conflict" } as const;
+      return result;
+    }
     if (q.op === "stats")
       return browser.stats
         ? await browser.stats(q.filters)

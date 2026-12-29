@@ -1,3 +1,4 @@
+import { DecisionReview } from "./DecisionReview/index.js";
 import { Overview } from "./Overview/index.js";
 import { SessionExplorer } from "./SessionExplorer/index.js";
 import { SessionSample } from "./SessionSample/index.js";
@@ -8,5 +9,6 @@ export const pages = {
   explorer: SessionExplorer,
   session: SessionSample,
   missing: NotFound,
+  review: DecisionReview,
 } as const;
 export type Route = keyof typeof pages;

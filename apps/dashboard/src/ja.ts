@@ -1,6 +1,47 @@
 import type { en } from "./en.js";
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  reviewSelected: "選択済み",
+  review: "判断の振り返り",
+  reviewBack: "セッションに戻る",
+  reviewLoading: "判断を読み込み中…",
+  reviewFailed: "判断の根拠を表示できません。",
+  reviewEmpty: "判断は見つかりませんでした。",
+  decisionList: "判断一覧",
+  agentProposal: "エージェントの提案",
+  developerReply: "開発者の回答",
+  inferred: "推定された判断",
+  unknownReason: "理由は不明です",
+  observations: "検証結果",
+  noObserved: "観測された結果はありません",
+  risk: "未解決のリスク",
+  conflicting: "根拠に食い違いがあります",
+  noReply: "回答の記録なし",
+  alternatives: "提示された選択肢",
+  decisionState: {
+    proposal: "提案",
+    adoption: "採用",
+    revision: "修正",
+    deferral: "保留",
+    verification: "検証の報告",
+  },
+  replyState: {
+    pending: "未回答",
+    ambiguous: "曖昧な回答",
+    choice: "選択の記録",
+    "free-text": "自由記述",
+    statement: "発言",
+  },
+  reportedState: {
+    passed: "成功の報告",
+    failed: "失敗の報告",
+    inconclusive: "判定不能の報告",
+  },
+  observedState: {
+    attempted: "試行済み",
+    confirmed: "成功を確認",
+    failed: "失敗",
+  },
   codes: {
     developer: "開発者",
     assistant: "アシスタント",

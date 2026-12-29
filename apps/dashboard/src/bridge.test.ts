@@ -111,7 +111,7 @@ test("reject root overrides, unexpected operations, stale results and malformed 
 });
 
 test("review is key scoped and rejects client-supplied analysis or overlays", async () => {
-  const key = { provider: "codex", id: "test", revision: 1 };
+  const key: Key = { provider: "codex", id: "test", revision: 1 };
   const review = async () => ({ ok: true as const, value: { key, items: [] } });
   expect(await dispatch({ ...browser, review }, { op: "review", key })).toEqual(
     await review(),
