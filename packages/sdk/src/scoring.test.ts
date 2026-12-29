@@ -1,0 +1,328 @@
+import { readFileSync } from "node:fs";
+import { expect, test, vi } from "vitest";
+import {
+  codexReader,
+  defaultProfile,
+  reweightScores,
+  scoreProfile,
+  scoringEvidence,
+  resolveExcerpt,
+  type CorrectionOverlay,
+  type ReplayV3,
+} from "./index.js";
+
+function exchange() {
+  const result = codexReader.read(
+    readFileSync(
+      new URL(
+        "../../../fixtures/synthetic/v3/codex-log.jsonl",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  if (!result.ok || !result.log) throw Error("fixture");
+  const log = result.log;
+  const overlay: CorrectionOverlay = {
+    key: log.key,
+    scope: "a".repeat(64),
+    revision: 0,
+    entries: [],
+  };
+  return { log, overlay };
+}
+
+function setup() {
+  const { log, overlay } = exchange();
+  const profile = defaultProfile();
+  profile.id = "team";
+  profile.metrics = [
+    { ...profile.metrics[3], weight: 60, label: "影響" },
+    { ...profile.metrics[4], weight: 40 },
+  ];
+  const e = log.events.find((e) => e.kind === "prompt")!;
+  e.text = "An interruption duplicates orders. Stop on a duplicate.";
+  const [prompt] = scoringEvidence(log, overlay);
+  const observations = [
+    {
+      id: "validation",
+      score: null,
+      evidence: [],
+      explanation: "No observed test",
+    },
+    {
+      id: "risk",
+      score: 80,
+      evidence: [prompt.id],
+      explanation: "Named a failure and mitigation",
+    },
+  ];
+  const evaluate = () => scoreProfile(profile, log, overlay, observations);
+  return { log, overlay, profile, observations, evaluate };
+}
+
+test("observed weight omits missing scores and retains zero", () => {
+  const { log, observations, evaluate } = setup();
+  const result = evaluate();
+  expect(result).toMatchObject({
+    key: log.key,
+    profileId: "team",
+    profileVersion: "1.0.0",
+    status: "complete",
+    observed: 1,
+    total: 80,
+    coverage: 0.6,
+    correctionRevision: 0,
+    metrics: [
+      { id: "risk", label: "影響", score: 80, weight: 60 },
+      { id: "validation", score: null, weight: 40, evidence: [] },
+    ],
+  });
+  expect(resolveExcerpt(log, result.metrics[0].evidence[0])).toMatchObject({
+    role: "developer",
+    confidence: "observed",
+    text: "An interruption duplicates orders. Stop on a duplicate.",
+  });
+  observations[1].score = 0;
+  expect(evaluate()).toMatchObject({
+    status: "complete",
+    total: 0,
+    coverage: 0.6,
+    observed: 1,
+  });
+  observations[1].score = null;
+  observations[1].evidence = [];
+  expect(evaluate()).toMatchObject({
+    status: "insufficient",
+    total: null,
+    coverage: 0,
+    observed: 0,
+  });
+});
+
+test("local weight-only redraw never invokes the evaluator or mutates a prior run", () => {
+  const { evaluate, observations } = setup();
+  const provider = vi.fn(evaluate);
+  const initial = provider();
+  provider.mockClear();
+  const saved = structuredClone(initial);
+  const changed = reweightScores(initial, { validation: 3, risk: 1 });
+  expect(changed).toMatchObject({ total: 80, coverage: 0.25, observed: 1 });
+  expect(reweightScores(initial, { risk: 0, validation: 5 })).toMatchObject({
+    status: "insufficient",
+    total: null,
+    coverage: 0,
+    observed: 1,
+  });
+  expect(provider).not.toHaveBeenCalled();
+  changed.metrics[0].evidence[0].end = 1;
+  expect(initial).toEqual(saved);
+  observations[0].score = 20;
+  observations[0].evidence = observations[1].evidence;
+  expect(evaluate()).toMatchObject({ total: 56, coverage: 1, observed: 2 });
+  expect(reweightScores(evaluate(), { validation: 3, risk: 1 })).toMatchObject({
+    total: 35,
+    coverage: 1,
+  });
+  for (const weights of [
+    { risk: 0, validation: 0 },
+    { risk: 60 },
+    { risk: 1, validation: 2, other: 3 },
+    ...[-1, 101, Infinity, NaN, "1"].map((risk) => ({ risk, validation: 2 })),
+  ])
+    expect(() =>
+      reweightScores(initial, weights as Record<string, number>),
+    ).toThrow();
+});
+
+test("only unambiguous main developer evidence resolves, with original Unicode and item coordinates", () => {
+  const { log, overlay } = exchange();
+  const pool = scoringEvidence(log, overlay);
+  expect(pool.map((c) => [c.kind, c.text, c.span.event, c.span.item])).toEqual([
+    ["prompt", "Check the dates", "line3", 0],
+    ["free-text", "午後", "line9", 0],
+    ["choice", "Later", "line9", 1],
+  ]);
+  for (const c of pool)
+    expect(resolveExcerpt(log, c.span)).toEqual({
+      role: "developer",
+      confidence: "observed",
+      text: c.text,
+    });
+  const profile = defaultProfile();
+  const all = profile.metrics.map(({ id }) => ({
+    id,
+    score: null as number | null,
+    evidence: [] as string[],
+    explanation: "Missing",
+  }));
+  const one = (id: string, score: number) =>
+    scoreProfile(
+      profile,
+      log,
+      overlay,
+      all.map((m) =>
+        m.id === id
+          ? { id, score, evidence: [pool[2].id], explanation: "Choice" }
+          : m,
+      ),
+    );
+  expect(one("decisions", 50)).toMatchObject({ total: 50, coverage: 1 / 6 });
+  for (const id of [
+    "reasoning",
+    "validation",
+    "risk",
+    "alternatives",
+    "decomposition",
+  ])
+    expect(() => one(id, 50)).toThrow();
+  expect(() => one("decisions", 100)).toThrow();
+});
+
+test("assistant suggestions, goals, tools, unresolved replies and unknown authors give no score", () => {
+  const { log, overlay } = exchange();
+  log.events = log.events.filter(
+    (e) => e.kind !== "prompt" && e.kind !== "question",
+  );
+  const event = log.events.find((e) => e.kind === "reply")!;
+  Object.assign(event, {
+    role: "unknown",
+    confidence: "uncertain",
+    agent: "worker",
+  });
+  expect(scoringEvidence(log, overlay)).toEqual([]);
+  const result = scoreProfile(defaultProfile(), log, overlay, []);
+  expect(result).toMatchObject({
+    status: "insufficient",
+    coverage: 0,
+    observed: 0,
+    total: null,
+  });
+  expect(
+    result.metrics.every((m) => m.score === null && !m.evidence.length),
+  ).toBe(true);
+  Object.assign(event, { role: "developer", confidence: "observed" });
+  expect(() => scoringEvidence(log, overlay)).toThrow();
+});
+
+test("missing, extra, repeated or foreign claims cannot be repaired by an explanation", () => {
+  const { log, overlay, profile, observations } = setup();
+  const [missing, risk] = observations;
+  for (const rows of [
+    [risk],
+    [risk, risk],
+    [risk, missing, missing],
+    [],
+    [{ ...missing, evidence: risk.evidence }, risk],
+    ...[
+      { score: 101 },
+      { score: -1 },
+      { score: Infinity },
+      { score: "80" },
+      { id: "other" },
+      { explanation: " " },
+      { event: "line9" },
+      { evidence: [] },
+      { evidence: ["line9"] },
+      { evidence: [...risk.evidence, ...risk.evidence] },
+    ].map((fields) => [missing, { ...risk, ...fields }]),
+  ])
+    expect(() => scoreProfile(profile, log, overlay, rows)).toThrow();
+  for (const key of [
+    { ...log.key, revision: 3 },
+    { ...log.key, id: "other" },
+    { ...log.key, provider: "claude" as const },
+  ]) {
+    expect(() =>
+      scoreProfile(profile, { ...log, key }, overlay, observations),
+    ).toThrow();
+    expect(() =>
+      scoreProfile(profile, { ...log, key }, { ...overlay, key }, observations),
+    ).toThrow();
+  }
+  for (const changed of [
+    { scope: "b".repeat(64) },
+    { revision: 1 },
+    { revision: -1 },
+    { revision: 1, entries: [{ decisionId: "other", excluded: true }] },
+  ])
+    expect(() =>
+      scoreProfile(profile, log, { ...overlay, ...changed }, observations),
+    ).toThrow();
+  log.events.find((e) => e.kind === "prompt")!.text =
+    "Different text at the same key.";
+  expect(() => scoreProfile(profile, log, overlay, observations)).toThrow();
+});
+
+test("an edit replaces context separately, exclusion removes the whole response and undo requires fresh IDs", () => {
+  const { log, overlay } = exchange();
+  log.events = log.events.slice(0, 2);
+  const add = (role: "assistant" | "developer", text: string, order: number) =>
+    log.events.push({
+      kind: "message",
+      role,
+      text,
+      event: "m" + order,
+      source: { segment: 1, line: order, block: null },
+      time: null,
+      order,
+      item: 0,
+      agent: null,
+      confidence: "observed",
+    });
+  add("assistant", "I propose an archive.", 10);
+  add("developer", "I accept this proposal because space is limited.", 11);
+  const before = scoringEvidence(log, overlay);
+  const id = "d_m10_0";
+  const amended = {
+    ...overlay,
+    revision: 1,
+    entries: [{ decisionId: id, text: "New context" }],
+  };
+  const edited = scoringEvidence(log, amended);
+  expect(edited[1]).toMatchObject({
+    text: "I accept this proposal",
+    correction: "New context",
+    kind: "statement",
+  });
+  expect(resolveExcerpt(log, edited[1].span).text).toBe(edited[1].text);
+  expect(edited[1].id).not.toBe(before[1].id);
+  expect(
+    scoringEvidence(log, {
+      ...amended,
+      revision: 2,
+      entries: [{ decisionId: id, excluded: true }],
+    }),
+  ).toHaveLength(1);
+  const undone = scoringEvidence(log, { ...overlay, revision: 3 });
+  expect(undone[1].text).toBe(before[1].text);
+  expect(undone[1].id).not.toBe(before[1].id);
+  expect(() =>
+    scoringEvidence(log, {
+      ...amended,
+      entries: [...amended.entries, ...amended.entries],
+    }),
+  ).toThrow();
+});
+
+test("locale, display grouping and activity metadata never contribute weight", () => {
+  const { log, evaluate, profile } = setup();
+  const before = evaluate();
+  profile.metrics[0].label = "Risk";
+  for (const event of log.events) {
+    event.time = 888;
+    if (event.kind === "progress") event.text = "SKILL.md ".repeat(500);
+  }
+  log.events.push({
+    ...log.events[0],
+    kind: "tool",
+    role: "tool",
+    order: 99,
+    event: "more",
+    text: "1000 calls",
+  } as ReplayV3["events"][number]);
+  expect(evaluate()).toEqual({
+    ...before,
+    metrics: [{ ...before.metrics[0], label: "Risk" }, before.metrics[1]],
+  });
+});
