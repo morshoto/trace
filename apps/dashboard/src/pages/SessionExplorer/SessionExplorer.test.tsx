@@ -36,12 +36,10 @@ test("no matches recover without changing providers behind the user's back", asy
 
 test("chart drill-down preserves activity days until filters are cleared", async () => {
   const user = userEvent.setup();
-  const search = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      value: { items: [], partial: false, cursor: null },
-    });
+  const search = vi.fn().mockResolvedValue({
+    ok: true,
+    value: { items: [], partial: false, cursor: null },
+  });
   const initialFilters = {
     provider: "codex",
     from: "1970-01-02",

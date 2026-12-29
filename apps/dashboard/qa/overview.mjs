@@ -160,6 +160,8 @@ test("large daily counts and repeated days stay readable and focusable", async (
             node.querySelector(".value").getBoundingClientRect().left >
               track.right &&
             node.matches(":focus-visible") &&
+            rect.height <= 56 &&
+            rect.height >= 44 &&
             [...node.querySelectorAll(".value,.date")].every((el) => {
               const box = el.getBoundingClientRect();
               return (

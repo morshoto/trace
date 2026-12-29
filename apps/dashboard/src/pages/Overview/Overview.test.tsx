@@ -81,20 +81,18 @@ test("empty and failed indexed activity never shows sample totals", async () => 
     change: vi.fn(),
     open: vi.fn(),
     detail: vi.fn(),
-    stats: vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        value: {
-          sessions: 0,
-          events: 0,
-          unknownDates: 0,
-          tokens: null,
-          observedSessions: 0,
-          recent: [],
-          daily: [],
-        },
-      }),
+    stats: vi.fn().mockResolvedValueOnce({
+      ok: true,
+      value: {
+        sessions: 0,
+        events: 0,
+        unknownDates: 0,
+        tokens: null,
+        observedSessions: 0,
+        recent: [],
+        daily: [],
+      },
+    }),
   };
   const { rerender } = render(<Overview local indexed={indexed} />);
   expect(await screen.findByText("No indexed sessions.")).toBeTruthy();
