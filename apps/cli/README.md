@@ -328,3 +328,49 @@ correcting a decision requires a fresh selection. An unknown or excluded
 ID rejects the entire request. The command never invokes a model, saves
 a draft or grants sharing permission. Keep the JSON private because it
 contains local session and evidence references.
+
+## Review and save a local file
+
+Build the workspace first. Choose one indexed revision with a decision and
+a new output name in an existing directory. The examples use the synthetic
+Codex log. The command supports `html`, `markdown`, `mermaid` and `png`.
+PNG needs the local Playwright Chromium build.
+
+```sh
+node apps/cli/dist/index.js export --root "$root" --cache "$cache" \
+  --provider codex --id harbor --revision 2 --format markdown \
+  --output discussion.md
+```
+
+1. Enter one or more topic numbers in order, separated by commas.
+2. Read the full preview. Check the prose for private details that automatic
+   masking missed. Mermaid includes topics alone. The other formats include
+   the paired questions. To edit a selection, use Export Studio or the JSON
+   interface below.
+3. Enter the approval text shown for this attempt. An interactive terminal
+   asks for `approve`. Piped input or output requires `approve` followed by a
+   space and the fresh preview ID. A blank line cancels.
+
+### JSON interaction
+
+Use `--json` for newline-delimited JSON over one running process. Keep this
+private protocol local. Do not record the choices, tokens or previews in logs.
+Display the exact preview to the user and wait for explicit approval.
+
+| Trace writes one line | Caller replies with one line |
+| --- | --- |
+| `{"choices":[{"token":"…","topic":"…","question":"…"}]}` | `{"items":[{"token":"…","topic":"Revisit timing"}]}` |
+| `{"id":"…","format":"markdown","projection":{"version":1,"items":[…]}}` | `{"approve":"…"}` using the displayed preview ID |
+| `{"status":"saved"}` | No reply |
+
+Each selection item requires a current token. Overrides of `topic` or
+`question` are optional. Omit question overrides for Mermaid. A changed
+selection, format or source requires a new preview. A reply from another
+attempt cannot authorize the file.
+
+A successful save exits 0. Invalid arguments exit 2. Cancellation, stale
+approval, unsupported output and write failure exit nonzero. Trace stages
+the complete file with owner permissions beside the destination and links
+it into place exclusively. Existing files are never replaced. Use a local
+filesystem with hard-link support. A forced process kill may leave a hidden
+staging file. It cannot publish an incomplete final file.

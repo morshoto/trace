@@ -3,7 +3,7 @@ import {
   chooseDestination,
   type DestinationPicker,
 } from "./save-dialog.js";
-import type { FileRequest } from "./export-file.js";
+import type { FileRequest, fileRequest } from "./export-file.js";
 import { bindPresentation } from "./presentation-window.js";
 import { languageSetting } from "./language-setting.js";
 import { Worker } from "node:worker_threads";
@@ -15,6 +15,8 @@ type Response =
   | Awaited<ReturnType<typeof dispatch>>
   | { ok: false; error: "stale" };
 
+type WireResponse = Response | Awaited<ReturnType<typeof fileRequest>>;
+
 export async function startWorker(
   cache: string,
   root: string,
@@ -23,7 +25,7 @@ export async function startWorker(
   const worker = new Worker(new URL("./worker.js", import.meta.url), {
     workerData: { cache, root, profileFile },
   });
-  const pending = new Map<number, (response: Response) => void>();
+  const pending = new Map<number, (response: WireResponse) => void>();
   let sequence = 0;
   let closing: Promise<number> | undefined;
   const stale = { ok: false, error: "stale" } as const;
@@ -58,9 +60,11 @@ export async function startWorker(
       reject(Error("Worker unavailable"));
     });
   });
+  function send(message: { input: Request }): Promise<Response>;
+  function send(message: { file: FileRequest }): Promise<{ ok: boolean }>;
   function send(
     message: { input: Request } | { file: FileRequest },
-  ): Promise<Response> {
+  ): Promise<WireResponse> {
     if (closing) return Promise.resolve(stale);
     return new Promise((resolve) => {
       const id = ++sequence;
@@ -75,7 +79,7 @@ export async function startWorker(
   }
   return {
     request: (input: Request) => send({ input }),
-    file: async (file: FileRequest) => ({ ok: (await send({ file })).ok }),
+    file: (file: FileRequest) => send({ file }),
     close,
     stopped,
     revoke: () => {

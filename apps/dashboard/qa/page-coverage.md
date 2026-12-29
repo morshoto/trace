@@ -165,3 +165,12 @@ Run `sh tests/browser-suite.sh studio 3` from the root. Check keyboard focus
 after reviewing and cancelling, rejection after a draft change, and exact
 agreement between the visible fields and a test writer for all four file
 formats. No test writer is installed in the production client.
+
+For file delivery, the same `--studio` runs also compare
+`pages-exportstudio--saved`, `--cancelled` and `--save-failed` after explicit
+review and approval. Check **Save file** and **ファイルを保存**, the retry message,
+and keyboard focus on **Review preview** after a failed write. The harness
+chooses temporary destinations and never opens a system dialog.
+Run `sh tests/browser-suite.sh file-export 6` to compare all four outputs
+with CLI bytes and exercise cancellation, existing files, partial staging,
+revocation and fresh piped confirmation.

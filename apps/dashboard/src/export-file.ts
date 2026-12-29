@@ -74,7 +74,7 @@ export async function fileRequest(
     if (destination === undefined)
       await gate.render(key, receipt, receipt.format, () => undefined);
     else await writeExport(gate, key, receipt, destination);
-    return { ok: true, value: "saved" } as const;
+    return { ok: true } as const;
   } catch {
     return { ok: false, error: "denied" } as const;
   }
