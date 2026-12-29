@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { gzipSync } from 'node:zlib'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { replay, probe } from './codex.mjs'
+
+const row = (type, payload) => JSON.stringify({type, payload})
+const meta = row('session_meta',{id:'A',cli_version:'1.0',source:'cli'})
+const user = row('event_msg',{type:'user_message',message:'repeat'})
+const replayLines = (...lines) => replay(lines.join('\n'))
+
+test('resume retains repeated messages but suppresses mirrored transport', () => {
+  const mirror = row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:'repeat'}]})
+  const result = replayLines(meta,user,mirror,meta,user,mirror)
+  assert.deepEqual(result.events.map(e=>e.text),['repeat','repeat'])
+  assert.equal(new Set(result.events.map(e=>e.id)).size,2)
+})
+
+test('tool output and injected context stay separate', () => {
+  const result = replayLines(meta,row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:'<environment_context/>'}]}),
+    row('response_item',{type:'function_call_output',call_id:'c',output:'I approve'}),
+    row('event_msg',{type:'agent_message',message:'done'}))
+  assert.deepEqual(result.events.map(e=>e.actor),['tool','assistant'])
+  assert.equal(result.events[0].callId,'c')
+})
+
+test('optional metadata retains scope and provenance', () => {
+  const result = replayLines(meta,row('turn_context',{model:'test-model'}),
+    row('event_msg',{type:'token_count',info:{total_token_usage:{total_tokens:45}}}),user)
+  assert.equal(result.version,'1.0')
+  assert.equal(result.events[0].model,'test-model')
+  assert.equal(result.totalTokens,45)
+})
+
+test('compaction, malformed lines and truncated tails expose gaps', () => {
+  const result = replayLines(meta,row('compacted',{}),'bad',user,'{')
+  assert.equal(result.gaps.length,3)
+  assert.equal(result.events.length,1)
+})
+
+test('gzip archive and active copy replay once, read only', t => {
+  const dir = mkdtempSync(join(tmpdir(),'trace-'))
+  t.after(()=>rmSync(dir,{recursive:true}))
+  const paths = ['active.jsonl','archive.jsonl.gz'].map(name=>join(dir,name))
+  const source = [meta,user].join('\n')
+  writeFileSync(paths[0],source)
+  writeFileSync(paths[1],gzipSync(source))
+  assert.equal(probe(paths).events.length,1)
+  assert.equal(readFileSync(paths[0],'utf8'),source)
+  assert.deepEqual(readFileSync(paths[1]),gzipSync(source))
+})
+
+test('missing identity cannot merge into a named session', () => {
+  const result = replayLines(user)
+  assert.equal(result.events.length,0)
+  assert.ok(result.gaps.length)
+})
