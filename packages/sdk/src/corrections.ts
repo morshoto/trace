@@ -48,6 +48,8 @@ function view(
       throw Error("Stale correction");
     const { decisionId } = e;
     const stack = stacks.get(decisionId) ?? [];
+    if (stack.at(-1)?.excluded && e.op !== "undo")
+      throw Error("Undo the exclusion before editing");
     if (e.op === "undo") {
       if (!stack.pop()) throw Error("No correction to undo");
     } else

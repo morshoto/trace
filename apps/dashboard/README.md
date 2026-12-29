@@ -255,7 +255,7 @@ See [page review](qa/page-coverage.md) for paired screenshots.
 In a local Decision Review, select a decision and choose Edit rationale. Save
 a replacement or press Escape to cancel. Original evidence stays visible.
 Exclude from selection removes the decision from future analysis selection.
-An excluded item stays in this review so you can undo its last change. Each
+An excluded item stays in this review. Undo its exclusion before editing it again. Each
 undo restores only the selected decision and advances the session correction
 revision. A stale edit requires reloading the decisions. The local cache holds
 the overlay. The source records and past runs are unchanged.
