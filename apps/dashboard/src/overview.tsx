@@ -1,12 +1,20 @@
 import type {
+  Key,
   SessionQuery,
   SessionStats,
   StatsFilters,
 } from "@trace-internal/sdk";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import type { LocalClient } from "./bridge.js";
 import { ActivityChart } from "./activity.js";
 import { Explorer } from "./explorer.js";
+import { SessionDetail } from "./timeline.js";
 import { Shell } from "./shell.js";
 import { ThemePicker } from "./theme.js";
 
@@ -26,6 +34,7 @@ export function LocalWorkspace({ client }: { client: LocalClient }) {
       overview={
         <Overview
           stats={client.stats}
+          detail={client.detail}
           filters={filters}
           change={setFilters}
           open={open}
@@ -36,11 +45,13 @@ export function LocalWorkspace({ client }: { client: LocalClient }) {
 }
 function Overview({
   stats,
+  detail,
   filters,
   change,
   open,
 }: {
   stats: LocalClient["stats"];
+  detail: LocalClient["detail"];
   filters: StatsFilters;
   change: (filters: StatsFilters) => void;
   open: (next: Selection) => void;
@@ -48,6 +59,20 @@ function Overview({
   const [result, setResult] = useState<SessionStats | "loading" | "failed">(
     "loading",
   );
+  const [selected, select] = useState<Key>();
+  const close = useCallback(() => select(undefined), []);
+  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    if (!selected && restore.current) {
+      const { index, top } = restore.current;
+      list.current
+        ?.querySelectorAll("button")
+        [index]?.focus({ preventScroll: true });
+      window.scrollTo(0, top);
+      restore.current = undefined;
+    }
+  }, [selected]);
   const invalid = Boolean(
     filters.from && filters.to && filters.from > filters.to,
   );
@@ -69,6 +94,10 @@ function Overview({
     setResult("loading");
     change(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   }
+  if (selected)
+    return (
+      <SessionDetail sessionKey={selected} close={close} detail={detail} />
+    );
   return (
     <section className="explorer indexed" aria-label="Workspace activity">
       <div className="filters">
@@ -134,18 +163,15 @@ function Overview({
                   View matching sessions
                 </button>
               </div>
-              <ul aria-label="Recent sessions">
-                {result.recent.map((row) => (
+              <ul ref={list} aria-label="Recent sessions">
+                {result.recent.map((row, index) => (
                   <li key={JSON.stringify([row.provider, row.id])}>
                     <button
                       type="button"
-                      onClick={() =>
-                        open({
-                          ...filters,
-                          provider: row.provider,
-                          keyword: row.id,
-                        })
-                      }
+                      onClick={() => {
+                        restore.current = { index, top: window.scrollY };
+                        select(row);
+                      }}
                     >
                       <strong>{row.id}</strong>
                       <span>
