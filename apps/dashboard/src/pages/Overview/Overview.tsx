@@ -106,7 +106,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
   }
   if (selected)
     return (
-      <SessionDetail sessionKey={selected} close={close} detail={detail} />
+      <div className={styles.recentDetail}>
+        <SessionDetail
+          onDirectory={(directory) => open({ ...filters, directory })}
+          sessionKey={selected}
+          close={close}
+          detail={detail}
+        />
+      </div>
     );
   return (
     <section className={styles.indexed} aria-label={m.workspaceActivity}>

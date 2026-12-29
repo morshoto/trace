@@ -312,6 +312,37 @@ test("preview focus can return directly to the same row across pages", async () 
   );
 });
 
+import { summaryExample } from "../../../qa/summary-example.js";
+test("ranked commands open a scoped ledger and Escape restores the trigger", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = summaryExample("mixed");
+  render(<SessionExplorer facets {...client} />);
+  await user.click(await screen.findByText("調査"));
+  const trigger = await screen.findByRole("button", { name: /^rg 1/ });
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.textContent).toContain("121 ms");
+  expect(dialog.textContent).toContain("Exit 1");
+  expect(dialog.textContent).not.toContain("120 ms");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  await user.click(screen.getByRole("button", { name: "Usage details" }));
+  expect(screen.getByRole("dialog").textContent).toContain("110");
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: /example-b/ }));
+  expect(screen.getByRole("dialog").textContent).toContain("example-a");
+  expect(screen.getByRole("dialog").textContent).toContain("Wildcard");
+});
+test("missing usage and unknown executions never display a fabricated zero", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...summaryExample("missing")} />);
+  await user.click(await screen.findByText("調査"));
+  expect(await screen.findByText("Execution data unavailable.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Usage details" })).toBeNull();
+});
 test("a new workspace cannot reuse a cursor or preview from its predecessor", async () => {
   const user = userEvent.setup();
   const source = async ({ cursor }: { cursor?: string }) => {
@@ -332,4 +363,27 @@ test("a new workspace cannot reuse a cursor or preview from its predecessor", as
   await screen.findByText("Study plan");
   expect(next).toHaveBeenCalledExactlyOnceWith({ limit: 25, facets: true });
   expect(screen.queryByText(/demo-0 <img>/)).toBeNull();
+});
+
+import { SessionDetail } from "../../timeline.js";
+test("replacing the active client drops a dialog even with the same revision key", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const key = { id: "project", provider: "codex", revision: 1 } as const;
+  const close = vi.fn(),
+    user = userEvent.setup();
+  const first = summaryExample("mixed");
+  const app = render(
+    <SessionDetail sessionKey={key} detail={first.detail} close={close} />,
+  );
+  await user.click(await screen.findByRole("button", { name: /example-b/ }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  app.rerender(
+    <SessionDetail
+      sessionKey={key}
+      detail={() => new Promise(() => {})}
+      close={close}
+    />,
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(/example-b/)).toBeNull();
 });

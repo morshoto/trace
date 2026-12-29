@@ -88,6 +88,62 @@ export const replayExample: LocalClient = {
       value: {
         ok: true,
         warnings: ["partial"],
+        log: {
+          version: 3,
+          key,
+          directory: null,
+          executions: null,
+          usage: {
+            input: null,
+            cachedInput: null,
+            total: null,
+            output: null,
+            coverage: "unknown",
+            samples: [],
+            bins: [],
+            models: [{ event: "use", model: null }],
+          },
+          events: events.map((e) => {
+            const base = {
+              event: e.id,
+              agent: null,
+              item: 0,
+              source: {
+                segment: e.source.segment,
+                line: e.source.line,
+                block: e.source.block ?? null,
+              },
+              order: e.order,
+              time,
+            };
+            if (e.kind === "tool")
+              return {
+                ...base,
+                role: "tool" as const,
+                confidence: "observed" as const,
+                kind: "tool" as const,
+                text: "",
+              };
+            if (e.kind === "gap")
+              return {
+                ...base,
+                role: "unknown" as const,
+                confidence: "uncertain" as const,
+                kind: "gap" as const,
+                text: e.reason,
+              };
+            return {
+              ...base,
+              role: e.speaker,
+              confidence:
+                e.speaker === "unknown"
+                  ? ("uncertain" as const)
+                  : ("observed" as const),
+              kind: "message" as const,
+              text: e.text,
+            };
+          }),
+        },
         session: { ...key, version: 1, providerVersion: "2.1.231", events },
         activity: {
           ...key,

@@ -166,7 +166,7 @@ export const ActivityEmpty: Story = {
 };
 export const ToolResult: Story = {
   parameters: { local: true },
-  render: () => <SessionExplorer {...replayExample} />,
+  render: () => <SessionExplorer facets {...replayExample} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
@@ -266,3 +266,26 @@ export const MissingPreview: Story = {
     ).toBeVisible();
   },
 };
+
+import { summaryExample } from "../../../qa/summary-example.js";
+function summary(mode: Parameters<typeof summaryExample>[0]): Story {
+  const client = summaryExample(mode);
+  return {
+    parameters: { local: true },
+    render: () => <SessionExplorer facets {...client} />,
+    play: async ({ canvas }) => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: /調査/ }),
+      );
+      await expect(
+        await canvas.findByRole("heading", {
+          name: /Common commands|よく使うコマンド/,
+        }),
+      ).toBeVisible();
+    },
+  };
+}
+export const SessionSummary = summary("project");
+export const ModelChanges = summary("mixed");
+export const LongModel = summary("long");
+export const MissingSummary = summary("missing");

@@ -324,3 +324,26 @@ export const ManyDirectories: Story = workspace(async () => ({
   ok: true,
   value: projects(20),
 }));
+
+import { summaryExample } from "../../../qa/summary-example.js";
+export const RecentSummary: Story = {
+  parameters: { local: true },
+  render: () => (
+    <Overview
+      indexed={{
+        ...summaryExample(),
+        filters: {},
+        open: () => {},
+        change: () => {},
+      }}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /project|調査/ }),
+    );
+    await expect(
+      await canvas.findByRole("button", { name: "team" }),
+    ).toBeVisible();
+  },
+};

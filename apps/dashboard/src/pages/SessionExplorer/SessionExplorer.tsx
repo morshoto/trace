@@ -180,7 +180,23 @@ export function SessionExplorer({
 
   if (opened && selected && detail)
     return (
-      <SessionDetail sessionKey={selected} detail={detail} close={close} />
+      <SessionDetail
+        onDirectory={
+          facets
+            ? (directory) => {
+                restore.current = undefined;
+                close();
+                change(
+                  { filters: { ...filters, directory }, pages: [undefined] },
+                  true,
+                );
+              }
+            : undefined
+        }
+        sessionKey={selected}
+        detail={detail}
+        close={close}
+      />
     );
   return (
     <section ref={section} className={styles.explorer} aria-label={m.search}>
