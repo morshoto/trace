@@ -57,3 +57,15 @@ test("profile, model and coverage stay separate", () => {
   inputs[3].review.runs[0].metrics[1].event = "line3";
   assert.equal(growth(inputs).length, 4);
 });
+test("newer winners cannot hide conflicting historical data", () => {
+  const latest = point("A", 3, 2);
+  latest.review.session.revision =
+    latest.review.runs[0].revision =
+    latest.activity.revision =
+      2;
+  for (const bad of [point("A", 2, 1), point("A", 1, 1, 10)]) {
+    const items = [point("A", 1, 1), bad, latest];
+    assert.throws(() => growth(items), /conflicting/);
+    assert.throws(() => growth(items.toReversed()), /conflicting/);
+  }
+});
