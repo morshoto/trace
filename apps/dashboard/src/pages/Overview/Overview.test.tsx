@@ -525,3 +525,36 @@ test("the recent session opens its unscored default Skill Map without evaluation
     scroll.mockRestore();
   }
 });
+
+import { ExportContext } from "../../export-context.js";
+test("the single Export action passes only the current session key", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const open = vi.fn(),
+      user = userEvent.setup();
+    render(
+      <ExportContext.Provider value={open}>
+        <Overview
+          local
+          indexed={{
+            ...replayExample,
+            filters: {},
+            change: vi.fn(),
+            open: vi.fn(),
+          }}
+        />
+      </ExportContext.Provider>,
+    );
+    await user.click(await screen.findByRole("button", { name: /shared/ }));
+    const trigger = await screen.findByRole("button", { name: "Export" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(open).toHaveBeenCalledWith({
+      provider: "claude",
+      id: "shared",
+      revision: 5,
+    });
+  } finally {
+    scroll.mockRestore();
+  }
+});

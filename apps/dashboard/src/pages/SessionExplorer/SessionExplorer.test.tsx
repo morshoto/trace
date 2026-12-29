@@ -647,3 +647,28 @@ test("a profile survives the exact delayed-reply return and locale switch", asyn
     localStorage.clear();
   }
 });
+
+import { ExportContext } from "../../export-context.js";
+test("the single Export action passes only the current session key", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const open = vi.fn(),
+      user = userEvent.setup();
+    render(
+      <ExportContext.Provider value={open}>
+        <SessionExplorer {...replayExample} />
+      </ExportContext.Provider>,
+    );
+    await user.click(await screen.findByRole("button", { name: /shared/ }));
+    const trigger = await screen.findByRole("button", { name: "Export" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(open).toHaveBeenCalledWith({
+      provider: "claude",
+      id: "shared",
+      revision: 5,
+    });
+  } finally {
+    scroll.mockRestore();
+  }
+});
