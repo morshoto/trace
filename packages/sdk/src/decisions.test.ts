@@ -179,3 +179,31 @@ test("unsupported attribution and interrupted context cannot supply an action", 
     )[0].action,
   ).toBeNull();
 });
+
+test("integrated Codex replay keeps call items, options and delayed reply anchors", () => {
+  const result = sdk.codexReader.read(
+    readFileSync(
+      new URL(
+        "../../../fixtures/synthetic/v3/codex-log.jsonl",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  if (!result.ok || !result.log) throw Error("fixture");
+  const decisions = sdk.analyzeDecisions(result.log);
+  expect(decisions.map((d) => [d.id, d.status, d.action])).toEqual([
+    ["d_line5_0", "choice", null],
+    ["d_line5_1", "ambiguous", null],
+    ["d_line5_2", "free-text", null],
+    ["d_line5_3", "pending", null],
+  ]);
+  expect(decisions[0]).toMatchObject({
+    questionIndex: 0,
+    callId: "ask_9",
+    responses: [{ selected: 1, evidence: { event: "line9", item: 1 } }],
+  });
+  expect(
+    decisions[1].options.map((o) => sdk.resolveExcerpt(result.log, o).text),
+  ).toEqual(["Desk", "Desk"]);
+});
