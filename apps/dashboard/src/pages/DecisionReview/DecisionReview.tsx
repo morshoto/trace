@@ -1,5 +1,6 @@
 import { useEffect, useState, useId, useRef } from "react";
 import type {
+  PrivateBriefing,
   Key,
   CorrectionEdit,
   CorrectionOverlay,
@@ -17,6 +18,8 @@ import styles from "./DecisionReview.module.scss";
 export type DecisionReviewProps = {
   sessionKey: Key;
   load: LoadReview;
+  briefing?: import("../../bridge.js").LocalClient["briefing"];
+  onAgenda?: (draft: PrivateBriefing) => void;
   save?: SaveCorrection;
   back: () => void;
   onEvidence?: (citation: Citation) => void;
@@ -29,10 +32,14 @@ function Review({
   sessionKey,
   load,
   save,
+  briefing,
+  onAgenda,
   back,
   onEvidence,
 }: DecisionReviewProps) {
   const { m, number } = useLocale();
+  const [topics, choose] = useState<string[]>([]);
+  const toggle = useRef<HTMLInputElement>(null);
   const [items, set] = useState<ReviewItem[] | "failed">();
   const [overlay, update] = useState<CorrectionOverlay>();
   const [pending, busy] = useState(false);
@@ -64,6 +71,7 @@ function Review({
     generation.current++;
     set(undefined);
     update(undefined);
+    choose([]);
     busy(false);
     fail(false);
     edit(undefined);
@@ -153,6 +161,12 @@ function Review({
       )
         return fail(true);
       returnFocus.current = true;
+      choose((ids) =>
+        ids.filter(
+          (id) =>
+            !r.value.entries.some((e) => e.decisionId === id && e.excluded),
+        ),
+      );
       update(r.value);
       edit(undefined);
     } catch {
@@ -207,6 +221,22 @@ function Review({
                 </li>
               ))}
             </ol>
+            {briefing && overlay && !failed && topics.length > 0 && (
+              <Agenda
+                key={JSON.stringify([overlay.scope, overlay.revision, topics])}
+                overlay={overlay}
+                ids={topics}
+                items={items}
+                briefing={briefing}
+                disabled={pending || draft !== undefined}
+                onEvidence={onEvidence}
+                onAgenda={onAgenda}
+                remove={(id) => {
+                  choose(topics.filter((t) => t !== id));
+                  toggle.current?.focus();
+                }}
+              />
+            )}
           </div>
           <article
             key={d.id}
@@ -218,6 +248,29 @@ function Review({
               <h3>{m.agentProposal}</h3>
               <h2 id={title}>{d.proposal.text}</h2>
               {chip(d.proposal, m.sourceProposal)}
+              {briefing && overlay && (
+                <label className={styles.discuss}>
+                  <input
+                    ref={toggle}
+                    type="checkbox"
+                    checked={topics.includes(d.id)}
+                    disabled={
+                      pending ||
+                      failed ||
+                      entry?.excluded ||
+                      draft !== undefined
+                    }
+                    onChange={(event) =>
+                      choose(
+                        event.target.checked
+                          ? [...topics, d.id]
+                          : topics.filter((t) => t !== d.id),
+                      )
+                    }
+                  />
+                  {m.discussTopic}
+                </label>
+              )}
               {!!d.options.length && (
                 <ol aria-label={m.alternatives} className={styles.options}>
                   {d.options.map((o, i) => {
@@ -398,4 +451,129 @@ function Review({
 
 function focusDraft(node: HTMLTextAreaElement | null) {
   node?.focus();
+}
+
+function Agenda({
+  overlay,
+  items,
+  ids,
+  briefing,
+  remove,
+  onAgenda,
+  onEvidence,
+  disabled,
+}: {
+  overlay: CorrectionOverlay;
+  items: ReviewItem[];
+  ids: string[];
+  briefing: NonNullable<DecisionReviewProps["briefing"]>;
+  disabled: boolean;
+  remove: (id: string) => void;
+} & Pick<DecisionReviewProps, "onEvidence" | "onAgenda">) {
+  const { m, number } = useLocale();
+  const [preview, show] = useState<PrivateBriefing | "error">();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    show(undefined);
+    briefing(overlay.key, {
+      scope: overlay.scope,
+      correctionRevision: overlay.revision,
+      decisionIds: ids,
+    })
+      .then((result) => {
+        if (!active) return;
+        if (!result.ok) return show("error");
+        const draft = result.value;
+        if (
+          !sameKey(draft.key, overlay.key) ||
+          draft.scope !== overlay.scope ||
+          draft.correctionRevision !== overlay.revision ||
+          draft.items.length !== ids.length ||
+          !draft.items.every((item, i) => {
+            const span = items.find((d) => d.id === ids[i])?.proposal.evidence;
+            return (
+              span &&
+              item.decisionId === ids[i] &&
+              sameKey(item.source, span) &&
+              item.source.agent === span.agent &&
+              item.source.event === span.event &&
+              item.source.item === span.item &&
+              item.source.option === span.option &&
+              item.source.start === span.start &&
+              item.source.end === span.end
+            );
+          })
+        )
+          return show("error");
+        show(draft);
+      })
+      .catch(() => {
+        if (active) show("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [briefing, ids, overlay, items, attempt]);
+  return (
+    <section aria-label={m.privateAgenda} className={styles.agenda}>
+      <h2>
+        {m.privateAgenda} <span>{number(ids.length)}</span>
+      </h2>
+      {!preview ? (
+        <output>{m.agendaWaiting}</output>
+      ) : preview === "error" ? (
+        <>
+          <p role="alert">{m.agendaError}</p>
+          <button type="button" onClick={() => retry(attempt + 1)}>
+            {m.retryAgenda}
+          </button>
+        </>
+      ) : (
+        <>
+          <ol>
+            {preview.items.map((item, i) => (
+              <li key={item.decisionId}>
+                <strong>{item.topic}</strong>
+                <small>{m.suggestedQuestion}</small>
+                <p>{item.question}</p>
+                <div className={styles.actions}>
+                  {onEvidence && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={(e) => {
+                        e.currentTarget.focus({ preventScroll: true });
+                        onEvidence(
+                          items.find((d) => d.id === item.decisionId)!.proposal,
+                        );
+                      }}
+                    >
+                      {m.topicSource} {number(i + 1)}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => remove(item.decisionId)}
+                  >
+                    {m.removeTopic} {number(i + 1)}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {onAgenda && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onAgenda(preview)}
+            >
+              {m.openAgenda}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

@@ -363,7 +363,7 @@ test("selecting another decision cancels an outstanding citation", async () => {
 });
 
 const suggest = async (
-  key: typeof data.key,
+  key: import("@trace-internal/sdk").Key,
   selection?: { decisionIds: string[] },
 ) => ({
   ok: true as const,
@@ -377,6 +377,7 @@ const suggest = async (
       const proposal = data.items.find((d) => d.id === decisionId)!.proposal;
       return {
         decisionId,
+        suggestion: "proposal" as const,
         topic: proposal.text,
         question: "Discuss " + proposal.text,
         source: proposal.evidence,
