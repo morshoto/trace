@@ -102,6 +102,7 @@ export function Checkpoint({
           <select
             value={provider}
             onChange={(e) => {
+              if (e.currentTarget.value === provider) return;
               show("loading");
               setProvider(e.target.value === "codex" ? "codex" : "claude");
               setName("unevaluated");
@@ -116,6 +117,7 @@ export function Checkpoint({
           <select
             value={name}
             onChange={(e) => {
+              if (e.currentTarget.value === name) return;
               show(e.target.value ? "loading" : "empty");
               setName(e.target.value);
             }}

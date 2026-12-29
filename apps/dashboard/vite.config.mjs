@@ -10,4 +10,6 @@ const rows = ["codex", "claude"].flatMap((provider) =>
     ),
   ),
 );
-export default { define: { __SYNTHETIC_CASES__: JSON.stringify(rows) } };
+export default ({ mode }) => ({
+  define: { __SYNTHETIC_CASES__: JSON.stringify(rows), __QA__: mode === "qa" },
+});

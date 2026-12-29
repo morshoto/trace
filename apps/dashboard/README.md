@@ -36,3 +36,18 @@ visual differences. Rebuild to discard. Never update baselines on failure.
 For intentional changes only, TRACE_CANDIDATES=1 writes PNGs to a new
 temporary directory instead of comparing. Inspect each candidate before
 copying a reviewed change to qa/baselines. Candidate runs are not passes.
+
+## Private sample matrix
+
+Run `pnpm --filter @trace-internal/dashboard matrix` after the build.
+The normal offline build supplies the 22 cases at both widths and themes.
+Compare the actual headings, definitions and ordered events with the
+normalized fixture files, check keyboard activation and focus, and
+inspect the eight overview and session images. The chart is a separate
+invented two-week example. Test scenario is a local fixture selector.
+Sample consent describes synthetic state only. There is no sharing action.
+
+The last test uses a separate dist/qa build that can hold a response
+until the next selection. Check the loading state, then release the old
+approval after revocation and compare the panel pixels and consent.
+The regular build omits this test hook. All previews are temporary.
