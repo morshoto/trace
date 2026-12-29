@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { LocaleProvider } from "../../locale.js";
 import { decisionsExample } from "../../../qa/decision-example.js";
@@ -314,6 +314,48 @@ test("stale evidence explains the failure and restores the originating control",
     );
     await user.click(screen.getByRole("button", { name: "Back to decision" }));
     expect(document.activeElement).toBe(chip);
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
+
+test("selecting another decision cancels an outstanding citation", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const base = exchange();
+    let resume = () => {};
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    let checked = false;
+    const client: LocalClient = {
+      ...base,
+      review: props.load,
+      detail: async (key) => {
+        if (checked) await pending;
+
+        return base.detail(key);
+      },
+    };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("harbor"));
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    checked = true;
+    await user.click(
+      await screen.findByRole("button", { name: "Original proposal" }),
+    );
+    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    await act(async () => resume());
+    expect(
+      screen.queryByRole("button", { name: "Back to decision" }),
+    ).toBeNull();
+    expect(screen.getByRole("article", { name: "Notes?" })).toBeTruthy();
   } finally {
     location.hash = previous;
     scroll.mockRestore();

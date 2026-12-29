@@ -116,7 +116,10 @@ function Review({
         <button
           className={styles.chip}
           type="button"
-          onClick={() => onEvidence(citation)}
+          onClick={(e) => {
+            e.currentTarget.focus({ preventScroll: true });
+            onEvidence(citation);
+          }}
         >
           {label} <span aria-hidden="true">↗</span>
         </button>
@@ -205,7 +208,12 @@ function Review({
               ))}
             </ol>
           </div>
-          <article id={panel} aria-labelledby={title} aria-live="polite">
+          <article
+            key={d.id}
+            id={panel}
+            aria-labelledby={title}
+            aria-live="polite"
+          >
             <div>
               <h3>{m.agentProposal}</h3>
               <h2 id={title}>{d.proposal.text}</h2>

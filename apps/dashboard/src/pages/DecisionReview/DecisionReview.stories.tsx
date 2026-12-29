@@ -82,12 +82,14 @@ const meta = {
     sessionKey: value.key,
     load: snapshot(0),
     back: fn(),
+    onEvidence: fn(),
   },
   argTypes: {
     sessionKey: { control: false },
     load: { control: false },
     back: { control: false },
     save: { control: false },
+    onEvidence: { control: false },
   },
 } satisfies Meta<typeof DecisionReview>;
 export default meta;
@@ -100,9 +102,15 @@ export const Default: Story = {
   },
 };
 export const Ambiguous: Story = {
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, args, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: /Where/ }));
     await expect(canvas.getByRole("article", { name: "Where?" })).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Original response 1|元の回答 1/ }),
+    );
+    await expect(args.onEvidence).toHaveBeenCalledWith(
+      value.items[1].responses[0],
+    );
   },
 };
 export const Outcomes: Story = {
