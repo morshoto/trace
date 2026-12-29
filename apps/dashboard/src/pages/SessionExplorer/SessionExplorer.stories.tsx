@@ -302,7 +302,7 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
       );
       await expect(
         await canvas.findByRole("list", {
-          name: /Event timeline|イベントのタイムライン|イベント一覧/,
+          name: /Event timeline|イベント履歴/,
         }),
       ).toBeVisible();
     },
