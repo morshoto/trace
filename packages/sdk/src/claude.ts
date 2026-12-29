@@ -81,13 +81,14 @@ export const claudeReader: Reader = {
         const parent =
           parents.get(scope(parentUuid, agent ?? null)) ??
           parents.get(scope(parentUuid, null));
-        if (parentUuid !== null && !parent) gap("missing-parent");
+        const missingParent = parentUuid !== null && !parent;
+        if (missingParent) gap("missing-parent");
         const blocks =
           typeof message.content === "string"
             ? [{ type: "text", text: message.content }]
             : message.content;
         if (!Array.isArray(blocks) || !blocks.length) {
-          gap("unknown");
+          if (!missingParent) gap("unknown");
           continue;
         }
         for (const [index, block] of blocks.entries()) {
