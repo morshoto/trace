@@ -3,12 +3,30 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
 const { chromium } = await import(pathToFileURL(process.argv[2]))
+import {fork} from 'node:child_process'
+import {once} from 'node:events'
+let worker
 const browser = await chromium.launch({channel:'chrome',headless:true})
 try {
   const page = await browser.newPage()
   await page.route(/^https?:/,route=>route.abort())
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
+  await page.exposeFunction('invoke',async mode=>{
+    if(mode==='cold'){
+      worker?.kill()
+      worker=fork(new URL('./worker.mjs',import.meta.url))
+    }
+    const response=once(worker,'message',{signal:AbortSignal.timeout(9000)})
+    worker.send(mode)
+    const [result]=await response
+    assert.equal(result.added,result.status?0:1)
+    assert.equal(result.sentinel,0)
+    if(!result.status)assert.equal(result.links.length,100)
+    if(mode==='cold')console.log('Input bytes',result.bytes)
+    return result
+  })
+  await page.exposeFunction('abortRun',()=>worker.send('abort'))
   await page.goto(new URL('./evaluate.html',import.meta.url).href)
   const output = page.locator('output')
   const run = async path=>{
@@ -41,5 +59,6 @@ try {
   assert.deepEqual(errors,[])
   console.log(browser.version(),'AC3 passed')
 } finally {
+  worker?.kill()
   await browser.close()
 }
