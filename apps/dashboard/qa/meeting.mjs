@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { audit } from "./disclosure-audit.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { meeting, formats } from "./meeting-kit.mjs";
 import { verifyNote } from "./meeting-note.mjs";
@@ -31,7 +32,7 @@ for (const provider of ["codex", "claude"]) {
     await assert.rejects(
       verifyNote(session, {
         ...files,
-        markdown: Buffer.concat([files.markdown, Buffer.from("OMIT_MEMO")]),
+        markdown: Buffer.concat([files.markdown, Buffer.from("OmitMemo")]),
       }),
     );
     await assert.rejects(
@@ -40,6 +41,25 @@ for (const provider of ["codex", "claude"]) {
   });
 }
 
+test("catch private meeting labels and foreign source text even in hidden bytes", () => {
+  for (const marker of [
+    "coral",
+    "codex-normal",
+    "claude-normal",
+    "OmitMemo",
+    "Initial private wording",
+    "I propose a length check.",
+    "I chose to test the boundary.",
+    "Check the dates",
+    "午後",
+  ]) {
+    for (const value of [marker, encodeURIComponent(marker)])
+      assert.throws(
+        () => audit(Buffer.from(`<!--${value}-->`)),
+        /Excluded content/,
+      );
+  }
+});
 test("twenty serial rounds preserve misses and reject incomplete or failed timing samples", () => {
   const plan = schedule();
   assert.equal(plan.length, 80);
