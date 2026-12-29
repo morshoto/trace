@@ -22,10 +22,10 @@ node apps/cli/dist/index.js sessions --root "$dir/input" --cache "$dir/.trace" -
 Use one dedicated cache per synthetic root with a pre-existing parent.
 Both commands require disjoint directories. Sessions reads cached metadata
 only and checks the source directory exists. Omit --json for human output.
-Sync fully replaces the snapshot. Equal normalized copies collapse.
+Sync reuses unchanged rows and atomically replaces the snapshot. Equal normalized copies collapse.
 Exit 0 includes empty success. Exit 2 means usage error. Exit 3 means partial
 input, with code-only warnings on stderr and a count of accepted sessions.
-When none were readable the old cache remains. Exit 1 means a fatal error
+If no input is usable or a filesystem read fails, the old cache remains. Exit 1 means a fatal error
 such as conflicting copies or invalid cache. Fix inputs and repeat sync.
 No automatic home scan, persistent process, package installation or scoring.
 Run `node --test apps/cli/*.test.mjs` after building to repeat the tests.
