@@ -11,6 +11,13 @@ export type Diagnostic =
   | "partial";
 export type Report = (code: Diagnostic, provider?: Provider) => void;
 
+export type Usage = { scope: "message" | "cumulative"; tokens: number };
+export type ReplayDetail = {
+  id: string;
+  parentUuid?: string | null;
+  tool?: { kind: "call" | "result"; callId: string };
+  usage?: Usage;
+};
 export type ReplayEvent = {
   id: string;
   order: number;
@@ -27,6 +34,7 @@ export type ReplayEvent = {
       kind: "message";
       speaker: "developer" | "assistant" | "context" | "unknown";
       text: string;
+      usage?: Usage;
     }
   | { kind: "tool"; speaker: "tool"; callId: string; output: string }
   | {
@@ -47,10 +55,14 @@ export type Activity = Key & {
 };
 export interface Reader {
   readonly provider: Provider;
-  read(
-    raw: string,
-  ):
-    | { ok: true; session: Session; activity: Activity; warnings: Diagnostic[] }
+  read(raw: string):
+    | {
+        ok: true;
+        session: Session;
+        activity: Activity;
+        details?: ReplayDetail[];
+        warnings: Diagnostic[];
+      }
     | { ok: false; error: Diagnostic };
 }
 
