@@ -1,3 +1,4 @@
+export { renderHtml } from "./html.js";
 export * from "./share.js";
 export * from "./growth.js";
 export const project = "Trace";
