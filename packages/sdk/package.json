@@ -18,5 +18,9 @@
   "dependencies": {
     "yaml": "2.9.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@mermaid-js/diagram-flowchart": "13.0.0",
+    "marked": "18.4.5"
   }
 }
