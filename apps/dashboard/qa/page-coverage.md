@@ -65,3 +65,14 @@ defects, rebuild and inspect again. In the PR record the tested SHA,
 route, story IDs, behavior cases, browser, viewports, relative screenshot
 references, intentional differences and any unresolved risks. Carry the
 same evidence to the integration gate on merged main.
+
+### Scoped Decision Review
+
+The registry key `review` is an in-memory destination within a local
+session. No URL encodes the selected revision. Run the paired harness
+with `--decisions` and again with `--decisions --japanese` after the
+app and Storybook builds. The harness opens the synthetic delayed-reply
+session in the offline worker, invokes Decision Review and compares it
+with `pages-decisionreview--default`. Check the selected response, the
+unknown rationale, and the absence of a verification claim in both themes.
+Also inspect the Ambiguous, Long Proposal, Outcomes and Lifecycle stories.
