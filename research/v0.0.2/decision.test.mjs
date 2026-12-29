@@ -29,7 +29,7 @@ for (const area of [
     if (["codex", "claude"].includes(source)) {
       assert.match(
         row[3],
-        /https:\/\/github.com\/morshoto\/trace\/blob\/[a-f0-9]{40}\/research\/v0.0.2\//,
+        /https:\/\/github.com\/morshoto\/trace\/blob\/[a-f0-9]{64}\/research\/v0.0.2\//,
       );
       assert.ok(row[3].includes("/" + source + ".md)"));
     } else {
