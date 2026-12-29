@@ -158,3 +158,51 @@ test("same-key resync invalidates a prior selection even at the same size", asyn
   sync();
   await expect(createBriefing(cache, root, key, selection)).rejects.toThrow();
 });
+
+test("observed actions produce distinct questions without repeating developer statements", async () => {
+  const { cache, root, file, source, sync } = await setup();
+  const actions = [
+    "I accept this proposal.",
+    "Instead, use a second queue.",
+    "Defer this.",
+    "I ran the suite and saw it pass.",
+  ];
+  const extra = actions.flatMap((message, i) => [
+    {
+      type: "event_msg",
+      timestamp: 20 + i * 2,
+      payload: {
+        type: "agent_message",
+        message: `I propose option OMIT_${i}.`,
+      },
+    },
+    {
+      type: "event_msg",
+      timestamp: 21 + i * 2,
+      payload: { type: "user_message", message },
+    },
+  ]);
+  writeFileSync(
+    file,
+    source.trimEnd() +
+      "\n" +
+      extra.map((r) => JSON.stringify(r)).join("\n") +
+      "\n",
+  );
+  sync();
+  const { scope } = await readCorrections(cache, root, key);
+  const draft = await createBriefing(cache, root, key, {
+    scope,
+    correctionRevision: 0,
+    decisionIds: [11, 13, 15, 17].map((n) => `d_line${n}_0`),
+  });
+  expect(draft.items.map((i) => i.suggestion)).toEqual([
+    "adoption",
+    "revision",
+    "deferral",
+    "verification",
+  ]);
+  expect(new Set(draft.items.map((i) => i.question)).size).toBe(4);
+  for (const text of [...actions, "OMIT_"])
+    expect(JSON.stringify(draft)).not.toContain(text);
+});

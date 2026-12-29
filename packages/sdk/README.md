@@ -30,3 +30,21 @@ handling, observed-weight totals and local weight changes.
 
 See [evaluation attempts](attempts.md) for confirmation, cancellation,
 reuse, local storage and history.
+
+### Private briefing templates
+
+`createBriefing(cache, root, key, selection?)` and the dashboard's
+`briefing(key, selection?)` prepare a private, unsaved version 1 template.
+The dashboard wraps the same value in a Result. For a nonempty selection
+use the current Decision Review overlay's `scope` and `revision` as
+`{scope, correctionRevision, decisionIds}`. IDs are local to this exact
+review. Use the caller's explicit order. An omitted selection or empty
+list starts with a blank memo and zero topics. No decision, including a
+confirmed one, is selected automatically.
+
+Each item contains a stable local decision ID, editable topic and question,
+the decision state behind the suggestion and the original
+proposal span for private navigation. The questions come from offline templates.
+An unanswered proposal remains open for discussion. No transcript, rationale edit, reply or tool result is copied.
+The draft includes private coordinates and must never be sent to a renderer
+as Share v1. Existing contracts and stored records need no migration.

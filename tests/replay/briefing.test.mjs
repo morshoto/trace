@@ -28,7 +28,7 @@ async function setup(t) {
   mkdirSync(root);
   const inputs = ["v3/codex-log.jsonl", "v1/codex-normal.jsonl"].map((name) => {
     const data = readFileSync(
-      new URL("../../fixtures/synthetic/" + name, import.meta.url),
+      new URL(`../../fixtures/synthetic/${name}`, import.meta.url),
     );
     const file = join(root, name.slice(3));
     writeFileSync(file, data);
