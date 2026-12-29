@@ -1,5 +1,5 @@
 import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
-import { readReplay } from "@trace-internal/sdk";
+import { commandCounts, readReplay } from "@trace-internal/sdk";
 import type {
   Key,
   Reader,
@@ -11,7 +11,9 @@ import { z } from "zod";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { privateDetail } from "../../../contracts/v2/detail.mjs";
 
-type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }>;
+type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
+  commandCounts?: ReturnType<typeof commandCounts>;
+};
 type SessionBrowser = {
   review?: LoadReview;
   save?: SaveCorrection;
@@ -29,6 +31,12 @@ const key = z.strictObject({
 });
 const query = z.strictObject({
   provider: provider.optional(),
+  facets: z.boolean().optional(),
+  directory: z
+    .string()
+    .regex(/^(unknown|dir_[0-9a-f]{64})$/)
+    .optional(),
+  hour: z.int().min(0).max(23).optional(),
   keyword: z.string().optional(),
   dateMode: z.literal("activity").optional(),
   from: z.string().optional(),
@@ -53,7 +61,7 @@ const edit = z.discriminatedUnion("op", [
 const request = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("stats"),
-    filters: query.pick({ provider: true, from: true, to: true }),
+    filters: query.pick({ facets: true, provider: true, from: true, to: true }),
   }),
   z.strictObject({ op: z.literal("review"), key }),
   z.strictObject({ op: z.literal("correct"), key, edit }),
@@ -144,7 +152,16 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
     const { key, capability } = detail.value;
     return {
       ok: true,
-      value: { ...metadata, session, activity, key, capability },
+      value: {
+        ...metadata,
+        ...(metadata.log
+          ? { commandCounts: commandCounts(metadata.log.executions) }
+          : {}),
+        session,
+        activity,
+        key,
+        capability,
+      },
     } as const;
   } catch {
     return { ok: false, error: "failed" } as const;

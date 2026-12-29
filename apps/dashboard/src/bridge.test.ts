@@ -178,3 +178,30 @@ test("correction writes bind a decision and scope without exposing paths", async
     }),
   ).toEqual({ ok: false, error: "conflict" });
 });
+test("derived command counts come from the scoped execution ledger", async () => {
+  const raw = readFileSync(
+    new URL(
+      "../../../fixtures/synthetic/v3/codex-ledger.jsonl",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const data = codexReader.read(raw);
+  if (!data.ok) throw Error("fixture");
+  const key = { provider: "codex", id: "ledger", revision: 1 };
+  expect(
+    await dispatch(
+      { ...browser, inspect: async () => ({ ok: true, value: data }) },
+      { op: "detail", key },
+    ),
+  ).toMatchObject({
+    ok: true,
+    value: {
+      commandCounts: ["cat", "git", "rg"].map((name) => ({
+        name,
+        count: 1,
+        heuristic: 1,
+      })),
+    },
+  });
+});

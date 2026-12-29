@@ -1,3 +1,4 @@
+import { directoryLabels, permitted, preview } from "./facets.js";
 import { realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { Result } from "../../../contracts/v2/client.mjs";
@@ -92,6 +93,9 @@ export function validQuery(q: SessionQuery) {
       [
         "provider",
         "keyword",
+        "directory",
+        "facets",
+        "hour",
         "from",
         "to",
         "cursor",
@@ -106,6 +110,12 @@ export function validQuery(q: SessionQuery) {
       q.provider === "codex" ||
       q.provider === "claude") &&
     (q.dateMode === undefined || q.dateMode === "activity") &&
+    (q.hour === undefined ||
+      (Number.isInteger(q.hour) && q.hour >= 0 && q.hour < 24)) &&
+    (q.directory === undefined ||
+      (typeof q.directory === "string" &&
+        /^(unknown|dir_[0-9a-f]{64})$/.test(q.directory))) &&
+    (q.facets === undefined || typeof q.facets === "boolean") &&
     (q.keyword === undefined || typeof q.keyword === "string") &&
     (q.cursor === undefined || typeof q.cursor === "string") &&
     [q.from, q.to].every(
@@ -140,6 +150,9 @@ export function createSessionBrowser(cache: string, root: string) {
           limit,
           dateMode,
           keyword,
+          q.directory,
+          q.hour,
+          q.facets,
           start,
         ]);
       const start = q.cursor === undefined ? 0 : Number(q.cursor.split(".")[0]);
@@ -160,27 +173,46 @@ export function createSessionBrowser(cache: string, root: string) {
       const candidates = rows.filter(
         (r) =>
           (!provider || r.provider === provider) &&
-          (dateMode || inRange(r.startedAt)),
+          (q.hour !== undefined || dateMode || inRange(r.startedAt)),
       );
-      const need = !!(keyword || dateMode);
-      const found = load(root, files, need ? candidates : []);
-      const incomplete = need && found.size !== candidates.length;
+      const rich = !!(q.facets || q.directory || q.hour !== undefined);
+      const need = !!(keyword || dateMode || rich);
+      const found = load(root, files, rich ? rows : need ? candidates : []);
+      const dirs = directoryLabels(found.values());
+      const incomplete =
+        need && found.size !== (rich ? rows : candidates).length;
       if (incomplete && start) return { ok: false, error: "stale" };
       const matches = candidates.filter((r) => {
         if (!need) return true;
         const item = found.get(identity(r));
         if (!item) return false;
         if (
+          q.hour === undefined &&
           dateMode &&
           (from || to) &&
-          !item.activity.events.some((e) => inRange(e.time))
+          !item.activity.events.some((e) => inRange(e.time)) &&
+          !item.log?.events.some((e) => inRange(e.time))
+        )
+          return false;
+        if (
+          q.directory &&
+          (item.log?.directory?.key ?? "unknown") !== q.directory
+        )
+          return false;
+        if (
+          q.hour !== undefined &&
+          !item.log?.executions?.some(
+            (e) =>
+              e.kind === "shell" &&
+              e.time !== null &&
+              inRange(e.time) &&
+              new Date(e.time).getUTCHours() === q.hour,
+          )
         )
           return false;
         return (
           fold(r.id).includes(keyword) ||
-          item.session.events.some(
-            (e) => e.kind === "message" && fold(e.text).includes(keyword),
-          )
+          permitted(item, (s) => fold(s).includes(keyword))
         );
       });
       if (!current() || (start > 0 && start >= matches.length))
@@ -188,7 +220,11 @@ export function createSessionBrowser(cache: string, root: string) {
       return {
         ok: true,
         value: {
-          items: matches.slice(start, start + limit).map((r) => ({ ...r })),
+          items: matches.slice(start, start + limit).map((r) => ({
+            ...r,
+            ...(rich ? preview(found.get(identity(r)), dirs) : {}),
+          })),
+          ...(rich ? { directories: [...dirs.values()] } : {}),
           cursor:
             !incomplete && start + limit < matches.length
               ? cursor(start + limit)

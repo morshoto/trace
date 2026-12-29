@@ -126,3 +126,264 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
   expect(detail.querySelector(".event-content")?.textContent).toBe(evidence);
   expect(detail.textContent).toContain("event-2");
 });
+
+import { act, fireEvent, within } from "@testing-library/react";
+import type { SessionPage, Key } from "@trace-internal/sdk";
+import { legacyReplay } from "@trace-internal/sdk";
+const directories = [
+  { key: "dir_" + "a".repeat(64), label: "study · aaaaaaaa" },
+  { key: "dir_" + "b".repeat(64), label: "study · bbbbbbbb" },
+  { key: "unknown", label: "Unknown" },
+];
+async function richPage() {
+  const result = await demoSearch({ limit: 2 });
+  if (!result.ok) throw Error();
+  const items = result.value.items.map((r, i) => ({
+    ...r,
+    directory: directories[i],
+    label: i ? "見直し" : "Study plan",
+    labelSource: i ? ("derived" as const) : ("recorded" as const),
+    executionCount: i ? null : 0,
+  }));
+  return {
+    ok: true as const,
+    value: {
+      items,
+      directories,
+      cursor: null,
+      partial: false,
+    } satisfies SessionPage,
+  };
+}
+async function evidence(key: Key) {
+  const data = await demoDetail(key);
+  if (!data.ok) throw Error();
+  const log = legacyReplay(data.value.session, data.value.activity);
+  log.events[0].kind = "prompt";
+  log.events[0].text = key.id + " <img> 参考";
+  return { ok: true as const, value: { ...data.value, log } };
+}
+test("compose once and clear the midnight facet independently", async () => {
+  const user = userEvent.setup(),
+    search = vi.fn(richPage);
+  const base = {
+    provider: "codex" as const,
+    dateMode: "activity" as const,
+    from: "1970-01-01",
+    to: "1970-01-02",
+    directory: directories[0].key,
+  };
+  render(
+    <SessionExplorer
+      facets
+      search={search}
+      initialFilters={{ ...base, hour: 0 }}
+    />,
+  );
+  await screen.findByText("Study plan");
+  expect(search).toHaveBeenCalledWith({
+    ...base,
+    limit: 25,
+    facets: true,
+    hour: 0,
+  });
+  const field = screen.getByLabelText("Keyword");
+  fireEvent.compositionStart(field);
+  fireEvent.change(field, { target: { value: "わ" } });
+  fireEvent.change(field, { target: { value: "和" } });
+  expect(search).toHaveBeenCalledTimes(1);
+  fireEvent.compositionEnd(field);
+  await screen.findByText("Study plan");
+  expect(search).toHaveBeenCalledTimes(2);
+  await user.click(screen.getByRole("button", { name: /Remove.*00:00 UTC/ }));
+  expect(search).toHaveBeenLastCalledWith({
+    ...base,
+    keyword: "和",
+    facets: true,
+    limit: 25,
+  });
+  const dir = screen.getByLabelText("Directory");
+  await user.selectOptions(dir, "study · bbbbbbbb");
+  expect(search).toHaveBeenLastCalledWith(
+    expect.objectContaining({ directory: directories[1].key }),
+  );
+  await user.selectOptions(dir, "Unknown");
+  expect(search).toHaveBeenLastCalledWith(
+    expect.objectContaining({ directory: "unknown" }),
+  );
+});
+test("focused preview uses exact keys, rejects a late response and returns after jumping", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const detail = vi.fn(async (key: Key) => {
+    if (key.id === "demo-0") await pending;
+    return evidence(key);
+  });
+  render(<SessionExplorer facets search={richPage} detail={detail} />);
+  await user.hover(await screen.findByText("Study plan"));
+  expect(detail).toHaveBeenCalledWith({
+    provider: "codex",
+    id: "demo-0",
+    revision: 1,
+  });
+  const preview = screen.getByRole("complementary", {
+    name: "Session preview",
+  });
+  const button = screen.getByRole("button", { name: "Preview session 2" });
+  act(() => button.focus());
+  await user.keyboard("{Enter}");
+  const open = within(preview).getByRole("button", { name: "Open session" });
+  expect(document.activeElement).toBe(open);
+  await act(async () => release());
+  expect(preview.textContent).toContain("demo-1 <img> 参考");
+  expect(preview.textContent).not.toContain("demo-0");
+  expect(preview.querySelector("img")).toBeNull();
+  expect(preview.textContent).toContain("Derived");
+  await user.keyboard("{Enter}");
+  await user.type(await screen.findByLabelText("Event number"), "3");
+  await user.click(screen.getByRole("button", { name: "Jump" }));
+  expect(screen.getByRole("article").textContent).toContain("event-3");
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Open session" }),
+  );
+  expect(
+    screen.getByRole("button", { name: /見直し/ }).getAttribute("aria-pressed"),
+  ).toBe("true");
+});
+test("discard a foreign revision and clear its preview on filter changes", async () => {
+  const user = userEvent.setup();
+  const detail = async (key: Key) => {
+    const data = await evidence(key);
+    data.value.log.key.revision++;
+    return data;
+  };
+  render(<SessionExplorer facets search={richPage} detail={detail} />);
+  await user.hover(await screen.findByText("Study plan"));
+  expect(await screen.findByText("Preview unavailable.")).toBeTruthy();
+  expect(screen.queryByText(/<img>/)).toBeNull();
+  await user.type(screen.getByLabelText("Keyword"), "z");
+  expect(screen.queryByText("Preview unavailable.")).toBeNull();
+});
+test("only observed prompts, questions or replies are eligible for preview", async () => {
+  const user = userEvent.setup();
+  const detail = async (key: Key) => {
+    const data = await evidence(key);
+    data.value.log.events[0].kind = "message";
+    return data;
+  };
+  render(<SessionExplorer facets search={richPage} detail={detail} />);
+  await user.hover(await screen.findByText("Study plan"));
+  expect(
+    await screen.findByText("No recorded prompt, question or reply."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/<img>/)).toBeNull();
+});
+test("preview focus can return directly to the same row across pages", async () => {
+  const user = userEvent.setup();
+  const search = vi.fn(async ({ cursor }: { cursor?: string }) => {
+    const { value } = await richPage();
+    return {
+      ok: true as const,
+      value: {
+        ...value,
+        items: [value.items[cursor ? 1 : 0]],
+        cursor: cursor ? null : "next",
+      },
+    };
+  });
+  render(<SessionExplorer facets search={search} detail={evidence} />);
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  const row = await screen.findByRole("button", { name: /見直し/ });
+  expect(document.activeElement).toBe(row);
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Open session" }),
+  );
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(row);
+  await user.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(await screen.findByRole("button", { name: /Study plan/ })).toBe(
+    document.activeElement,
+  );
+});
+
+import { summaryExample } from "../../../qa/summary-example.js";
+test("ranked commands open a scoped ledger and Escape restores the trigger", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = summaryExample("mixed");
+  render(<SessionExplorer facets {...client} />);
+  await user.click(await screen.findByText("調査"));
+  const trigger = await screen.findByRole("button", { name: /^rg 1/ });
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.textContent).toContain("121 ms");
+  expect(dialog.textContent).toContain("Exit 1");
+  expect(dialog.textContent).not.toContain("120 ms");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  await user.click(screen.getByRole("button", { name: "Usage details" }));
+  expect(screen.getByRole("dialog").textContent).toContain("110");
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: /example-b/ }));
+  expect(screen.getByRole("dialog").textContent).toContain("example-a");
+  expect(screen.getByRole("dialog").textContent).toContain("Wildcard");
+});
+test("missing usage and unknown executions never display a fabricated zero", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...summaryExample("missing")} />);
+  await user.click(await screen.findByText("調査"));
+  expect(await screen.findByText("Execution data unavailable.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Usage details" })).toBeNull();
+});
+test("a new workspace cannot reuse a cursor or preview from its predecessor", async () => {
+  const user = userEvent.setup();
+  const source = async ({ cursor }: { cursor?: string }) => {
+    const { value } = await richPage();
+    return {
+      ok: true as const,
+      value: { ...value, cursor: cursor ? null : "old-workspace" },
+    };
+  };
+  const app = render(
+    <SessionExplorer facets search={source} detail={evidence} />,
+  );
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  await screen.findByRole("button", { name: "Previous page" });
+  await screen.findByText(/demo-0 <img>/);
+  const next = vi.fn(richPage);
+  app.rerender(<SessionExplorer facets search={next} detail={evidence} />);
+  await screen.findByText("Study plan");
+  expect(next).toHaveBeenCalledExactlyOnceWith({ limit: 25, facets: true });
+  expect(screen.queryByText(/demo-0 <img>/)).toBeNull();
+});
+
+import { SessionDetail } from "../../timeline.js";
+test("replacing the active client drops a dialog even with the same revision key", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const key = { id: "project", provider: "codex", revision: 1 } as const;
+  const close = vi.fn(),
+    user = userEvent.setup();
+  const first = summaryExample("mixed");
+  const app = render(
+    <SessionDetail sessionKey={key} detail={first.detail} close={close} />,
+  );
+  await user.click(await screen.findByRole("button", { name: /example-b/ }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  app.rerender(
+    <SessionDetail
+      sessionKey={key}
+      detail={() => new Promise(() => {})}
+      close={close}
+    />,
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(/example-b/)).toBeNull();
+});

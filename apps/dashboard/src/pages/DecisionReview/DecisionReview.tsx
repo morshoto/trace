@@ -73,7 +73,7 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
     };
   }, [load, sessionKey, reload]);
   useEffect(() => {
-    function escape(e: KeyboardEvent) {
+    function onEscape(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
         if (pending) return;
@@ -85,8 +85,8 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
         back();
       }
     }
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
   }, [back, draft, pending]);
   const d = Array.isArray(items) ? items[selection] : undefined;
   const entry = overlay?.entries.find((e) => e.decisionId === d?.id);

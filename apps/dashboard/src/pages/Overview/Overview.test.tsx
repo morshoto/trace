@@ -164,3 +164,32 @@ test("language changes preserve UTC selection and the chart", async () => {
   ).toBe("true");
   expect(screen.getByRole("status").textContent).toContain("12 件");
 });
+
+import { summaryExample } from "../../../qa/summary-example.js";
+test("a recent session breadcrumb opens its opaque project with the active range", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const open = vi.fn(),
+    user = userEvent.setup();
+  try {
+    render(
+      <Overview
+        indexed={{
+          ...summaryExample(),
+          filters: { from: "2026-11-01" },
+          change: () => {},
+          open,
+        }}
+      />,
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /project|調査/ }),
+    );
+    await user.click(await screen.findByRole("button", { name: "team" }));
+    expect(open).toHaveBeenCalledWith({
+      from: "2026-11-01",
+      directory: expect.stringMatching(/^dir_/),
+    });
+  } finally {
+    scroll.mockRestore();
+  }
+});

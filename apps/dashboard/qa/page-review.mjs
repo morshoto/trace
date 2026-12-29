@@ -68,9 +68,21 @@ async function review() {
     const report = [];
     const indexed = process.argv.includes("--indexed");
     const workspaces = [];
+    if (process.argv.includes("--decisions")) {
+      const { decisionFixture } = await import("./decision-fixture.mjs");
+      const { page } = await decisionFixture({
+        after: (fn) => cleanups.unshift(fn),
+      });
+      workspaces.push({ state: "review", page });
+    }
     if (indexed) {
       const { fixture } = await import("./overview-fixture.mjs");
       const scope = { after: (fn) => cleanups.unshift(fn) };
+      const { facetFixture } = await import("./facet-fixture.mjs");
+      workspaces.push({
+        state: "directory-preview",
+        page: await facetFixture(scope),
+      });
       for (const state of ["indexed", "multi-month", "indexed-empty"]) {
         const { page } = await fixture(
           scope,
@@ -160,7 +172,11 @@ async function review() {
             colorScheme: theme,
             reducedMotion: "reduce",
           });
-          await live.goto("https://trace.invalid/#overview");
+          await live.goto(
+            state === "directory-preview"
+              ? "https://trace.invalid/#explorer"
+              : "https://trace.invalid/#overview",
+          );
           await live.reload();
           await live.locator(".theme select").selectOption(theme);
           await live.locator(".language select").selectOption(language);
@@ -189,6 +205,33 @@ async function review() {
               identical: png.equals(story.png),
               ...proof,
             });
+          }
+          if (state === "review") {
+            await live.goto("https://trace.invalid/#explorer");
+            await live
+              .getByRole("button", { name: /harbor/ })
+              .first()
+              .click();
+            await live
+              .getByRole("button", {
+                name: language === "ja" ? "判断の振り返り" : "Decision Review",
+              })
+              .click();
+            await pair(
+              "review",
+              "pages-decisionreview--default",
+              "main article:visible h2:text-is('When?')",
+            );
+            continue;
+          }
+          if (state === "directory-preview") {
+            await live.locator("main li button[aria-pressed]").first().hover();
+            await pair(
+              "explorer",
+              "pages-sessionexplorer--directory-preview",
+              "main aside blockquote",
+            );
+            continue;
           }
           await pair(
             "overview",
@@ -237,7 +280,14 @@ async function review() {
         }
         for (const [id, ready] of [
           ...(indexed
-            ? [["pages-overview--japanese-recent", "main li strong"]]
+            ? [
+                ["pages-overview--japanese-recent", "main li strong"],
+                [
+                  "pages-sessionexplorer--incoming-hour",
+                  "main aside blockquote",
+                ],
+                ["pages-sessionexplorer--missing-preview", "main aside h2"],
+              ]
             : []),
           ["pages-notfound--long-label", "main a"],
           ["pages-sessionexplorer--long-labels", "main li strong"],

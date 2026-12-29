@@ -109,3 +109,4 @@ test("pnpm rejects incompatible engines from root and dashboard", async (t) => {
   }
 });
 import "./ledger.mjs";
+import "./facets.mjs";

@@ -1,11 +1,22 @@
 import { createContext, useContext } from "react";
 import { useLocale } from "./locale.js";
-import type { Activity, Key, ReplayEvent, Session } from "@trace-internal/sdk";
+import type {
+  Activity,
+  Key,
+  ReplayEvent,
+  Session,
+  ReplayV3,
+} from "@trace-internal/sdk";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./timeline.css";
+import { SessionSummary } from "./session-summary.js";
 
 type Replay = {
+  commandCounts?: ReturnType<
+    typeof import("@trace-internal/sdk").commandCounts
+  >;
+  log?: ReplayV3;
   session: Session;
   activity: Activity;
   details?: {
@@ -16,10 +27,10 @@ type Replay = {
 };
 export type Detail = (key: Key) => Promise<Result<Replay>>;
 
-function matches(key: Key, value: Replay) {
+export function matches(key: Key, value: Replay) {
   const { session, activity } = value;
   return (
-    [session, activity].every(
+    [session, activity, ...(value.log ? [value.log.key] : [])].every(
       (k) =>
         k.provider === key.provider &&
         k.id === key.id &&
@@ -32,26 +43,40 @@ function matches(key: Key, value: Replay) {
 
 type OpenReview = (key: Key) => void;
 export const ReviewContext = createContext<OpenReview | undefined>(undefined);
-export function SessionDetail({
-  onReview,
-  sessionKey,
-  detail,
-  close,
-}: {
+type DetailProps = {
   onReview?: OpenReview;
   sessionKey: Key;
   detail: Detail;
   close: () => void;
-}) {
+  onDirectory?: (directory: string) => void;
+};
+export function SessionDetail(props: DetailProps) {
+  const { provider, id, revision } = props.sessionKey;
+  return (
+    <ScopedDetail key={JSON.stringify([provider, id, revision])} {...props} />
+  );
+}
+function ScopedDetail({
+  onReview,
+  onDirectory,
+  sessionKey,
+  detail,
+  close,
+}: DetailProps) {
   const { m } = useLocale();
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
+  const [source, bind] = useState(() => detail);
+  if (source !== detail) {
+    bind(() => detail);
+    setState("loading");
+  }
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, []);
+  }, [detail]);
   useEffect(() => {
     let active = true;
     const { provider, id, revision } = sessionKey;
@@ -69,7 +94,12 @@ export function SessionDetail({
         if (active) setState("failed");
       });
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      )
+        close();
     };
     window.addEventListener("keydown", onEscape);
     return () => {
@@ -93,10 +123,20 @@ export function SessionDetail({
           {m.review}
         </button>
       )}
-      <h2>{sessionKey.id}</h2>
-      <p>
-        {sessionKey.provider} · {m.revision} {sessionKey.revision}
-      </p>
+      {typeof state !== "string" && state.log ? (
+        <SessionSummary
+          log={state.log}
+          counts={state.commandCounts}
+          onDirectory={onDirectory}
+        />
+      ) : (
+        <>
+          <h2>{sessionKey.id}</h2>
+          <p>
+            {sessionKey.provider} · {m.revision} {sessionKey.revision}
+          </p>
+        </>
+      )}
       {state === "loading" ? (
         <output>{m.loadingEvents}</output>
       ) : state === "failed" ? (

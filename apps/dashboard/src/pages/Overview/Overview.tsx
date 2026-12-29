@@ -19,7 +19,7 @@ type Indexed = {
   detail: LocalClient["detail"];
   filters: StatsFilters;
   change: (filters: StatsFilters) => void;
-  open: (next: StatsFilters) => void;
+  open: (next: StatsFilters & { directory?: string; hour?: number }) => void;
 };
 export type OverviewProps = {
   indexed?: Indexed;
@@ -91,7 +91,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
   }
   if (selected)
     return (
-      <SessionDetail sessionKey={selected} close={close} detail={detail} />
+      <div className={styles.recentDetail}>
+        <SessionDetail
+          onDirectory={(directory) => open({ ...filters, directory })}
+          sessionKey={selected}
+          close={close}
+          detail={detail}
+        />
+      </div>
     );
   return (
     <section className={styles.indexed} aria-label={m.workspaceActivity}>
