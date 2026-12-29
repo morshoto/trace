@@ -34,6 +34,7 @@
 .indexed :global(.plot) {
   overflow: auto;
   display: grid;
+  grid-auto-rows: auto;
   grid-template-columns: max-content minmax(1rem, 1fr) max-content;
   gap: 0 clamp(0.5rem, 2vw, 1.5rem);
   height: auto;

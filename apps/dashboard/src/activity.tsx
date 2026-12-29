@@ -140,7 +140,9 @@ export function ActivityChart({
               {days[0][0]} – {days.at(-1)?.[0]} UTC
             </span>
             <output>
-              {active[0]} · {eventLabel(active[1])}
+              {open
+                ? "Select a day to explore sessions"
+                : `${active[0]} · ${eventLabel(active[1])}`}
             </output>
           </div>
           <div className="plot">
@@ -198,7 +200,7 @@ export function ActivityChart({
             </table>
           </details>
         </>
-      ) : (
+      ) : stats && !sessions ? null : (
         <p>{unknown ? "No dated activity" : "No activity"}</p>
       )}
       <p className="note">
