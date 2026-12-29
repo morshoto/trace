@@ -1,7 +1,9 @@
 import type { en } from "./en.js";
 
 const number = new Intl.NumberFormat("ja").format;
+import { meeting } from "./meeting.js";
 export const ja = {
+  presentation: meeting.ja.presentation,
   studio: "エクスポートスタジオ",
   openStudio: "エクスポート",
   shareFormat: "形式",

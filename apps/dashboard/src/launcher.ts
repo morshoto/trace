@@ -1,3 +1,4 @@
+import { bindPresentation } from "./presentation-window.js";
 import { languageSetting } from "./language-setting.js";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
@@ -127,6 +128,7 @@ export async function openDashboard(
       });
     });
     const page = await context.newPage();
+    const clearPresentation = await bindPresentation(browser, page, worker);
     await page.exposeBinding("traceLanguage", ({ frame }, value: unknown) => {
       if (
         frame === page.mainFrame() &&
@@ -140,6 +142,12 @@ export async function openDashboard(
         frame.url().split("#")[0] !== origin + "/"
       )
         return { ok: false, error: "denied" };
+      if (
+        (input?.op === "share" && input.action?.type !== "present") ||
+        input?.op === "correct" ||
+        input?.op === "edit-briefing"
+      )
+        void clearPresentation();
       return worker.request(input);
     });
     const closed = Promise.race([

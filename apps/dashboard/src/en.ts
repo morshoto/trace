@@ -1,4 +1,6 @@
+import { meeting } from "./meeting.js";
 export const en = {
+  presentation: meeting.en.presentation,
   studio: "Export Studio",
   openStudio: "Export",
   shareFormat: "Format",

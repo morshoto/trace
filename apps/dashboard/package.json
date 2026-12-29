@@ -6,7 +6,7 @@
   },
   "type": "module",
   "scripts": {
-    "build": "tsc && vite build --base ./ --outDir dist/web",
+    "build": "tsc && vite build --base ./ --outDir dist/web && vite build --config presentation.config.mjs --base ./ --outDir dist/presentation",
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
     "timeline": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/timeline.mjs",

@@ -85,6 +85,7 @@ test("reload cannot recover the shared content and session switching closes the 
   const done = next.waitForEvent("close");
   await page.keyboard.press("Escape");
   await done;
+  await button(page, "Back to sessions").click();
   await page
     .getByRole("button", { name: /lagoon/ })
     .first()
