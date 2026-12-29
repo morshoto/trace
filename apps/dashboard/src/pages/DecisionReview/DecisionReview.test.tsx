@@ -361,3 +361,128 @@ test("selecting another decision cancels an outstanding citation", async () => {
     scroll.mockRestore();
   }
 });
+
+const suggest = async (
+  key: typeof data.key,
+  selection?: { decisionIds: string[] },
+) => ({
+  ok: true as const,
+  value: {
+    version: 1 as const,
+    key,
+    scope,
+    correctionRevision: 0,
+    memo: "",
+    items: (selection?.decisionIds ?? []).map((decisionId) => {
+      const proposal = data.items.find((d) => d.id === decisionId)!.proposal;
+      return {
+        decisionId,
+        topic: proposal.text,
+        question: "Discuss " + proposal.text,
+        source: proposal.evidence,
+      };
+    }),
+  },
+});
+test("keyboard builds an ordered private agenda, visits a source and removes one topic", async () => {
+  const user = userEvent.setup(),
+    briefing = vi.fn(suggest),
+    onEvidence = vi.fn(),
+    onAgenda = vi.fn();
+  render(
+    <DecisionReview {...editable} {...{ briefing, onEvidence, onAgenda }} />,
+  );
+  const toggle = await screen.findByRole("checkbox", {
+    name: "Discuss in 1on1",
+  });
+  expect((toggle as HTMLInputElement).checked).toBe(false);
+  expect(briefing).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: /Notes\?/ }));
+  const current = screen.getByRole("checkbox");
+  current.focus();
+  await user.keyboard("[Space]");
+  await screen.findByText("Discuss Notes?");
+  await user.click(screen.getByRole("button", { name: /When\?/ }));
+  await user.click(screen.getByRole("checkbox"));
+  const ids = [data.items[2].id, decisionId];
+  await screen.findByText("Discuss When?");
+  expect(briefing).toHaveBeenLastCalledWith(data.key, {
+    scope,
+    correctionRevision: 0,
+    decisionIds: ids,
+  });
+  await user.click(screen.getByRole("button", { name: "Topic source 1" }));
+  expect(onEvidence).toHaveBeenCalledWith(data.items[2].proposal);
+  await user.click(screen.getByRole("button", { name: "Remove topic 2" }));
+  await user.click(await screen.findByRole("button", { name: "Open 1on1" }));
+  expect(onAgenda).toHaveBeenCalledWith(
+    expect.objectContaining({
+      key: data.key,
+      items: [expect.objectContaining({ decisionId: ids[0] })],
+    }),
+  );
+  expect(screen.queryByText("Discuss When?")).toBeNull();
+});
+test("exclusion removes the topic and undo cannot silently reselect it", async () => {
+  const user = userEvent.setup();
+  const save = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      value: {
+        ...overlay,
+        revision: 1,
+        entries: [{ decisionId, excluded: true }],
+      },
+    })
+    .mockResolvedValueOnce({ ok: true, value: { ...overlay, revision: 2 } });
+  render(<DecisionReview {...editable} briefing={suggest} save={save} />);
+  await user.click(await screen.findByRole("checkbox"));
+  await screen.findByText("Discuss When?");
+  await user.click(
+    screen.getByRole("button", { name: "Exclude from selection" }),
+  );
+  expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(
+    true,
+  );
+  expect(screen.queryByText("Discuss When?")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Undo last change" }));
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
+    false,
+  );
+});
+test("rejects foreign previews and drops pending topics on session switch", async () => {
+  const user = userEvent.setup();
+  const key = { ...data.key, id: "second" };
+  let release!: () => void;
+  const pending = new Promise<void>((r) => {
+    release = r;
+  });
+  const briefing = vi
+    .fn(suggest)
+    .mockImplementationOnce(async (_, s) => suggest(key, s))
+    .mockImplementationOnce(async (k, s) => {
+      await pending;
+      return suggest(k, s);
+    });
+  const view = render(<DecisionReview {...editable} briefing={briefing} />);
+  await user.click(await screen.findByRole("checkbox"));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Discuss When?")).toBeNull();
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(screen.getByRole("checkbox"));
+  view.rerender(
+    <DecisionReview
+      {...editable}
+      sessionKey={key}
+      load={async () => ({
+        ok: true,
+        value: { key, overlay: { ...overlay, key }, items: [] },
+      })}
+      briefing={briefing}
+    />,
+  );
+  await act(async () => release());
+  await screen.findByText("No decisions found.");
+  expect(screen.queryByText("Discuss When?")).toBeNull();
+});
