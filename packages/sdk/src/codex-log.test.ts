@@ -172,3 +172,43 @@ test("distinct prompts and unlinked answers survive mirrored history", () => {
   ).toEqual(["ambiguous", "ambiguous", "ambiguous"]);
   expect(unmatchedReplies(data)).toHaveLength(6);
 });
+
+test("goal metadata stays context even with surrounding instructions", () => {
+  const input = rows();
+  input[1].payload.message =
+    '<codex_internal_context source="goal">OMIT_BEFORE\n<goal_objective>Review 候補</goal_objective>\nOMIT_AFTER</codex_internal_context>';
+  const goal = log(input).events[0];
+  expect(goal).toMatchObject({
+    kind: "goal",
+    role: "context",
+    text: "Review 候補",
+  });
+  input[1].payload.message = input[1].payload.message.replace(
+    "OMIT_AFTER",
+    "<goal_objective>Other</goal_objective>",
+  );
+  expect(log(input).events[0].kind).toBe("gap");
+});
+
+test("question text, status and times remain scoped across intermittent records", () => {
+  const input = rows();
+  input[4].timestamp = "unavailable";
+  input[8].payload.message = input[8].payload.message.replace(
+    "Later",
+    "Later ",
+  );
+  const data = log(input);
+  expect(matchReplies(data)[0]).toMatchObject({
+    status: "free-text",
+    selected: null,
+    question: { time: null },
+    reply: { time: 6, text: "Later " },
+  });
+  const hidden = rows();
+  hidden[7].payload.phase = "reasoning";
+  hidden[7].payload.message = "OMIT_PRIVATE";
+  expect(log(hidden).events.find((e) => e.event === "line8")).toMatchObject({
+    role: "unknown",
+    text: "omitted",
+  });
+});
