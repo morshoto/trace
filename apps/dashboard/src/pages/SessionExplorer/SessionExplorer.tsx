@@ -1,3 +1,4 @@
+import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail } from "../../timeline.js";
 import type {
   SessionQuery,
@@ -18,12 +19,6 @@ type Filters = Omit<SessionQuery, "cursor" | "limit">;
 type Request = { filters: Filters; pages: (string | undefined)[] };
 const initial: Request = { filters: {}, pages: [undefined] };
 const names = { claude: "Claude Code", codex: "Codex" };
-function date(time: number | null) {
-  return time === null
-    ? "Unknown date"
-    : new Date(time).toISOString().slice(0, 10);
-}
-
 export type SessionExplorerProps = {
   search: SessionSearch;
   detail?: Detail;
@@ -34,6 +29,13 @@ export function SessionExplorer({
   detail,
   initialFilters,
 }: SessionExplorerProps) {
+  const { m, date: formatDate, eventLabel, pageCount } = useLocale();
+  function date(time: number | null) {
+    return time === null
+      ? m.unknownDate
+      : formatDate(new Date(time).toISOString().slice(0, 10));
+  }
+
   const [request, setRequest] = useState<Request>(() => ({
     ...initial,
     filters: initialFilters ?? {},
@@ -108,20 +110,16 @@ export function SessionExplorer({
       <SessionDetail sessionKey={selected} detail={detail} close={close} />
     );
   return (
-    <section
-      ref={section}
-      className={styles.explorer}
-      aria-label="Search sessions"
-    >
+    <section ref={section} className={styles.explorer} aria-label={m.search}>
       {filters.dateMode === "activity" && (
-        <p className="context">Dates match any event in the session.</p>
+        <p className="context">{m.anyEvent}</p>
       )}
       <div className={styles.filters}>
         <label>
-          Keyword
+          {m.keyword}
           <input
             type="search"
-            placeholder="Search sessions"
+            placeholder={m.search}
             value={filters.keyword ?? ""}
             onChange={(e) =>
               filter({ ...filters, keyword: e.target.value || undefined })
@@ -129,7 +127,7 @@ export function SessionExplorer({
           />
         </label>
         <label>
-          Provider
+          {m.provider}
           <select
             value={filters.provider ?? ""}
             onChange={(e) =>
@@ -139,13 +137,13 @@ export function SessionExplorer({
               })
             }
           >
-            <option value="">All providers</option>
+            <option value="">{m.allProviders}</option>
             <option value="codex">Codex</option>
             <option value="claude">Claude Code</option>
           </select>
         </label>
         <label>
-          From (UTC)
+          {m.from}
           <input
             type="date"
             value={filters.from ?? ""}
@@ -155,7 +153,7 @@ export function SessionExplorer({
           />
         </label>
         <label>
-          Through (UTC)
+          {m.through}
           <input
             type="date"
             value={filters.to ?? ""}
@@ -166,49 +164,45 @@ export function SessionExplorer({
         </label>
       </div>
       {invalid ? (
-        <p role="alert">Choose a start date on or before the end date.</p>
+        <p role="alert">{m.invalidRange}</p>
       ) : result === "loading" ? (
-        <output>Searching…</output>
+        <output>{m.searching}</output>
       ) : result === "failed" ? (
         <p role="alert">
-          Search failed.{" "}
+          {m.failedSearch}{" "}
           <button type="button" onClick={() => change({ ...request })}>
-            Retry search
+            {m.retry}
           </button>
         </p>
       ) : result === "stale" ? (
         <p role="alert">
-          The index changed.{" "}
+          {m.changed}{" "}
           <button type="button" onClick={() => filter(filters)}>
-            Restart search
+            {m.restart}
           </button>
         </p>
       ) : (
         <>
           {result.partial && (
             <p role="alert">
-              Some sessions are unavailable.{" "}
+              {m.partial}{" "}
               <button type="button" onClick={() => filter(filters)}>
-                Refresh results
+                {m.refresh}
               </button>
             </p>
           )}
           {!result.items.length && !result.partial && (
             <>
-              <output>No matching sessions.</output>
+              <output>{m.noMatches}</output>
               <button type="button" onClick={() => filter({})}>
-                Clear filters
+                {m.clear}
               </button>
             </>
           )}
           {!!result.items.length && (
             <>
-              <output>
-                {result.items.length}{" "}
-                {result.items.length === 1 ? "session" : "sessions"} on this
-                page
-              </output>
-              <ul aria-label="Sessions">
+              <output>{pageCount(result.items.length)}</output>
+              <ul aria-label={m.sessions}>
                 {result.items.map((row, i) => (
                   <li
                     key={JSON.stringify([row.provider, row.id, row.revision])}
@@ -228,9 +222,7 @@ export function SessionExplorer({
                       <strong>{row.id}</strong>
                       <span>{names[row.provider]}</span>
                       <span>{date(row.startedAt)}</span>
-                      <span>
-                        {row.count} {row.count === 1 ? "event" : "events"}
-                      </span>
+                      <span>{eventLabel(row.count)}</span>
                     </button>
                   </li>
                 ))}
@@ -238,7 +230,7 @@ export function SessionExplorer({
             </>
           )}
           {(pages.length > 1 || result.cursor !== null) && (
-            <nav aria-label="Search pages">
+            <nav aria-label={m.pages}>
               <button
                 type="button"
                 disabled={pages.length === 1}
@@ -246,9 +238,11 @@ export function SessionExplorer({
                   change({ filters, pages: pages.slice(0, -1) }, true)
                 }
               >
-                Previous page
+                {m.previous}
               </button>
-              <span>Page {pages.length}</span>
+              <span>
+                {m.page} {pages.length}
+              </span>
               <button
                 type="button"
                 disabled={result.cursor === null}
@@ -257,14 +251,14 @@ export function SessionExplorer({
                     change({ filters, pages: [...pages, result.cursor] }, true);
                 }}
               >
-                Next page
+                {m.next}
               </button>
             </nav>
           )}
           {selected && (
             <output>
-              Selected {names[selected.provider]} · {selected.id} · Revision{" "}
-              {selected.revision} · Latest activity{" "}
+              {m.selected} {names[selected.provider]} · {selected.id} ·{" "}
+              {m.revision} {selected.revision} · {m.latest}{" "}
               {date(selected.lastActivity)}
             </output>
           )}

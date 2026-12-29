@@ -15,7 +15,7 @@ const meta = {
       },
     },
   },
-  args: { label: "Return to overview" },
+  args: {},
   argTypes: {
     label: { control: "text", description: "Text of the recovery link." },
   },
@@ -26,7 +26,9 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvas, args }) => {
     await expect(
-      canvas.getByRole("link", { name: args.label }),
+      canvas.getByRole("link", {
+        name: args.label ?? /Return to overview|概要に戻る/,
+      }),
     ).toHaveAttribute("href", "#overview");
   },
 };
@@ -35,3 +37,5 @@ export const LongLabel: Story = {
     label: "概要に戻って、セッションの一覧からもう一度確認したい会話を選択する",
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };

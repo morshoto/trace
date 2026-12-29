@@ -1,3 +1,4 @@
+import { languageSetting } from "./language-setting.js";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
@@ -82,7 +83,16 @@ export async function openDashboard(
       handleSIGINT: false,
       handleSIGTERM: false,
     });
+    const setting = languageSetting(cache);
+    const saved = setting.read();
     const context = await browser.newContext({
+      storageState: {
+        cookies: [],
+        origins: saved
+          ? [{ origin, localStorage: [{ name: "trace.locale", value: saved }] }]
+          : [],
+      },
+
       offline: true,
       serviceWorkers: "block",
       acceptDownloads: false,
@@ -112,6 +122,13 @@ export async function openDashboard(
       });
     });
     const page = await context.newPage();
+    await page.exposeBinding("traceLanguage", ({ frame }, value: unknown) => {
+      if (
+        frame === page.mainFrame() &&
+        frame.url().split("#")[0] === origin + "/"
+      )
+        setting.write(value);
+    });
     await page.exposeBinding("traceRequest", ({ frame }, input: Request) => {
       if (
         frame !== page.mainFrame() ||
@@ -125,9 +142,7 @@ export async function openDashboard(
       new Promise<void>((resolve) => page.once("close", () => resolve())),
     ]).then(close);
     await page.goto(origin + "/#explorer");
-    await page
-      .getByRole("region", { name: "Search sessions" })
-      .waitFor({ timeout: 10000 });
+    await page.locator("main input[type=search]").waitFor({ timeout: 10000 });
     return { page, close, closed };
   } catch {
     await close();

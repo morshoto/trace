@@ -55,11 +55,13 @@ export const ChangeScenario: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.selectOptions(
-      canvas.getByLabelText("Test scenario"),
+      canvas.getByLabelText(/Test scenario|テストシナリオ/),
       "revoked",
     );
     await expect(
-      await canvas.findByText("revoked", { selector: "dd" }),
+      await canvas.findByText(/^(revoked|取り消し済み)$/, { selector: "dd" }),
     ).toBeVisible();
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };

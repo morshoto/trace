@@ -36,3 +36,21 @@ test("keyboard can change provider and conflicting records remain closed", async
   await user.selectOptions(screen.getByLabelText("Provider"), "claude");
   expect(await screen.findByText("claude", { selector: "dd" })).toBeTruthy();
 });
+
+import { LocaleProvider, LanguagePicker } from "../../locale.js";
+test("localized sample controls retain selected evidence and provider IDs", async () => {
+  const user = userEvent.setup();
+  render(
+    <LocaleProvider initial="en">
+      <LanguagePicker />
+      <SessionSample rows={rows} initialName="revoked" />
+    </LocaleProvider>,
+  );
+  const id = (await screen.findByRole("heading", { level: 2 })).textContent;
+  await user.selectOptions(screen.getByLabelText("Language"), "ja");
+  expect(
+    (screen.getByLabelText("テストシナリオ") as HTMLSelectElement).value,
+  ).toBe("revoked");
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(id);
+  expect(screen.getByText("取り消し済み", { selector: "dd" })).toBeTruthy();
+});
