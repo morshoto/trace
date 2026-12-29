@@ -4,6 +4,7 @@ import { assertApproved, type ApprovedShare } from "./share-gate.js";
 // remaining list markers, redaction brackets and GFM autolinks literal.
 export function markdownLiteral(text: string) {
   return text
+    .replace(/\\/g, "\\\\")
     .replace(/^-/, "\\-")
     .replace(/^(\d{1,9})([.)])/, "$1\\$2")
     .replace(/(www)\./gi, "$1\\.")
