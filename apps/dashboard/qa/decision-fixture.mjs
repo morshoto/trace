@@ -15,7 +15,7 @@ export async function decisionFixture(t, prepare) {
     new URL("../../../fixtures/synthetic/v3/codex-log.jsonl", import.meta.url),
     join(root, "codex-log.jsonl"),
   );
-  prepare?.(join(root, "codex-log.jsonl"));
+  prepare?.(root);
   const run = (command, ...args) =>
     spawnSync(
       process.execPath,
@@ -35,5 +35,5 @@ export async function decisionFixture(t, prepare) {
   const { page, close } = await openDashboard(cache, root, true);
   page.setDefaultTimeout(6000);
   t.after(close);
-  return { page, run, root, cache, close, file: join(root, "codex-log.jsonl") };
+  return { page, run };
 }

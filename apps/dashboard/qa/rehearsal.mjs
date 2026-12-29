@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { decisionFixture } from "./decision-fixture.mjs";
 
 // Retain the original delayed exchange, but leave only the goal before it.
 // Separate the question and its answer by a folded, repeated progress group.
-function prepare(file) {
+function prepare(root) {
+  const file = join(root, "codex-log.jsonl");
   const rows = readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
   const [meta, goal, , , ask, accepted, next, progress, reply, end] = rows;
   const execution = {
