@@ -85,3 +85,50 @@ The worker reads only the chosen index snapshot and source root. After
 sync, close and reopen the dashboard to load a changed snapshot. An empty
 index stays empty. Source changes can make detail unavailable until sync.
 Do not pass real sessions without explicit, separate authorization.
+
+## Analyze one session
+
+Build first with `pnpm build`. Both commands require the same provider, ID
+and positive revision as inspect. This example uses a disposable source
+and cache with the four delayed confirmation questions from #175.
+
+```sh
+dir=$(mktemp -d)
+mkdir "$dir/input"
+cp fixtures/synthetic/v3/codex-log.jsonl "$dir/input/"
+node apps/cli/dist/index.js sync --root "$dir/input" --cache "$dir/.trace" --json
+for command in analyze analyze decisions; do
+  node apps/cli/dist/index.js "$command" --root "$dir/input" --cache "$dir/.trace" --provider codex --id harbor --revision 2 --json
+done
+```
+
+Both commands return the same evidence. Expect a miss followed by two hits.
+The JSON `cache` field is the only difference. `decisions` retains proposal,
+option, response and action [citations](../../packages/sdk/decisions.md).
+The first proposal in this example resolves to "When?" with options "Soon"
+and "Later" and the recorded reply "Later". Resolve spans against the
+same inspected v3 replay via `resolveExcerpt`. The session key, event, item
+and option identify the original evidence. An empty list means no supported
+proposal was found. Neither command executes tools or sends evidence.
+
+The SDK's `analyzeSession(cache, root, key, options)` can receive explicit
+[verification links](../../packages/sdk/verification.md) in a map keyed by
+decision ID. The CLI supplies none. Each entry in `verifications` retains
+the corresponding proposal and its scoped key. An empty checks list makes
+no assertion about nearby shell commands, responses or test outcomes.
+
+Each provider and session ID has one local analysis file. Its provenance
+binds the requested key to source and replay digests, extractor version,
+correction revision and explicit link digest. Bump the extractor version
+when the extraction rules change. SDK callers pass the current nonnegative
+`correctionRevision` when an overlay changes. The CLI uses 0 until a
+correction store is available. Corrected text and exclusions belong to #112.
+A hit reopens the indexed evidence, checks citations and verification links
+and skips decision extraction. Keep this derived data private. Checksums
+detect damage and do not authenticate an untrusted cache.
+
+Run sync again when source bytes change. Missing evidence, stale keys or
+unsafe paths fail with exit 1. Interrupt the CLI with Ctrl-C or supply
+an SDK AbortSignal. Results publish by atomic rename after a final scope
+check. Cancellation before publication preserves the previous entry.
+After a forced process exit an unused temporary file may remain.
