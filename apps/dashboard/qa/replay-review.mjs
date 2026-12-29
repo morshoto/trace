@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+const exchange = process.argv.includes("--exchange");
 const summary = process.argv.includes("--summary");
 const language = process.argv.includes("--japanese") ? "ja" : "en";
 import assert from "node:assert/strict";
@@ -17,16 +18,29 @@ const sha = execFileSync("git", ["rev-parse", "HEAD"], {
 const base = resolve(".trace/page-review");
 await mkdir(base, { recursive: true });
 const dir = await mkdtemp(
-  resolve(base, sha.slice(0, 8) + (summary ? "-summary-" : "-replay-")),
+  resolve(
+    base,
+    sha.slice(0, 8) +
+      (exchange ? "-exchange-" : summary ? "-summary-" : "-replay-"),
+  ),
 );
 const root = resolve(dir, "input"),
   cache = resolve(dir, ".trace");
 await mkdir(root);
 await writeFile(
-  resolve(root, summary ? "codex-project.jsonl" : "claude-b.jsonl"),
-  summary
-    ? readFileSync("../../fixtures/synthetic/v3/codex-facets.jsonl", "utf8")
-    : claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
+  resolve(
+    root,
+    exchange
+      ? "codex-harbor.jsonl"
+      : summary
+        ? "codex-project.jsonl"
+        : "claude-b.jsonl",
+  ),
+  exchange
+    ? readFileSync("../../fixtures/synthetic/v3/codex-log.jsonl", "utf8")
+    : summary
+      ? readFileSync("../../fixtures/synthetic/v3/codex-facets.jsonl", "utf8")
+      : claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
 );
 const sync = spawnSync(
   process.execPath,
@@ -41,7 +55,7 @@ const sync = spawnSync(
   ],
   { cwd: dir, env: { HOME: dir } },
 );
-assert.equal(sync.status, 3);
+assert.equal(sync.status, exchange ? 0 : 3);
 assert.equal(JSON.parse(sync.stdout).count, 1);
 const server = await preview({
   configFile: false,
@@ -84,20 +98,29 @@ try {
       await live.locator(".theme select").selectOption(theme);
       await live.locator(".language select").selectOption(language);
       await live.evaluate(() => window.scrollTo(0, 0));
-      for (const [route, id, event] of summary
+      for (const [route, id, event] of exchange
         ? [
-            ["explorer", "pages-sessionexplorer--session-summary", null],
-            ["overview", "pages-overview--recent-summary", null],
+            ["explorer", "pages-sessionexplorer--confirmations", null],
+            ["overview", "pages-overview--recent-conversation", null],
           ]
-        : [
-            ["explorer", "pages-sessionexplorer--tool-result", "result"],
-            ["overview", "pages-overview--recent-replay", "result_b2"],
-          ]) {
+        : summary
+          ? [
+              ["explorer", "pages-sessionexplorer--session-summary", null],
+              ["overview", "pages-overview--recent-summary", null],
+            ]
+          : [
+              ["explorer", "pages-sessionexplorer--tool-result", "result"],
+              ["overview", "pages-overview--recent-replay", "result_b2"],
+            ]) {
         await live.locator('nav a[href="#' + route + '"]').click();
         await live
-          .getByRole("button", { name: summary ? /調査|project/ : /shared/ })
+          .getByRole("button", {
+            name: exchange ? /harbor/ : summary ? /調査|project/ : /shared/,
+          })
           .click();
-        if (summary) {
+        if (exchange) {
+          await live.locator("[data-chosen=true]").waitFor();
+        } else if (summary) {
           await live.getByRole("button", { name: "team" }).waitFor();
         } else if (route === "overview")
           await live.locator('[data-event="result_b2"]').click();
@@ -111,7 +134,7 @@ try {
         }
         // Match the keyboard focus visible after the catalog play function.
         await live.mouse.move(0, 0);
-        if (!summary) await live.keyboard.press("Enter");
+        if (!summary && !exchange) await live.keyboard.press("Enter");
         else {
           await live.keyboard.press("Tab");
           await live.keyboard.press("Shift+Tab");
@@ -141,7 +164,7 @@ try {
           ["app", live],
           ["story", story],
         ]) {
-          if (!summary)
+          if (!summary && !exchange)
             assert.equal(
               await page.evaluate(() => document.activeElement.dataset.event),
               event,
@@ -168,7 +191,9 @@ try {
         });
         await live.keyboard.press("Escape");
         await live
-          .getByRole("button", { name: summary ? /調査|project/ : /shared/ })
+          .getByRole("button", {
+            name: exchange ? /harbor/ : summary ? /調査|project/ : /shared/,
+          })
           .waitFor();
       }
     }

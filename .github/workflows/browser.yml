@@ -48,7 +48,7 @@ jobs:
           retention-days: 1
       - run: sh tests/browser-suite.sh integration 6
       - run: sh tests/browser-suite.sh explorer 4
-      - run: sh tests/browser-suite.sh timeline 3
+      - run: sh tests/browser-suite.sh timeline 4
       - run: sh tests/browser-suite.sh decisions 1
       - run: sh tests/browser-suite.sh directory-activity 3
       - run: sh tests/browser-suite.sh facet-preview 4
