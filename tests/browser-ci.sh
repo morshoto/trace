@@ -5,6 +5,7 @@ for requirement in 'sh tests/browser-suite.sh png 3' 'sh tests/browser-suite.sh 
   'persist-credentials: false' 'pnpm install --frozen-lockfile' 'pnpm build' 'sh tests/browser-suite.sh local 4' 'sh tests/browser-suite.sh redraw 9' 'sh tests/browser-suite.sh overview 5' \
   'sh tests/browser-suite.sh file-export 4' \
   'sh tests/browser-suite.sh share-html 2' \
+  'sh tests/browser-suite.sh presentation 4' \
   'playwright install --with-deps chromium' 'sh tests/browser-suite.sh smoke 4' \
   'sh tests/browser-suite.sh integration 6' 'sh tests/browser-suite.sh explorer 4' 'sh tests/browser-suite.sh timeline 4' 'sh tests/browser-suite.sh goals 1' 'if: failure()' 'shell-*.png'; do
   grep -Fq "$requirement" "$workflow" || { echo "Missing $requirement"; exit 1; }
