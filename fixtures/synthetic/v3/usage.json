@@ -1,0 +1,500 @@
+[
+  {
+    "provider": "codex",
+    "name": "mixed",
+    "records": [
+      {
+        "type": "session_meta",
+        "payload": {
+          "id": "mixed",
+          "cli_version": "0.169.1",
+          "revision": 1
+        }
+      },
+      {
+        "type": "turn_context",
+        "timestamp": 1,
+        "payload": {
+          "model": "model-a"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 2,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      },
+      {
+        "type": "token_usage_record",
+        "timestamp": 3,
+        "payload": {
+          "usage": {
+            "input_tokens": 6,
+            "cached_input_tokens": 2,
+            "output_tokens": 4,
+            "total_tokens": 10
+          },
+          "metadata": "EXCLUDED"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 3,
+        "payload": {
+          "type": "token_count",
+          "info": {
+            "total_token_usage": {
+              "input_tokens": 6,
+              "cached_input_tokens": 2,
+              "output_tokens": 4,
+              "total_tokens": 10
+            }
+          }
+        }
+      },
+      {
+        "type": "session_meta",
+        "payload": {
+          "id": "mixed",
+          "cli_version": "0.169.1",
+          "revision": 2
+        }
+      },
+      {
+        "type": "turn_context",
+        "timestamp": 1,
+        "payload": {
+          "model": "model-a"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 2,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      },
+      {
+        "type": "token_usage_record",
+        "timestamp": 3,
+        "payload": {
+          "usage": {
+            "input_tokens": 6,
+            "cached_input_tokens": 2,
+            "output_tokens": 4,
+            "total_tokens": 10
+          },
+          "metadata": "EXCLUDED"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 3,
+        "payload": {
+          "type": "token_count",
+          "info": {
+            "total_token_usage": {
+              "input_tokens": 6,
+              "cached_input_tokens": 2,
+              "output_tokens": 4,
+              "total_tokens": 10
+            }
+          }
+        }
+      },
+      {
+        "type": "turn_context",
+        "timestamp": 86400000,
+        "payload": {
+          "model": "model-b"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 86400001,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 86400002,
+        "payload": {
+          "type": "token_count",
+          "info": {
+            "total_token_usage": {
+              "input_tokens": 9,
+              "cached_input_tokens": 3,
+              "output_tokens": 6,
+              "total_tokens": 15
+            }
+          }
+        }
+      },
+      {
+        "type": "token_usage_record",
+        "timestamp": 86400002,
+        "payload": {
+          "usage": {
+            "input_tokens": 3,
+            "cached_input_tokens": 1,
+            "output_tokens": 2,
+            "total_tokens": 5
+          },
+          "metadata": "EXCLUDED"
+        }
+      }
+    ],
+    "expected": {
+      "input": 9,
+      "cachedInput": 3,
+      "output": 6,
+      "total": 15,
+      "coverage": "complete",
+      "models": [
+        {
+          "event": "line2",
+          "model": "model-a"
+        },
+        {
+          "event": "line11",
+          "model": "model-b"
+        }
+      ],
+      "samples": [
+        {
+          "event": "line4",
+          "time": 3,
+          "output": 4
+        },
+        {
+          "event": "line13",
+          "time": 86400002,
+          "output": 2
+        }
+      ],
+      "bins": [
+        {
+          "start": 0,
+          "end": 1,
+          "output": 4
+        },
+        {
+          "start": 1,
+          "end": 2,
+          "output": 2
+        }
+      ]
+    }
+  },
+  {
+    "provider": "codex",
+    "name": "cumulative",
+    "records": [
+      {
+        "type": "session_meta",
+        "payload": {
+          "id": "cumulative",
+          "cli_version": "0.169.1",
+          "revision": 1
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 0,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 1,
+        "payload": {
+          "type": "token_count",
+          "info": {
+            "total_token_usage": {
+              "input_tokens": 5,
+              "cached_input_tokens": 2,
+              "output_tokens": 4,
+              "total_tokens": 9
+            }
+          }
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 2,
+        "payload": {
+          "type": "token_count",
+          "info": {
+            "total_token_usage": {
+              "input_tokens": 5,
+              "cached_input_tokens": 2,
+              "output_tokens": 4,
+              "total_tokens": 9
+            }
+          }
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 86400000,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 86400001,
+        "payload": {
+          "type": "token_count",
+          "info": {
+            "total_token_usage": {
+              "input_tokens": 1,
+              "cached_input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 1
+            }
+          }
+        }
+      }
+    ],
+    "expected": {
+      "input": 6,
+      "cachedInput": 2,
+      "output": 4,
+      "total": 10,
+      "coverage": "complete",
+      "models": [
+        {
+          "event": "line2",
+          "model": null
+        },
+        {
+          "event": "line5",
+          "model": null
+        }
+      ],
+      "samples": [
+        {
+          "event": "line3",
+          "time": 1,
+          "output": 4
+        },
+        {
+          "event": "line6",
+          "time": 86400001,
+          "output": 0
+        }
+      ],
+      "bins": [
+        {
+          "start": 0,
+          "end": 1,
+          "output": 4
+        },
+        {
+          "start": 1,
+          "end": 2,
+          "output": 0
+        }
+      ]
+    }
+  },
+  {
+    "provider": "codex",
+    "name": "missing",
+    "records": [
+      {
+        "type": "session_meta",
+        "payload": {
+          "id": "missing",
+          "cli_version": "0.169.1",
+          "revision": 1
+        }
+      },
+      {
+        "type": "turn_context",
+        "timestamp": 0,
+        "payload": {}
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 1,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      }
+    ],
+    "expected": {
+      "input": null,
+      "cachedInput": null,
+      "output": null,
+      "total": null,
+      "coverage": "unknown",
+      "models": [
+        {
+          "event": "line2",
+          "model": null
+        }
+      ],
+      "samples": [],
+      "bins": []
+    }
+  },
+  {
+    "provider": "codex",
+    "name": "partial",
+    "records": [
+      {
+        "type": "session_meta",
+        "payload": {
+          "id": "partial",
+          "cli_version": "0.169.1",
+          "revision": 1
+        }
+      },
+      {
+        "type": "event_msg",
+        "timestamp": 0,
+        "payload": {
+          "type": "agent_message",
+          "message": "Ready"
+        }
+      },
+      {
+        "type": "token_usage_record",
+        "timestamp": null,
+        "payload": {
+          "usage": {
+            "output_tokens": 0
+          },
+          "metadata": "EXCLUDED"
+        }
+      }
+    ],
+    "expected": {
+      "input": null,
+      "cachedInput": null,
+      "output": 0,
+      "total": null,
+      "coverage": "partial",
+      "models": [
+        {
+          "event": "line2",
+          "model": null
+        }
+      ],
+      "samples": [
+        {
+          "event": "line3",
+          "time": null,
+          "output": 0
+        }
+      ],
+      "bins": [
+        {
+          "start": 0,
+          "end": 1,
+          "output": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "claude-multi",
+    "provider": "claude",
+    "records": [
+      {
+        "type": "assistant",
+        "sessionId": "claude-multi",
+        "version": "2.1.231",
+        "uuid": "a",
+        "parentUuid": null,
+        "timestamp": 0,
+        "message": {
+          "role": "assistant",
+          "model": "model-c",
+          "content": [
+            {
+              "type": "text",
+              "text": "First"
+            },
+            {
+              "type": "text",
+              "text": "Second"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "cache_read_input_tokens": 2,
+            "cache_creation_input_tokens": 1,
+            "output_tokens": 4
+          }
+        }
+      },
+      {
+        "type": "assistant",
+        "sessionId": "claude-multi",
+        "version": "2.1.231",
+        "uuid": "a",
+        "parentUuid": null,
+        "timestamp": 0,
+        "message": {
+          "role": "assistant",
+          "model": "model-c",
+          "content": [
+            {
+              "type": "text",
+              "text": "First"
+            },
+            {
+              "type": "text",
+              "text": "Second"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "cache_read_input_tokens": 2,
+            "cache_creation_input_tokens": 1,
+            "output_tokens": 4
+          }
+        }
+      }
+    ],
+    "expected": {
+      "input": 6,
+      "cachedInput": 2,
+      "output": 4,
+      "total": 10,
+      "coverage": "complete",
+      "models": [
+        {
+          "event": "a",
+          "model": "model-c"
+        }
+      ],
+      "samples": [
+        {
+          "event": "a",
+          "time": 0,
+          "output": 4
+        }
+      ],
+      "bins": [
+        {
+          "start": 0,
+          "end": 1,
+          "output": 4
+        }
+      ]
+    }
+  }
+]
