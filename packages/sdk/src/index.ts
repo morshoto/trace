@@ -49,4 +49,4 @@ export {
 } from "./briefing.js";
 export * from "./private-drafts.js";
 export * from "./share-gate.js";
-export * from "./text-writers.js";
+export { renderMarkdown, renderMermaid } from "./text-writers.js";

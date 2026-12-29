@@ -2,7 +2,7 @@ import { assertApproved, type ApprovedShare } from "./share-gate.js";
 
 // Share v1 already excludes raw markup, newlines and backslashes. Keep its
 // remaining list markers, redaction brackets and GFM autolinks literal.
-function literal(text: string) {
+export function markdownLiteral(text: string) {
   return text
     .replace(/^-/, "\\-")
     .replace(/^(\d{1,9})([.)])/, "$1\\$2")
@@ -14,7 +14,8 @@ export async function renderMarkdown(share: ApprovedShare<"markdown">) {
   await assertApproved(share, "markdown");
   const text = share.items
     .map(
-      ({ topic, question }) => `## ${literal(topic)}\n\n${literal(question)}`,
+      ({ topic, question }) =>
+        `## ${markdownLiteral(topic)}\n\n${markdownLiteral(question)}`,
     )
     .join("\n\n");
   return `${text}\n`;
