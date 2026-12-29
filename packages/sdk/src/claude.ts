@@ -151,6 +151,12 @@ export const claudeReader = {
         const known =
           row.version === "2.1.231" ||
           (synthetic && row.version === "synthetic-1");
+        const invalidFlags = [
+          row.isMeta,
+          row.isSidechain,
+          row.isCompactSummary,
+          row.isVisibleInTranscriptOnly,
+        ].some((flag) => flag !== undefined && typeof flag !== "boolean");
         const mixed = blocks.some((block) => block?.type !== "text");
         let usage =
           type === "assistant" && known && typeof message.usage === "object"
@@ -205,7 +211,7 @@ export const claudeReader = {
                 row.isVisibleInTranscriptOnly ||
                 row.sourceToolAssistantUUID)
                 ? "context"
-                : !known
+                : !known || invalidFlags
                   ? "unknown"
                   : type === "assistant"
                     ? "assistant"
@@ -227,6 +233,8 @@ export const claudeReader = {
           parents.set(key, id);
         }
       }
+      if (!summarized && header.revision == null)
+        session.revision = Math.max(session.revision, session.events.length);
       const replay = finish(session, times);
       return replay.ok ? { ...replay, details } : replay;
     } catch {
