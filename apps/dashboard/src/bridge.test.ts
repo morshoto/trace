@@ -5,7 +5,7 @@ import {
   claudeReader,
   codexReader,
   type SessionQuery,
-} from "@trace-internal/sdk";
+} from "../../../packages/sdk/src/index.js";
 import { dispatch } from "./bridge.js";
 
 const records = [claudeReader, codexReader].map((reader) => {
