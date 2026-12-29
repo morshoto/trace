@@ -1,60 +1,15 @@
-import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  codexReader,
-  claudeReader,
-  discover,
-  localIndex,
-  type SessionRow,
-  type Report,
-  type SessionIndex,
-} from "@trace-internal/sdk";
+import { localIndex, syncSessions } from "@trace-internal/sdk";
 export { project } from "@trace-internal/sdk";
 
 const usage =
   "Usage: trace-mentor help | version | sync | sessions\n  sync, sessions: --root DIR --cache DIR [--json]";
 
-function sync(index: SessionIndex, root: string, json: boolean) {
-  let warnings = 0;
-  const report: Report = (code) => {
-    warnings++;
-    console.error("warning: " + code);
-  };
-  const rows: SessionRow[] = [];
-  const seen = new Map<string, string>();
-  for (const { provider, raw } of discover(root, report)) {
-    const result = (provider === "codex" ? codexReader : claudeReader).read(
-      raw,
-    );
-    if (!result.ok) {
-      report(result.error);
-      continue;
-    }
-    const { session, activity } = result;
-    for (const warning of result.warnings) report(warning);
-    const { id, revision } = session;
-    const key = JSON.stringify([provider, id, revision]);
-    const digest = createHash("sha256")
-      .update(JSON.stringify([session, activity]))
-      .digest("hex");
-    if (seen.has(key)) {
-      if (seen.get(key) !== digest) throw Error("conflict");
-      continue;
-    }
-    seen.set(key, digest);
-    rows.push({
-      provider,
-      id,
-      revision,
-      count: session.events.length,
-      startedAt: activity.startedAt,
-      lastActivity: activity.lastActivity,
-    });
-  }
-  // A failed scan must not erase the last snapshot.
-  if (rows.length || !warnings) index.replace(rows);
-  const count = rows.length ? index.list().length : 0;
+function sync(cache: string, root: string, json: boolean) {
+  const { count, warnings } = syncSessions(cache, root, (code) =>
+    console.error("warning: " + code),
+  );
   console.log(
     json
       ? JSON.stringify({ count, warnings })
@@ -101,9 +56,8 @@ function main(args: string[]): number {
     return 2;
   }
   try {
-    const index = localIndex(cache, root);
-    if (command === "sync") return sync(index, root, json);
-    const rows = index.list();
+    if (command === "sync") return sync(cache, root, json);
+    const rows = localIndex(cache, root).list();
     if (json) console.log(JSON.stringify(rows));
     else {
       console.log("PROVIDER\tSESSION\tREVISION\tEVENTS");
