@@ -228,3 +228,16 @@
     padding: 1rem;
   }
 }
+
+@media (max-width: 32rem) {
+  .results li {
+    display: block;
+  }
+  .results li .peek {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-top: var(--border);
+    text-align: center;
+  }
+}
