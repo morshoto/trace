@@ -70,3 +70,39 @@ test("transport and inherited instructions never grant developer credit", () => 
   );
   expect(child.session.events[0]).toMatchObject({ speaker: "context" });
 });
+
+test("ambiguous subagent markers suppress credit across resumes", () => {
+  for (const subagent of ["", null]) {
+    const meta = {
+      ...header,
+      payload: { ...header.payload, source: { subagent } },
+    };
+    for (const rows of [
+      [meta, b],
+      [header, meta, b],
+      [meta, header, b],
+    ]) {
+      expect(run(...rows).session.events[0]).toMatchObject({
+        speaker: "context",
+      });
+    }
+  }
+});
+test("structured custom tool results retain call identity", () => {
+  const payload = {
+    type: "custom_tool_call_output",
+    call_id: "check",
+    output: [
+      { type: "input_text", text: "a" },
+      { type: "input_text", text: "b" },
+    ],
+  };
+  expect(
+    run(header, { type: "response_item", payload }).session.events[0],
+  ).toMatchObject({
+    kind: "tool",
+    speaker: "tool",
+    callId: "check",
+    output: "a\nb",
+  });
+});
