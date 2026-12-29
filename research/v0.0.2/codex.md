@@ -1,19 +1,21 @@
 # Codex replay · [#9](https://github.com/morshoto/trace/issues/9)
 
-**R1 · Conditional for controlled replay.** No personal records were authorized for this run. The examples model a JSONL envelope, not a verified product release. CLI, desktop and IDE builds remain untested. A source string alone cannot authenticate a surface.
+**R1 · Conditional for controlled replay.** An authorized read-only compatibility check found a vscode source label in 0.169.1 records. Keep this format view-only. CLI and desktop transcript capture remain untested. A source string alone cannot authenticate a surface.
 
-| Field | Synthetic 1.0 CLI | Synthetic 2 CLI, desktop, vscode | Installed versions on all surfaces |
+| Field | Synthetic 1.0 CLI | Synthetic 2 CLI, desktop, vscode | 0.169.1 · vscode label |
 | --- | --- | --- | --- |
-| Session ID | Available via session_meta.id | Available | Untested |
-| Provider event ID | Unavailable, derived from session and line | Unavailable | Untested |
-| Order | Available within one file | Available | Untested |
-| Speaker and message | Conditional on semantic event_msg | Available for user_message case only | Untested |
-| Tool result and call ID | Conditional on response_item | Untested | Untested |
-| Model | Conditional on turn_context | Untested | Untested |
-| Usage | Conditional cumulative token_count | Untested | Untested |
-| Child lineage | Conditional on thread_spawn parent in separate unversioned case | Untested | Untested |
+| Session ID | Available via session_meta.id | Available | Available |
+| Provider event ID | Unavailable, derived from session and line | Unavailable | Unavailable as a universal identifier |
+| Order | Available within one file | Available | Available within file |
+| Speaker and message | Conditional on semantic event_msg | Available for user_message case only | Conditional, developer authorship unavailable from transport alone |
+| Tool result and call ID | Conditional on response_item | Untested | Conditional, text blocks and strings. Call ID may be absent |
+| Model | Conditional on turn_context | Untested | Conditional |
+| Usage | Conditional cumulative token_count | Untested | Conditional |
+| Child lineage | Conditional on thread_spawn parent in separate unversioned case | Untested | Conditional, parent field observed |
 
-The child case treats inherited instructions as context. Cumulative usage describes the last session in replay, never per-message cost. No reliable mapping from child prompt to human intent was established.
+The local check read only the authorized sample and verified unchanged source bytes. The matrix records format support only. All published examples and measurements are synthetic. Unmapped records and user transport without semantic attribution left gaps. The reader extracts text blocks from structured assistant and tool content and marks unreadable blocks.
+
+The child case treats inherited instructions as context. An explicit subagent source without a parent still marks context and a lineage gap. Cumulative usage describes the last session in replay, never per-message cost. No reliable mapping from child prompt to human intent was established.
 
 ## AC1 observations
 
@@ -23,12 +25,12 @@ Exact copies share positional IDs. Rewritten prefixes and separately numbered fr
 
 ## Local measurement
 
-Run `node --test research/v0.0.2/codex*.test.mjs` and `node research/v0.0.2/codex-bench.mjs` on Node 22.24.0. No network or model required. Measured on Apple M4 Pro, 64 GiB, macOS 26.5.1. Peak process RSS across the harness was 125,888 KiB including fixture setup.
+Run `node --test research/v0.0.2/codex*.test.mjs` and `node research/v0.0.2/codex-bench.mjs` on Node 22.24.0. No network or model required. Measured on Apple M4 Pro, 64 GiB, macOS 26.5.1. Peak process RSS across the harness was 125,632 KiB including fixture setup.
 
 | Work | Bytes read | Events indexed | n | Median ms | p95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Empty index, 100 files | 167,090 | 2,000 | 20 | 2.281 | 3.014 |
-| One appended file among 1,000 | 1,750 | 20,001 | 20 | 0.031 | 0.038 |
+| Empty index, 100 files | 167,090 | 2,000 | 20 | 2.279 | 2.777 |
+| One appended file among 1,000 | 1,750 | 20,001 | 20 | 0.029 | 0.040 |
 
 Each repetition creates files, starts an empty Map, populates the remaining 900 entries outside timing and rereads the single known changed file. Times cover read, decode and Map replacement. Nearest-rank p95. OS caches were warm. Discovery, change detection, persistence and process startup are excluded. Both medians fit the provisional budgets for this narrow workload. Validate real versions, larger files and end-to-end indexing before claiming product performance.
 
