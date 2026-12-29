@@ -246,3 +246,16 @@ test("filterable output retains measured sample times and conserves every bin", 
   input.usage.samples[0].event = "foreign";
   expect(() => sdk.readReplay(input.key, input)).toThrow();
 });
+
+test("model and measurement anchors advance in source order", () => {
+  const input = sample();
+  input.usage.models.reverse();
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+  input.usage.models.reverse();
+  input.usage.models[1].event = "a";
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+  input.usage.models = [];
+  input.usage.samples.push({ event: "a", time: null, output: 0 });
+  input.usage.bins[0].end = 2;
+  expect(() => sdk.readReplay(input.key, input)).toThrow();
+});
