@@ -51,8 +51,6 @@ export function SessionExplorer({
   const [directories, setDirectories] = useState<SessionPage["directories"]>(
     [],
   );
-  const [draft, setDraft] = useState<string>();
-  const composing = useRef(false);
   const preview = useRef<HTMLElement>(null);
   const openPreview = useRef<HTMLButtonElement>(null);
   const focusPreview = useRef(false);
@@ -177,102 +175,12 @@ export function SessionExplorer({
     );
   return (
     <section ref={section} className={styles.explorer} aria-label={m.search}>
-      {filters.dateMode === "activity" && (
-        <p className="context">{m.anyEvent}</p>
-      )}
-      <div className={facets ? styles.toolbar : styles.filters}>
-        <label>
-          {m.keyword}
-          <input
-            type="search"
-            placeholder={m.search}
-            value={draft ?? filters.keyword ?? ""}
-            onCompositionStart={(e) => {
-              composing.current = true;
-              setDraft(e.currentTarget.value);
-            }}
-            onCompositionEnd={(e) => {
-              composing.current = false;
-              setDraft(undefined);
-              filter({
-                ...filters,
-                keyword: e.currentTarget.value || undefined,
-              });
-            }}
-            onChange={(e) => {
-              if (composing.current) setDraft(e.target.value);
-              else filter({ ...filters, keyword: e.target.value || undefined });
-            }}
-          />
-        </label>
-        {facets && (
-          <label>
-            {m.directory}
-            <select
-              value={filters.directory ?? ""}
-              onChange={(e) =>
-                filter({ ...filters, directory: e.target.value || undefined })
-              }
-            >
-              <option value="">{m.allDirectories}</option>
-              {filters.directory &&
-                !directories?.some((d) => d.key === filters.directory) && (
-                  <option value={filters.directory}>{m.unknown}</option>
-                )}
-              {directories?.map((d) => (
-                <option key={d.key} value={d.key}>
-                  {d.key === "unknown" ? m.unknown : d.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          {m.provider}
-          <select
-            value={filters.provider ?? ""}
-            onChange={(e) =>
-              filter({
-                ...filters,
-                provider: (e.target.value as Filters["provider"]) || undefined,
-              })
-            }
-          >
-            <option value="">{m.allProviders}</option>
-            <option value="codex">Codex</option>
-            <option value="claude">Claude Code</option>
-          </select>
-        </label>
-        <label>
-          {m.from}
-          <input
-            type="date"
-            value={filters.from ?? ""}
-            onChange={(e) =>
-              filter({ ...filters, from: e.target.value || undefined })
-            }
-          />
-        </label>
-        <label>
-          {m.through}
-          <input
-            type="date"
-            value={filters.to ?? ""}
-            onChange={(e) =>
-              filter({ ...filters, to: e.target.value || undefined })
-            }
-          />
-        </label>
-      </div>
-      {filters.hour !== undefined && (
-        <button
-          className={styles.hour}
-          type="button"
-          onClick={() => filter({ ...filters, hour: undefined })}
-        >
-          {m.remove} · {String(filters.hour).padStart(2, "0")}:00 UTC ×
-        </button>
-      )}
+      <Toolbar
+        facets={facets}
+        filters={filters}
+        filter={filter}
+        directories={directories ?? []}
+      />
       {invalid ? (
         <p role="alert">{m.invalidRange}</p>
       ) : result === "loading" ? (
@@ -294,7 +202,7 @@ export function SessionExplorer({
       ) : (
         <>
           {result.partial && (
-            <p role="alert">
+            <p className={styles.partial} role="alert">
               {m.partial}{" "}
               <button type="button" onClick={() => filter(filters)}>
                 {m.refresh}
@@ -534,5 +442,145 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
     </>
   ) : (
     <p>{m.noExcerpt}</p>
+  );
+}
+
+function Toolbar({
+  facets,
+  filters,
+  filter,
+  directories,
+}: {
+  facets: boolean;
+  filters: Filters;
+  filter: (v: Filters) => void;
+  directories: NonNullable<SessionPage["directories"]>;
+}) {
+  const { m } = useLocale();
+  const directoryInput = useRef<HTMLSelectElement>(null);
+  const [draft, setDraft] = useState<string>();
+  const composing = useRef(false);
+  return (
+    <>
+      {filters.dateMode === "activity" && (
+        <p className="context">{m.anyEvent}</p>
+      )}
+      <div className={facets ? styles.toolbar : styles.filters}>
+        <label>
+          {m.keyword}
+          <input
+            type="search"
+            placeholder={m.search}
+            value={draft ?? filters.keyword ?? ""}
+            onCompositionStart={(e) => {
+              composing.current = true;
+              setDraft(e.currentTarget.value);
+            }}
+            onCompositionEnd={(e) => {
+              composing.current = false;
+              setDraft(undefined);
+              filter({
+                ...filters,
+                keyword: e.currentTarget.value || undefined,
+              });
+            }}
+            onChange={(e) => {
+              if (composing.current) setDraft(e.target.value);
+              else filter({ ...filters, keyword: e.target.value || undefined });
+            }}
+          />
+        </label>
+        {facets && (
+          <label>
+            {m.directory}
+            <select
+              ref={directoryInput}
+              value={filters.directory ?? ""}
+              onChange={(e) =>
+                filter({ ...filters, directory: e.target.value || undefined })
+              }
+            >
+              <option value="">{m.allDirectories}</option>
+              {filters.directory &&
+                !directories?.some((d) => d.key === filters.directory) && (
+                  <option value={filters.directory}>{m.unknown}</option>
+                )}
+              {directories?.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.key === "unknown" ? m.unknown : d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          {m.provider}
+          <select
+            value={filters.provider ?? ""}
+            onChange={(e) =>
+              filter({
+                ...filters,
+                provider: (e.target.value as Filters["provider"]) || undefined,
+              })
+            }
+          >
+            <option value="">{m.allProviders}</option>
+            <option value="codex">Codex</option>
+            <option value="claude">Claude Code</option>
+          </select>
+        </label>
+        <label>
+          {m.from}
+          <input
+            type="date"
+            value={filters.from ?? ""}
+            onChange={(e) =>
+              filter({ ...filters, from: e.target.value || undefined })
+            }
+          />
+        </label>
+        <label>
+          {m.through}
+          <input
+            type="date"
+            value={filters.to ?? ""}
+            onChange={(e) =>
+              filter({ ...filters, to: e.target.value || undefined })
+            }
+          />
+        </label>
+      </div>
+      {(filters.directory || filters.hour !== undefined) && (
+        <div className={styles.removable}>
+          {filters.directory && (
+            <button
+              type="button"
+              onClick={() => {
+                filter({ ...filters, directory: undefined });
+                directoryInput.current?.focus();
+              }}
+            >
+              {m.remove} ·{" "}
+              {filters.directory === "unknown"
+                ? m.unknown
+                : (directories.find((d) => d.key === filters.directory)
+                    ?.label ?? m.missingDirectory)}{" "}
+              ×
+            </button>
+          )}
+          {filters.hour !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                filter({ ...filters, hour: undefined });
+                directoryInput.current?.focus();
+              }}
+            >
+              {m.remove} · {String(filters.hour).padStart(2, "0")}:00 UTC ×
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }

@@ -92,9 +92,19 @@
   gap: 0.875rem;
   margin-bottom: 1.25rem;
 }
-.hour {
-  display: block;
+.removable,
+.partial {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1rem;
+}
+.partial {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.removable button, .partial button {
   color: var(--accent);
   font-size: 0.875rem;
   min-height: 2.75rem;
@@ -147,7 +157,9 @@
   border-radius: 0.75rem;
   padding: 1.25rem;
 }
-.preview p, .preview dt, .preview code {
+.preview p,
+.preview dt,
+.preview code {
   color: var(--muted);
   font-size: 0.875rem;
 }
