@@ -117,10 +117,15 @@ export function LocaleProvider({
   }, [initial]);
   function setLocale(next: Locale) {
     select(next);
-    if (!initial)
+    if (!initial) {
+      const host = window as Window & {
+        traceLanguage?: (locale: Locale) => Promise<void>;
+      };
+      void host.traceLanguage?.(next).catch(() => {});
       try {
         localStorage.setItem(key, next);
       } catch {}
+    }
   }
   return (
     <Context.Provider value={{ ...bundles[locale], setLocale }}>
