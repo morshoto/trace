@@ -218,6 +218,7 @@ export function Shell({
         <pages.review
           sessionKey={review.key}
           load={local.review}
+          suspended={!!agenda && !!editor}
           briefing={local.briefing}
           onAgenda={openAgenda}
           save={local.save}

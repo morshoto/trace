@@ -92,22 +92,23 @@ function Workspace({
   const [selected, select] = useState<Key | undefined>(draft?.key);
   const [dirty, mark] = useState(false);
   useEffect(() => {
-    if (!dirty) return;
     const href = location.href;
-    const allow = () => window.confirm(m.meetingLeave);
+    let leaving = false;
+    const allow = () => !dirty || leaving || window.confirm(m.meetingLeave);
     function leave(e: BeforeUnloadEvent) {
+      if (!dirty) return;
       e.preventDefault();
       e.returnValue = true;
     }
     function navigate(e: MouseEvent) {
-      if (
-        e.target instanceof Element &&
-        e.target.closest("nav a") &&
-        !allow()
-      ) {
+      if (!(e.target instanceof Element)) return;
+      const link = e.target.closest("nav a");
+      if (!(link instanceof HTMLAnchorElement) || (link.href === href && !back))
+        return;
+      if (!allow()) {
         e.preventDefault();
         e.stopImmediatePropagation();
-      }
+      } else leaving = true;
     }
     function historyChange(e: HashChangeEvent) {
       if (location.href !== href && !allow()) {
@@ -116,7 +117,8 @@ function Workspace({
       }
     }
     function escape(e: KeyboardEvent) {
-      if (back && e.key === "Escape" && !allow()) {
+      if (back && e.key === "Escape") {
+        if (allow()) back();
         e.preventDefault();
         e.stopImmediatePropagation();
       }
