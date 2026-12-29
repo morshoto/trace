@@ -1,12 +1,107 @@
-import type { Reader, Session, ReplayEvent } from "./ports.js";
+import type { Reader, Session, ReplayEvent, ReplayDetail } from "./ports.js";
 import { finish, record, timestamp } from "./replay.js";
+
+function identifier(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+function inherited(row: ReturnType<typeof record>) {
+  const body = row?.payload;
+  return (
+    row?.agentId !== undefined ||
+    body?.agentId !== undefined ||
+    row?.isMeta ||
+    body?.isMeta ||
+    [body?.source, row?.source].some(
+      (source) =>
+        source !== undefined &&
+        !["cli", "vscode", "desktop", "exec"].includes(source),
+    )
+  );
+}
+
+function text(output: unknown, format = "input_text") {
+  if (typeof output === "string") return output;
+  if (
+    Array.isArray(output) &&
+    output.length &&
+    output.every(
+      (block) => block?.type === format && typeof block.text === "string",
+    )
+  )
+    return output.map((block) => block.text).join("\n");
+  return undefined;
+}
+
+// Without IDs, compare the complete timestamped prefix, never just the text.
+function repeatsHistory(
+  history: string[],
+  lines: string[],
+  rows: ReturnType<typeof record>[],
+  start: number,
+  end: number,
+) {
+  return (
+    history.length > 0 &&
+    end - start >= history.length &&
+    history.every(
+      (line, j) =>
+        line === lines[start + j] &&
+        timestamp(rows[start + j]?.timestamp) !== null,
+    )
+  );
+}
+
+function mirrorKey(
+  row: ReturnType<typeof record>,
+  role: string,
+  value: string,
+) {
+  return JSON.stringify([
+    row.agentId ?? row.payload.agentId,
+    row.id ?? row.payload.id,
+    role,
+    value,
+  ]);
+}
+
+// A semantic observation replaces at most one matching transport observation
+// in its own segment. Equal messages within either channel remain distinct.
+function semanticCounts(
+  rows: ReturnType<typeof record>[],
+  start: number,
+  end: number,
+) {
+  const counts = new Map<string, number>();
+  for (let i = start; i < end; i++) {
+    const row = rows[i];
+    const body = row?.payload;
+    if (
+      row?.type !== "event_msg" ||
+      typeof body?.message !== "string" ||
+      !body.message
+    )
+      continue;
+    const role =
+      body.type === "user_message"
+        ? "user"
+        : body.type === "agent_message"
+          ? "assistant"
+          : undefined;
+    if (!role) continue;
+    const key = mirrorKey(row, role, body.message);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
 
 export const codexReader: Reader = {
   provider: "codex",
   read(raw) {
     try {
       const lines = raw.trimEnd().split("\n");
-      const header = record(lines[0]);
+      const rows = lines.map(record);
+      const header = rows[0];
       if (header?.type !== "session_meta") throw Error();
       const meta = header.payload;
       const session: Session = {
@@ -18,33 +113,91 @@ export const codexReader: Reader = {
         events: [],
       };
       const times: (number | null)[] = [];
-      let child = Boolean(
-        meta.source?.subagent !== undefined || meta.agentId || header.agentId,
-      );
-      for (let i = 1; i < lines.length; i++) {
-        const row = record(lines[i]);
+      const details: ReplayDetail[] = [];
+      const calls = new Map<string, string>();
+      const identities = new Map<string, string>();
+      const segments = new Set<string>();
+      const history: string[] = [];
+      let deriveRevision = meta.cli_version === "0.169.1";
+      let child = false;
+      let segment = 0;
+      let supported = false;
+      let firstEvent = 0;
+      let mirrors = new Map<string, number>();
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
         const body = row?.payload;
         if (row?.type === "session_meta") {
-          const next = body?.revision ?? row.revision ?? session.revision + 1;
-          if (
-            body?.id !== session.id ||
-            next <= session.revision ||
-            !Number.isSafeInteger(next)
-          )
-            return { ok: false, error: "conflict" };
-          session.revision = next;
-          child ||= Boolean(
-            body.source?.subagent !== undefined || body.agentId || row.agentId,
-          );
-          if (body.cli_version !== session.providerVersion)
+          let end = i + 1;
+          while (end < rows.length && rows[end]?.type !== "session_meta") end++;
+          const bytes = lines.slice(i, end).join("\n");
+          if (segments.has(bytes)) {
+            i = end - 1;
+            continue;
+          }
+          segments.add(bytes);
+          if (i > 0) {
+            const next = body?.revision ?? row.revision ?? session.revision + 1;
+            if (
+              body?.id !== session.id ||
+              next <= session.revision ||
+              !Number.isSafeInteger(next)
+            )
+              return { ok: false, error: "conflict" };
+            session.revision = next;
+          }
+          if (body.revision != null || row.revision != null)
+            deriveRevision = false;
+          segment++;
+          firstEvent = session.events.length;
+          child ||= inherited(row);
+          const version = body.cli_version ?? null;
+          if (version !== session.providerVersion)
             session.providerVersion = null;
+          supported = [null, "synthetic-1", "synthetic-2", "0.169.1"].includes(
+            version,
+          );
+          if (repeatsHistory(history, lines, rows, i + 1, end))
+            i += history.length;
+          mirrors = semanticCounts(rows, i + 1, end);
           continue;
         }
+        const value =
+          row?.type === "response_item" &&
+          body?.type === "message" &&
+          ["user", "assistant", "system", "developer"].includes(body.role) &&
+          Array.isArray(body.content)
+            ? text(
+                body.content,
+                body.role === "assistant" ? "output_text" : "input_text",
+              )
+            : undefined;
+        if (supported && value) {
+          const key = mirrorKey(row, body.role, value);
+          const remaining = mirrors.get(key) ?? 0;
+          if (remaining > 0) {
+            mirrors.set(key, remaining - 1);
+            history.push(lines[i]);
+            continue;
+          }
+        }
         const agent = row?.agentId ?? body?.agentId;
+        const providerId = row?.id ?? body?.id;
+        if (identifier(providerId)) {
+          const key = JSON.stringify([agent, providerId]);
+          const prior = identities.get(key);
+          if (prior !== undefined) {
+            if (prior !== lines[i]) return { ok: false, error: "conflict" };
+            continue;
+          }
+          identities.set(key, lines[i]);
+        }
+        history.push(lines[i]);
         const source = {
-          segment: 1,
+          segment,
           line: i + 1,
-          ...(agent != null ? { agent } : {}),
+          ...(identifier(agent) ? { agent } : {}),
+          ...(identifier(providerId) ? { providerId } : {}),
         };
         const base = {
           id: "line" + source.line,
@@ -52,17 +205,37 @@ export const codexReader: Reader = {
           source,
         };
         let event: ReplayEvent;
-        const output = body?.output;
-        const toolText =
-          Array.isArray(output) &&
-          output.length &&
-          output.every(
-            (block) =>
-              block?.type === "input_text" && typeof block.text === "string",
-          )
-            ? output.map((block) => block.text).join("\n")
-            : output;
+        const callId = body?.call_id;
+        const call = ["function_call", "custom_tool_call"].includes(body?.type);
+        const result = [
+          "function_call_output",
+          "custom_tool_call_output",
+        ].includes(body?.type);
+        const output = call ? body.name : text(body?.output);
+        const tokens = body?.info?.total_token_usage?.total_tokens;
+        const previous = session.events.at(-1);
         if (
+          supported &&
+          row?.type === "event_msg" &&
+          body?.type === "token_count" &&
+          Number.isSafeInteger(tokens) &&
+          tokens >= 0 &&
+          previous &&
+          previous.order >= firstEvent
+        ) {
+          const usage = { scope: "cumulative" as const, tokens };
+          if (previous.kind === "message" && previous.speaker === "assistant") {
+            previous.usage = usage;
+            continue;
+          }
+          const detail = details.at(-1);
+          if (previous.kind === "tool" && detail?.id === previous.id) {
+            detail.usage = usage;
+            continue;
+          }
+        }
+        if (
+          supported &&
           row?.type === "event_msg" &&
           ["user_message", "agent_message"].includes(body?.type) &&
           typeof body.message === "string" &&
@@ -71,25 +244,42 @@ export const codexReader: Reader = {
           const speaker =
             body.type === "agent_message"
               ? "assistant"
-              : child || agent || row.isMeta
+              : child || inherited(row)
                 ? "context"
                 : "developer";
           event = { ...base, kind: "message", speaker, text: body.message };
+        } else if (supported && value) {
+          const speaker =
+            body.role === "assistant"
+              ? "assistant"
+              : body.role === "user" && !child && !inherited(row)
+                ? "unknown"
+                : "context";
+          event = { ...base, kind: "message", speaker, text: value };
         } else if (
+          supported &&
           row?.type === "response_item" &&
-          ["function_call_output", "custom_tool_call_output"].includes(
-            body?.type,
-          ) &&
-          typeof toolText === "string" &&
-          body.call_id
+          (call || result) &&
+          typeof output === "string" &&
+          (!call || output.length) &&
+          identifier(callId)
         ) {
+          const key = JSON.stringify([agent, callId]);
+          const parent = result && calls.get(key);
+          if (call) calls.set(key, base.id);
+          else calls.delete(key);
           event = {
             ...base,
             kind: "tool",
             speaker: "tool",
-            callId: body.call_id,
-            output: toolText,
+            callId,
+            ...(parent ? { parent } : {}),
+            output,
           };
+          details.push({
+            id: event.id,
+            tool: { kind: call ? "call" : "result", callId },
+          });
         } else {
           event = {
             ...base,
@@ -105,7 +295,11 @@ export const codexReader: Reader = {
         session.events.push(event);
         times.push(timestamp(row?.timestamp));
       }
-      return finish(session, times);
+      if (deriveRevision) session.revision = history.length + segment;
+      return {
+        ...finish(session, times),
+        ...(details.length ? { details } : {}),
+      };
     } catch {
       return { ok: false, error: "malformed" };
     }
