@@ -272,6 +272,19 @@ function displayRows(replay: Replay) {
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
 };
+function revealCitation(button: HTMLButtonElement) {
+  const focus =
+    button.querySelector<HTMLElement>('[data-citation="true"]') ?? button;
+  const viewport = button.closest(".viewport");
+  const oversized =
+    focus.offsetHeight > (viewport?.clientHeight ?? window.innerHeight);
+  focus.scrollIntoView?.({
+    block: oversized ? "start" : "center",
+    inline: "nearest",
+  });
+  if (oversized)
+    viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
 function Timeline({ replay, target, onTarget }: TimelineProps) {
   const { m, number, value } = useLocale();
   const {
@@ -317,6 +330,7 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   }
   const pending = useRef<{ index: number; item: number } | null>(null);
   const [sizes, resize] = useState(new Map<number, number>());
+  const measured = useRef(sizes);
   const layout = useMemo(() => {
     const offsets: number[] = [],
       shown: number[] = [];
@@ -453,7 +467,7 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
           button.dataset.item === String(target.item)
         ) {
           alignment.current = button;
-          button.scrollIntoView?.({ block: "center", inline: "nearest" });
+          revealCitation(button);
         }
         setTop(box.scrollTop);
       }
@@ -485,13 +499,15 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   // The first jump can be clamped by the estimated list height. Reposition
   // after measured offsets are committed, until the user takes control.
   useLayoutEffect(() => {
+    if (measured.current === sizes && target) return;
+    measured.current = sizes;
     const button = alignment.current;
     if (!target || !button || document.activeElement !== button) {
       releaseAlignment();
       return;
     }
-    button.scrollIntoView?.({ block: "center", inline: "nearest" });
-  }, [sizes, target]);
+    revealCitation(button);
+  });
   function toggle(group: number) {
     const next = new Set(folded);
     if (next.has(group)) next.delete(group);
