@@ -426,6 +426,9 @@ test.each([
       expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
       expect(document.activeElement?.getAttribute("data-item")).toBe("0");
       expect(document.activeElement?.textContent).toContain("午後");
+      expect(
+        screen.getByRole("heading", { name: /6 · developer · Reply/i }),
+      ).toBeTruthy();
       expect(screen.queryByRole("alert")).toBeNull();
     }
     origin.focus();
