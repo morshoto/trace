@@ -11,3 +11,7 @@ Pair a v1 session with activity(session) on migration. Verify provider, ID, revi
 ## Capability v2
 
 Both consumers call capability(session). Reject unsupported malformed, conflicting or caller-flagged records. View-only reasons are version (unknown or unverified), child, tool, ambiguous (including gaps) and unverified content. Only exact normalized matches to the two frozen normal synthetic controls are supported. This conservative allowlist is for offline fixtures only. Inspect historical results separately. Always call evaluate(session, scorer) for new runs. It checks before invoking a trusted local scorer and validates evidence after return.
+
+## Growth v2
+
+Use growth from v2 with {review, activity} copies. Retain v1 growth for historical reads only. Group by profile and version, prompt, configuration, model and sorted weighted coverage mask. Within each series choose the greatest complete run by time, revision then lexical run ID per provider and session. Place it at the latest session revision's last activity, then provider and ID in code unit order. Keep undated points outside ranges. Never use evaluation time as activity.
