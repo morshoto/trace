@@ -1,3 +1,4 @@
+import { replayExample } from "../../../qa/replay-example.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within, userEvent } from "storybook/test";
 import type { SessionSearch } from "@trace-internal/sdk";
@@ -109,5 +110,25 @@ export const LongTimeline: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "10,000 events" }),
     ).toBeVisible();
+  },
+};
+export const ToolResult: Story = {
+  parameters: { local: true },
+  render: () => <SessionExplorer {...replayExample} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /shared/ }),
+    );
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /2 · Tool call/ }),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Go to result" }));
+    await expect(
+      canvas.getByRole("button", { name: /3 · Tool result/ }),
+    ).toHaveFocus();
+    await expect(canvas.getByRole("article")).toHaveTextContent(
+      "Block 0 · Call ID pair",
+    );
   },
 };

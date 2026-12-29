@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { replayExample } from "../../../qa/replay-example.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -59,7 +60,6 @@ test("chart drill-down preserves activity days until filters are cleared", async
   ).toBeNull();
 });
 
-import { replayExample } from "../../../qa/replay-example.js";
 test("round trips a tool pair without crediting adjacent blocks", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();

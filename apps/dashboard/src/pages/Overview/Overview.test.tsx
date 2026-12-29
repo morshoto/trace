@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { replayExample } from "../../../qa/replay-example.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -112,7 +113,6 @@ test("empty and failed indexed activity never shows sample totals", async () => 
   expect(screen.queryByText("No indexed sessions.")).toBeNull();
 });
 
-import { replayExample } from "../../../qa/replay-example.js";
 test("recent session preserves an uncertain block and returns focus", async () => {
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   try {

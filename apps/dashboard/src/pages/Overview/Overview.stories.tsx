@@ -1,3 +1,4 @@
+import { replayExample } from "../../../qa/replay-example.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within, userEvent } from "storybook/test";
 import { Overview } from "./index.js";
@@ -36,6 +37,32 @@ export const SelectDay: Story = {
     );
     await expect(canvas.getByRole("status")).toHaveTextContent(
       "2026-06-01 · 12 events",
+    );
+  },
+};
+export const RecentReplay: Story = {
+  parameters: { local: true },
+  render: () => (
+    <Overview
+      local
+      indexed={{
+        ...replayExample,
+        filters: {},
+        change: () => {},
+        open: () => {},
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /shared/ }),
+    );
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /5 · unknown/ }),
+    );
+    await expect(canvas.getByRole("article")).toHaveTextContent(
+      "Line 4 · Block 2",
     );
   },
 };
