@@ -148,7 +148,18 @@ export function EvaluationHistory({
                     select(
                       available
                         ? run
-                        : { ...run, report: null, evidenceAvailable: false },
+                        : {
+                            ...run,
+                            evidenceAvailable: false,
+                            report:
+                              run.report &&
+                              sameKey(run.key, run.report.key) &&
+                              run.report.metrics.every(
+                                (m) => !m.evidence.length,
+                              )
+                                ? run.report
+                                : null,
+                          },
                     )
                   }
                 >

@@ -1,3 +1,4 @@
+import { EvaluationHistory } from "./EvaluationHistory.js";
 import type { EvaluationClient, HistoryProps } from "../../evaluation.js";
 import { Evaluation } from "./Evaluation.js";
 import type { Key, ReplayV3 } from "@trace-internal/sdk";
@@ -92,7 +93,9 @@ function SessionMap({
         <Evaluation
           sessionKey={sessionKey}
           client={evaluation}
-          renderHistory={renderHistory}
+          renderHistory={
+            renderHistory ?? ((props) => <EvaluationHistory {...props} />)
+          }
           onEvidence={onEvidence}
           log={log}
         />

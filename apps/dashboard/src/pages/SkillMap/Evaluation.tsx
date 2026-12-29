@@ -179,113 +179,110 @@ export function Evaluation({
     ) : (
       <output>{m.skillLoading}</output>
     );
-  if (!view.choices.length) return <SkillChart onEvidence={onEvidence} />;
+  if (!view.choices.length && !view.reports.length)
+    return <SkillChart onEvidence={onEvidence} />;
   const disabled = !!stage || editing;
   return (
     <>
-      <section className={styles.evaluation} aria-label={m.evalSelected}>
-        <div className={styles.toolbar}>
-          <label>
-            {m.evalProfile}
-            <select
-              disabled={disabled}
-              value={slot}
-              onChange={(e) => {
-                choose(e.currentTarget.value === "team" ? "team" : "default");
-                notify(undefined);
-                fail(false);
-              }}
-            >
-              {view.choices.map((c) => (
-                <option key={c.slot} value={c.slot}>
-                  {c.slot === "team" ? m.evalSlotTeam : m.evalSlotDefault} ·{" "}
-                  {c.profile.label} ({c.profile.version})
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={disabled || !choice}
-            onClick={() => dialog.current?.showModal()}
-          >
-            {m.evalStart}
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              notify(undefined);
-              refresh((n) => n + 1);
-            }}
-          >
-            {m.evalReload}
-          </button>
-        </div>
-        <p data-applied={applied?.id}>
-          {m.evalApplied} ·{" "}
-          {applied
-            ? applied.profile.label + " (" + applied.profile.version + ")"
-            : m.evalUnapplied}
-        </p>
-        {view.teamError && <p role="alert">{m.evalTeamError}</p>}
-        {stage && (
+      {view.choices.length > 0 && (
+        <section className={styles.evaluation} aria-label={m.evalSelected}>
           <div className={styles.toolbar}>
-            <output>
-              {stage === "preparing"
-                ? m.evalPreparing
-                : stage === "saving"
-                  ? m.evalSaving
-                  : stage === "stopping"
-                    ? m.evalWait
-                    : m.evalRunning}
-            </output>
+            <label>
+              {m.evalProfile}
+              <select
+                disabled={disabled}
+                value={slot}
+                onChange={(e) => {
+                  choose(e.currentTarget.value === "team" ? "team" : "default");
+                  notify(undefined);
+                  fail(false);
+                }}
+              >
+                {view.choices.map((c) => (
+                  <option key={c.slot} value={c.slot}>
+                    {c.slot === "team" ? m.evalSlotTeam : m.evalSlotDefault} ·{" "}
+                    {c.profile.label} ({c.profile.version})
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
-              disabled={stage === "stopping"}
-              onClick={cancel}
+              className={styles.primary}
+              disabled={disabled || !choice}
+              onClick={() => dialog.current?.showModal()}
             >
-              {m.evalCancel}
+              {m.evalStart}
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                notify(undefined);
+                refresh((n) => n + 1);
+              }}
+            >
+              {m.evalReload}
             </button>
           </div>
-        )}
-        {failure && (
-          <p role="alert">{applied ? m.evalPrevious : m.evalFailed}</p>
-        )}
-        {notice && <output>{m[notice]}</output>}
-        {choice && (
-          <dialog ref={dialog} aria-labelledby="confirm-evaluation">
-            <h2 id="confirm-evaluation">{m.evalConfirm}</h2>
-            <p>
-              {sessionKey.provider} · {sessionKey.id} · {m.revision}{" "}
-              {number(sessionKey.revision)}
-            </p>
-            <p>
-              {m.evalSelected} · {choice.profile.label} ({choice.profile.id} ·{" "}
-              {choice.profile.version})
-            </p>
-            <p>
-              {m.evalModel} · {choice.expected.model}
-            </p>
-            <p>{m.evalNotice}</p>
+          <p data-applied={applied?.id}>
+            {m.evalApplied} ·{" "}
+            {applied
+              ? applied.profile.label + " (" + applied.profile.version + ")"
+              : m.evalUnapplied}
+          </p>
+          {view.teamError && <p role="alert">{m.evalTeamError}</p>}
+          {stage && (
             <div className={styles.toolbar}>
-              <button type="button" onClick={() => dialog.current?.close()}>
-                {m.cancelEdit}
-              </button>
-              <button type="button" className={styles.primary} onClick={run}>
-                {m.evalRun}
+              <output>
+                {stage === "preparing"
+                  ? m.evalPreparing
+                  : stage === "saving"
+                    ? m.evalSaving
+                    : stage === "stopping"
+                      ? m.evalWait
+                      : m.evalRunning}
+              </output>
+              <button
+                type="button"
+                disabled={stage === "stopping"}
+                onClick={cancel}
+              >
+                {m.evalCancel}
               </button>
             </div>
-          </dialog>
-        )}
-      </section>
-      {renderHistory?.({
-        sessionKey,
-        applied,
-        reports: view.reports,
-        select: update,
-      })}
+          )}
+          {failure && (
+            <p role="alert">{applied ? m.evalPrevious : m.evalFailed}</p>
+          )}
+          {notice && <output>{m[notice]}</output>}
+          {choice && (
+            <dialog ref={dialog} aria-labelledby="confirm-evaluation">
+              <h2 id="confirm-evaluation">{m.evalConfirm}</h2>
+              <p>
+                {sessionKey.provider} · {sessionKey.id} · {m.revision}{" "}
+                {number(sessionKey.revision)}
+              </p>
+              <p>
+                {m.evalSelected} · {choice.profile.label} ({choice.profile.id} ·{" "}
+                {choice.profile.version})
+              </p>
+              <p>
+                {m.evalModel} · {choice.expected.model}
+              </p>
+              <p>{m.evalNotice}</p>
+              <div className={styles.toolbar}>
+                <button type="button" onClick={() => dialog.current?.close()}>
+                  {m.cancelEdit}
+                </button>
+                <button type="button" className={styles.primary} onClick={run}>
+                  {m.evalRun}
+                </button>
+              </div>
+            </dialog>
+          )}
+        </section>
+      )}
       {report && !applied?.evidenceAvailable && (
         <p role="status">{m.evalStale}</p>
       )}
@@ -328,6 +325,12 @@ export function Evaluation({
       ) : (
         <p role="alert">{m.skillUnavailable}</p>
       )}
+      {renderHistory?.({
+        sessionKey,
+        applied,
+        reports: view.reports,
+        select: update,
+      })}
     </>
   );
 }
