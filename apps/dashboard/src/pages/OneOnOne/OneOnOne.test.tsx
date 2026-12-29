@@ -224,3 +224,31 @@ test("dedicated local destination guards a memo before navigating away", async (
     location.hash = prior;
   }
 });
+
+test("reloading a newer generation cannot inherit deletion confirmation", async () => {
+  const local = client(),
+    user = userEvent.setup();
+  const saved = (generation: number, memo: string) =>
+    ok({
+      ...empty(key),
+      generation,
+      saved: true,
+      draft: { ...empty(key).draft, memo },
+    });
+  local.readBriefing
+    .mockResolvedValueOnce(saved(1, "First"))
+    .mockResolvedValueOnce(saved(2, "Changed elsewhere"));
+  render(<OneOnOne client={local} />);
+  await user.selectOptions(
+    await screen.findByRole("combobox", { name: "Session" }),
+    await screen.findByRole("option", { name: /harbor/ }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Delete saved draft" }),
+  );
+  await user.type(screen.getByLabelText("Private memo"), " edit");
+  await user.click(screen.getByRole("button", { name: "Discard edits" }));
+  await screen.findByDisplayValue("Changed elsewhere");
+  expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
+  expect(local.editBriefing).not.toHaveBeenCalled();
+});

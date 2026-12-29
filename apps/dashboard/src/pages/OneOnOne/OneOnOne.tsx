@@ -260,6 +260,7 @@ function Editor({
   useEffect(() => {
     let live = true;
     snapshot(undefined);
+    ask(false);
     change(undefined);
     fail(undefined);
     client
