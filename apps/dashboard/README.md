@@ -118,6 +118,30 @@ Run `sh tests/browser-suite.sh explorer 4` after the regular build.
 The QA bundle alone accepts a synthetic search probe for exercising 1,000
 rows, delayed responses, partial reads, failures and stale cursors.
 
+### Directory filters and previews
+
+In a synced workspace, select a directory alongside the existing search,
+provider and UTC dates. Duplicate names have a short suffix. Unknown
+metadata stays filterable. Clear the directory or incoming UTC execution
+hour independently using its remove button. Search waits for composed
+input to be committed. Filters apply before each 25-row page.
+
+Hover or focus a row to preview its revision. Use **Preview** on touch
+screens or press Right Arrow to reach **Open session**. Left Arrow or
+Escape returns to the selected row. Activating a row opens it directly.
+Escape from detail restores the opening control, page and scroll position.
+
+The preview uses the recorded label, a marked derived label or the session
+ID. Execution counts cover the revision. An unknown count differs from a
+measured zero. Only an observed main-actor prompt, question or reply can
+appear as an excerpt. Stale or foreign responses cannot populate another
+row. Search keywords can match more records than these preview excerpts.
+
+After building, run `sh tests/browser-suite.sh facet-preview 3` for the
+offline keyboard, touch and duplicate-directory cases. The indexed page
+review adds the real directory preview and the incoming-hour and unavailable
+Storybook cases. See the language section below for the capture commands.
+
 ## Session timeline
 
 Open a result to inspect its revision. Use **Event number** and Enter to

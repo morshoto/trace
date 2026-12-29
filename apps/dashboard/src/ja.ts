@@ -116,7 +116,7 @@ export const ja = {
   search: "セッションを検索",
   anyEvent: "セッション内の各イベントの日付を検索します。",
   directory: "ディレクトリ",
-  allDirectories: "すべてのディレクトリ",
+  allDirectories: "すべて",
   preview: "プレビュー",
   previewTitle: "セッションのプレビュー",
   previewRow: "プレビューを開く",

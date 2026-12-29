@@ -85,3 +85,30 @@ The worker reads only the chosen index snapshot and source root. After
 sync, close and reopen the dashboard to load a changed snapshot. An empty
 index stays empty. Source changes can make detail unavailable until sync.
 Do not pass real sessions without explicit, separate authorization.
+
+### Directory and hour drill-down
+
+Use `stats --facets --json` with the same cache and root to obtain the v3
+workspace, its inclusive UTC range and execution coverage. Each directory
+lists the latest matching session keys. Output sums measured samples in the
+range, including measured zero. A null total means no measured output.
+The sparse hour buckets count completed shell executions by UTC hour across
+the selected days. An absent bucket cannot establish zero when coverage is
+partial or unknown. Local times with explicit offsets normalize to UTC.
+Timestamps without an offset remain unknown.
+
+Use `sessions --facets --json` for directory choices, recorded titles or ID
+fallbacks, and whole-session shell counts. Add `--directory KEY` (including
+`unknown`) or `--hour 0` through `--hour 23` to select a facet. With an hour,
+the date range applies to execution time. Without an hour, start dates
+remain the default. SDK chart callers use `dateMode: "activity"` for
+directory drill-down. Keep the complete filters and revision when paging.
+The first supported main working directory identifies a resumed project.
+Only the basename and opaque key are returned. Common basenames receive a
+short suffix. A key supports grouping and does not provide anonymity.
+
+Search covers IDs, observed main conversation messages, questions, options
+and answers. Tool output, hidden wrappers, uncertain actors and goals stay
+out of keyword matches. Rich queries reread the pinned local snapshot to
+avoid storing text or directory paths in the index. Use a fresh sync after
+upgrading the reader.

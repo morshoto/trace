@@ -343,3 +343,24 @@ test("missing usage and unknown executions never display a fabricated zero", asy
   expect(await screen.findByText("Execution data unavailable.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Usage details" })).toBeNull();
 });
+test("a new workspace cannot reuse a cursor or preview from its predecessor", async () => {
+  const user = userEvent.setup();
+  const source = async ({ cursor }: { cursor?: string }) => {
+    const { value } = await richPage();
+    return {
+      ok: true as const,
+      value: { ...value, cursor: cursor ? null : "old-workspace" },
+    };
+  };
+  const app = render(
+    <SessionExplorer facets search={source} detail={evidence} />,
+  );
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  await screen.findByRole("button", { name: "Previous page" });
+  await screen.findByText(/demo-0 <img>/);
+  const next = vi.fn(richPage);
+  app.rerender(<SessionExplorer facets search={next} detail={evidence} />);
+  await screen.findByText("Study plan");
+  expect(next).toHaveBeenCalledExactlyOnceWith({ limit: 25, facets: true });
+  expect(screen.queryByText(/demo-0 <img>/)).toBeNull();
+});

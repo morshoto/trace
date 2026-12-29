@@ -113,7 +113,7 @@ export const en = {
   search: "Search sessions",
   anyEvent: "Dates match any event in the session.",
   directory: "Directory",
-  allDirectories: "All directories",
+  allDirectories: "All",
   preview: "Preview",
   previewTitle: "Session preview",
   previewRow: "Preview session",
