@@ -8,6 +8,7 @@ import "./shell.css";
 
 export function route(hash: string) {
   if (!hash || hash === "#" || hash === "#overview") return "overview";
+  if (hash === "#explorer") return "explorer";
   return hash === "#session" ? "session" : "missing";
 }
 function subscribe(update: () => void) {
@@ -17,16 +18,19 @@ function subscribe(update: () => void) {
 const titles = {
   overview: "Overview",
   session: "Session sample",
+  explorer: "Session Explorer",
   missing: "Page not found",
 };
 export function Shell({
   settings,
   overview,
   session,
+  explorer,
 }: {
   settings?: ReactNode;
   overview?: ReactNode;
   session?: ReactNode;
+  explorer?: ReactNode;
 }) {
   const current = useSyncExternalStore(subscribe, () => route(location.hash));
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,6 +76,8 @@ export function Shell({
         </h1>
         {current === "missing" ? (
           <a href="#overview">Return to overview</a>
+        ) : current === "explorer" ? (
+          explorer
         ) : current === "session" ? (
           (session ?? <p>No sample selected.</p>)
         ) : (

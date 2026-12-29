@@ -5,3 +5,4 @@ export { codexReader } from "./codex.js";
 export { claudeReader } from "./claude.js";
 export { localIndex } from "./local.js";
 export { syncSessions } from "./sync.js";
+export type { SessionQuery, SessionPage, SessionSearch } from "./search.js";

@@ -1,3 +1,5 @@
+import { Explorer } from "./explorer.js";
+import { demoSearch } from "./demo-search.js";
 import { Checkpoint } from "./checkpoint.js";
 import type { Scenario } from "./scenarios.js";
 declare const __SYNTHETIC_CASES__: Scenario[];
@@ -22,6 +24,19 @@ if (!root) throw new Error("Dashboard root missing");
 document.documentElement.dataset.theme = readPreference();
 createRoot(root).render(
   <Shell
+    explorer={
+      <Explorer
+        search={
+          __QA__
+            ? (query) =>
+                (
+                  (window as Window & { searchProbe?: typeof demoSearch })
+                    .searchProbe ?? demoSearch
+                )(query)
+            : demoSearch
+        }
+      />
+    }
     session={
       <Checkpoint
         wait={__QA__ ? waitForProbe : undefined}
@@ -31,6 +46,7 @@ createRoot(root).render(
     overview={
       <>
         <Activity samples={demo} />
+        <a href="#explorer">Session Explorer</a> ·{" "}
         <a href="#session">Open session sample</a>
       </>
     }
