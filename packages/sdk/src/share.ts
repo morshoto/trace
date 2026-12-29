@@ -53,12 +53,13 @@ const mask = "[redacted]";
 function sensitive(value: string) {
   const text = value.normalize("NFKC");
   return (
-    /(?:token|password|secret|api[ _-]?key)\s*[:=]|bearer\s+|sk-[a-z0-9]{8,}|gh[pousr]_[a-z0-9]{12,}|github_pat_|AKIA[A-Z0-9]{16}|-----BEGIN .*PRIVATE KEY/i.test(
+    /(?:token|password|secret|api[ _-]?key)\s*[:=]|bearer\s+|-----BEGIN .*PRIVATE KEY/i.test(
       text,
     ) ||
-    /[\\]|(?:^|[\s(])\/{1,2}\S|(?:^|[\s(])(?:~|\.\.?|[a-z]:)\/|:\/\/|[\w.-]\/\w/iu.test(
+    /sk[-_][a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{12,}|github_pat_|xox[baprs]-[a-z0-9-]{8,}|AKIA[A-Z0-9]{16}|\b[a-f0-9]{64}\b/i.test(
       text,
-    )
+    ) ||
+    /\\|(?:^|[^<])\/|(?:^|\s)\.env(?:\.|\s|$)/u.test(text)
   );
 }
 // The frozen contract defines plain prose. Check it even for diagram topics,

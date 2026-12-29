@@ -215,3 +215,24 @@ test.each([
   await expect(gate.render(key, receipt, "html", next)).rejects.toThrow();
   expect(next).not.toHaveBeenCalled();
 });
+
+test("a failed source refresh retires the receipt even after restoring the same bytes", async () => {
+  const { gate, prepare, src, file } = fixture();
+  const { preview } = await prepare();
+  const receipt = await gate.approve(key, preview);
+  writeFileSync(file, src.replace("harbor", "harboX"));
+  const writer = vi.fn();
+  await expect(gate.render(key, receipt, "html", writer)).rejects.toThrow();
+  writeFileSync(file, src);
+  await expect(gate.render(key, receipt, "html", writer)).rejects.toThrow();
+  expect(writer).not.toHaveBeenCalled();
+});
+
+test("stale source blocks approval before dispatch", async () => {
+  const { gate, prepare, src, file } = fixture();
+  const { preview } = await prepare();
+  writeFileSync(file, src.replace("harbor", "harboX"));
+  await expect(gate.approve(key, preview)).rejects.toThrow();
+  writeFileSync(file, src);
+  await expect(gate.approve(key, preview)).rejects.toThrow();
+});
