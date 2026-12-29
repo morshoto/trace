@@ -183,3 +183,31 @@ test("switching sessions revokes pending consent and ignores the late preview", 
   ).toBe(false);
   expect(screen.queryByText("Approve preview")).toBeNull();
 });
+
+test("presentation uses its own approved receipt and never saves a file", async () => {
+  const { user, write, props, view } = setup();
+  const present = vi.fn(async () => ({
+    ok: true as const,
+    value: "saved" as const,
+  }));
+  view.rerender(
+    <LocaleProvider initial="en">
+      <ExportStudio {...props} present={present} />
+    </LocaleProvider>,
+  );
+  await user.click((await screen.findAllByRole("checkbox"))[0]);
+  await user.selectOptions(screen.getByLabelText("Format"), "presentation");
+  await user.click(button("Review preview"));
+  expect(screen.queryByText("Open presentation")).toBeNull();
+  await user.click(button("Approve preview"));
+  await user.click(
+    await screen.findByRole("button", { name: "Open presentation" }),
+  );
+  expect(present).toHaveBeenCalledWith(key, {
+    format: "presentation",
+    id: "receipt",
+  });
+  expect(write).not.toHaveBeenCalled();
+  await user.click(button("Revoke approval"));
+  expect(screen.queryByText("Open presentation")).toBeNull();
+});
