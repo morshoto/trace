@@ -1,20 +1,12 @@
-import type { EvaluationAttempt, Key } from "@trace-internal/sdk";
+import type {
+  HistoryProps as Props,
+  RunRecord as Run,
+} from "../../evaluation.js";
 import { useId } from "react";
 import { useLocale } from "../../locale.js";
 import { sameKey } from "../../review.js";
-import type { SkillReport } from "../../skills.js";
-import styles from "./SkillMap.module.scss";
 
-type Run = EvaluationAttempt & {
-  report: SkillReport | null;
-  evidenceAvailable: boolean;
-};
-type Props = {
-  sessionKey: Key;
-  reports: Run[];
-  applied?: Run;
-  select: (item: Run) => void;
-};
+import styles from "./SkillMap.module.scss";
 
 function difference(a: Run, b: Run) {
   if (
