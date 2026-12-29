@@ -199,3 +199,60 @@ test("a failed atomic replacement preserves the last published snapshot", async 
   expect(() => history()).toThrow("Evaluation history unavailable");
   await expect(run()).rejects.toThrow("Evaluation history unavailable");
 });
+
+test("a pre-cancelled request cannot supersede useful work", async () => {
+  const { run, evaluator, history } = setup(),
+    gate = delayed();
+  evaluator.evaluate.mockImplementationOnce(gate.invoke);
+  const earlier = run();
+  await gate.started;
+  try {
+    await expect(run({ signal: AbortSignal.abort() })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  } finally {
+    gate.finish();
+  }
+  expect((await earlier).status).toBe("complete");
+  expect(history()).toHaveLength(1);
+});
+test("same-key source changes invalidate cached evidence after resync", async () => {
+  const { run, history, root, cache, evaluator } = setup();
+  const first = await run();
+  const file = join(root, key.id + ".jsonl");
+  const bytes = readFileSync(file, "utf8");
+  writeFileSync(file, bytes.replace('{"type":', '{ "type":'));
+  await expect(run()).rejects.toThrow();
+  syncSessions(cache, root, () => {});
+  const second = await run();
+  expect(second.mode).toBe("fresh");
+  expect(second.source).not.toBe(first.source);
+  expect(evaluator.evaluate).toHaveBeenCalledTimes(2);
+  expect(history()).toEqual([second, first]);
+});
+test("a write interruption before rename never publishes an incomplete success", async () => {
+  const { run, cache, history } = setup();
+  const first = await run();
+  const { renameSync } = await import("node:fs");
+  vi.mocked(renameSync)
+    .mockImplementationOnce((from, to) => originalRename(from, to))
+    .mockImplementationOnce(() => {
+      throw Error("OMIT_IO");
+    });
+  await expect(run({ force: true })).rejects.toThrow(
+    "Evaluation history unavailable",
+  );
+  expect(history()[0]).toMatchObject({ status: "failed", scores: null });
+  expect(history()[1]).toEqual(first);
+  expect(
+    readdirSync(cache).every(
+      (name) => !name.endsWith(".tmp") && !name.endsWith(".lock"),
+    ),
+  ).toBe(true);
+});
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
+const { renameSync: originalRename } =
+  await vi.importActual<typeof import("node:fs")>("node:fs");
