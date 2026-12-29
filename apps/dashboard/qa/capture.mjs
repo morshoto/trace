@@ -31,16 +31,14 @@ export async function capture(page, provider, scenario) {
     return { id, speaker, time };
   });
   assert.ok(
-    await panel
-      .locator("h2,dt,dd,li > *")
-      .evaluateAll((nodes) =>
-        nodes.every((node) =>
-          node.checkVisibility({
-            opacityProperty: true,
-            visibilityProperty: true,
-          }),
-        ),
+    await panel.locator("h2,dt,dd,li > *").evaluateAll((nodes) =>
+      nodes.every((node) =>
+        node.checkVisibility({
+          opacityProperty: true,
+          visibilityProperty: true,
+        }),
       ),
+    ),
   );
   return {
     provider: fields.Provider,
