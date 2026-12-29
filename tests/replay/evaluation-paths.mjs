@@ -29,8 +29,8 @@ function metric(id, label, weight, negative, positive) {
     weight,
     scale: { min: 0, max: 100 },
     anchors: [
-      { score: 0, criterion: "Missing " + label, example: negative },
-      { score: 100, criterion: "Explicit " + label, example: positive },
+      { score: 0, criterion: `Missing ${label}`, example: negative },
+      { score: 100, criterion: `Explicit ${label}`, example: positive },
     ],
     insufficient: "No choice recorded",
   };
@@ -82,7 +82,7 @@ export async function withTrial(path, act) {
     writeFileSync(profileFile, config);
     writeFileSync(
       promptFile,
-      path === "reuse" ? "First draft. " + prompt : prompt,
+      path === "reuse" ? `First draft. ${prompt}` : prompt,
     );
     syncSessions(cache, root, () => {});
     if (path !== "fresh") {
