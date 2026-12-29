@@ -344,3 +344,17 @@ test("a replayed malformed block retains valid neighbors and counts cache usage 
   ]);
   expect(result.session.events[2]).not.toHaveProperty("usage");
 });
+
+test("legacy null-version summary keeps the view-only matrix labels", () => {
+  const { session } = run(
+    ...[header, a, b].map((row) => ({ ...row, version: null })),
+  );
+  expect(session.providerVersion).toBeNull();
+  expect(session.events).toMatchObject([
+    { speaker: "assistant" },
+    { speaker: "developer" },
+  ]);
+  expect(
+    run({ ...reply, version: null, parentUuid: null }).session.events[0],
+  ).toMatchObject({ speaker: "unknown" });
+});
