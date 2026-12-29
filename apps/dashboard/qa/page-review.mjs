@@ -403,6 +403,9 @@ async function review() {
               ["choose-session", "memo-only", "saved-memo"].includes(variant)
             ) {
               await live.locator('nav a[href="#oneOnOne"]').click();
+              await live
+                .getByRole("heading", { level: 1, name: "1on1", exact: true })
+                .waitFor();
               const picker = live.locator("main select");
               await picker
                 .locator("option")
