@@ -9,7 +9,7 @@ import {
 const fixture = (suffix: string) =>
   readFileSync(
     new URL(
-      "../../../fixtures/synthetic/v3/codex-log." + suffix,
+      `../../../fixtures/synthetic/v3/codex-log.${suffix}`,
       import.meta.url,
     ),
     "utf8",
@@ -76,9 +76,9 @@ test("acknowledgements, malformed calls, missing history and mismatched echoes s
 test("quoted, malformed and unsupported wrappers cannot create authored evidence", () => {
   const sample = rows()[8].payload.message;
   for (const message of [
-    "For example " + sample,
+    `For example ${sample}`,
     JSON.stringify(sample),
-    sample + " more",
+    `${sample} more`,
     sample.replaceAll("request_user_input_async", "unknown"),
     sample.replace("When?", ""),
     sample.replace("[{", "{"),

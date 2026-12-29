@@ -22,8 +22,22 @@ const response = z.strictObject({
 const identity = z.tuple([z.literal(tool), id, z.int().nonnegative()]);
 const envelope =
   /^<send_user_message_question_reply>([\s\S]*)<\/send_user_message_question_reply>$/;
-const goal =
-  /^<codex_internal_context source="goal">\s*<goal_objective>([\s\S]*?)<\/goal_objective>[\s\S]*<\/codex_internal_context>$/;
+function objectiveText(value: string) {
+  const outer =
+    /^<codex_internal_context source="goal">([\s\S]*)<\/codex_internal_context>$/.exec(
+      value,
+    );
+  if (!outer || /<\/?codex_internal_context\b/.test(outer[1])) return;
+  const parts = outer[1].split(/(<\/?goal_objective>)/);
+  if (
+    parts.length === 5 &&
+    parts[1] === "<goal_objective>" &&
+    parts[3] === "</goal_objective>" &&
+    parts[2].trim() &&
+    !reserved.test(parts[2])
+  )
+    return parts[2];
+}
 const reserved =
   /<\/?(?:send_user_message_question_reply|codex_internal_context|goal_objective|environment_context|developer_instructions|permissions|collaboration_mode|skills_instructions|turn_aborted)\b/;
 function json(value: unknown): unknown {
@@ -127,7 +141,7 @@ export function logEvents(
       source: { segment, line, block: null },
       order: order++,
       item: 0,
-      event: "line" + line,
+      event: `line${line}`,
       agent: source?.entry.agent ?? null,
       time: timestamp(raw?.timestamp),
     };
@@ -172,7 +186,7 @@ export function logEvents(
         (raw?.type === "response_item" && payload.role === "user");
       const value = original.text.trim();
       const answer = user && envelope.exec(value);
-      const objective = user && goal.exec(value);
+      const objective = user && objectiveText(value);
       if (answer)
         for (const e of replies(
           anchor,
@@ -180,13 +194,13 @@ export function logEvents(
           !child && original.speaker === "developer",
         ))
           events.push(e);
-      else if (objective && objective[1].trim() && !reserved.test(objective[1]))
+      else if (objective)
         events.push({
           ...anchor,
           kind: "goal",
           role: "context",
           confidence: "observed",
-          text: objective[1],
+          text: objective,
         });
       else if (
         reserved.test(value) ||
