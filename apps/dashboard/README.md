@@ -368,3 +368,23 @@ The image is 1200 pixels wide. Sheets over 16384 pixels tall fail instead
 of silently cropping text. Choose fewer topics and review again in that
 case. The tests decode both themes, compare changes at the final glyphs
 of long labels, check the image dimensions and reject auxiliary chunks.
+
+### Save from Export Studio
+
+Open an indexed session and choose **Export** in the transcript toolbar.
+Select topics, review their exact text for the selected format and choose
+**Approve preview**, then **Save file**. The host asks for a destination.
+A cancelled dialog can be reopened. For a failed save, check the selection,
+approve again and choose a new file name. Trace never overwrites a file,
+even when a system dialog offers replacement.
+
+The host uses the local macOS file chooser, Windows PowerShell with
+Windows Forms, or Zenity on Linux. Missing tools or a destination without
+hard-link support prevent saving. The browser passes only the session key
+and a live receipt. It cannot supply a path or file contents. In headless
+tests, the host substitutes a temporary destination or a cancellation for
+the system dialog. No native dialog is launched in headless mode by default.
+
+The CLI and dashboard use the [same four writers](../cli/README.md#review-and-save-a-local-file).
+Revoke approval or leave Studio to cancel an active review. Files already
+saved are independent copies and cannot be recalled.

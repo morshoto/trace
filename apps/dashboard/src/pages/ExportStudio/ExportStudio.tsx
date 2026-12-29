@@ -55,6 +55,9 @@ function Studio({
     if (receipt) outcome.current?.focus();
     else if (preview) panel.current?.focus();
   }, [preview, receipt]);
+  useLayoutEffect(() => {
+    if (status === "writeError") retry.current?.focus();
+  }, [status]);
   const ticket = useRef(0);
   const previous = useRef(locale);
   const diagram = format === "mermaid";

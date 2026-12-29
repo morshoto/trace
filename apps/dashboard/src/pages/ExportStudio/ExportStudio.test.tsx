@@ -235,5 +235,6 @@ test("a cancelled save can retry but a failed file write retires the receipt", a
   expect((await screen.findByRole("alert")).textContent).toContain(
     "unused file name",
   );
+  expect(document.activeElement === button("Review preview")).toBe(true);
   expect(screen.queryByText("Save file")).toBeNull();
 });
