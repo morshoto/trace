@@ -7,13 +7,31 @@ const tool = "request_user_input_async";
 const id = z.string().regex(/^[A-Za-z0-9_-]+$/);
 const nonblank = z.string().refine((s) => s.trim().length > 0);
 const request = z.object({ questions: z.array(z.unknown()).min(1) });
-const question = z.object({
+// Keep the two provider shapes distinct. Do not choose one prompt when
+// conflicting fields arrive, or shift a later item around a malformed option.
+const labeled = z.object({
+  title: z.never().optional(),
   question: nonblank,
   header: z.string().optional(),
   options: z
     .array(z.object({ label: nonblank, description: z.string().optional() }))
     .optional(),
 });
+const titled = z
+  .object({
+    question: z.never().optional(),
+    title: nonblank,
+    header: z.string().optional(),
+    options: z.array(nonblank).optional(),
+  })
+  .transform(
+    ({ title, header, options }): z.infer<typeof labeled> => ({
+      question: title,
+      header,
+      options: options?.map((label) => ({ label })),
+    }),
+  );
+const question = z.union([labeled, titled]);
 const response = z.strictObject({
   questionItemId: z.union([z.string(), z.array(z.unknown())]),
   question: nonblank,
