@@ -77,6 +77,10 @@ async function review() {
         "zero",
         "insufficient",
         "long-label",
+        "history",
+        "changed-policy",
+        "stale-history",
+        "empty-history",
       ]) {
         const { page } = await decisionFixture({
           after: (fn) => cleanups.unshift(fn),
@@ -262,7 +266,15 @@ async function review() {
               .getByRole("button", { name: /harbor/ })
               .first()
               .click();
-            if (variant !== "default") {
+            if (variant.includes("history") || variant === "changed-policy") {
+              const { historyView } = await import("./history-example.ts");
+              await live.evaluate((value) => {
+                window.traceLocal.evaluation = async (_key, action) => {
+                  if (action.type !== "open") throw Error("Read-only history");
+                  return { ok: true, value };
+                };
+              }, historyView(variant));
+            } else if (variant !== "default") {
               const { skillsExample } = await import("./skill-example.ts");
               const mode =
                 variant === "long-label"

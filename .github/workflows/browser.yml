@@ -51,6 +51,7 @@ jobs:
       - run: sh tests/browser-suite.sh timeline 4
       - run: sh tests/browser-suite.sh decisions 5
       - run: sh tests/browser-suite.sh corrections 2
+      - run: sh tests/browser-suite.sh history 1
       - run: sh tests/browser-suite.sh skills 2
       - run: sh tests/browser-suite.sh rehearsal 3
       - run: sh tests/browser-suite.sh evidence 2
