@@ -17,3 +17,16 @@ test("the scoped recovery link returns keyboard users to Overview", async () => 
   await user.keyboard("{Enter}");
   await waitFor(() => expect(window.location.hash).toBe("#overview"));
 });
+
+import { LocaleProvider, LanguagePicker } from "../../locale.js";
+test("Japanese recovery keeps the same route", async () => {
+  render(
+    <LocaleProvider initial="ja">
+      <LanguagePicker />
+      <NotFound />
+    </LocaleProvider>,
+  );
+  expect(
+    screen.getByRole("link", { name: "概要に戻る" }).getAttribute("href"),
+  ).toBe("#overview");
+});

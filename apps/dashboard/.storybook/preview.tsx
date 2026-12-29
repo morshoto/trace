@@ -11,6 +11,10 @@ import { ThemePicker } from "../src/theme.js";
 
 const preview: Preview = {
   globalTypes: {
+    locale: {
+      description: "Trace language",
+      toolbar: { icon: "globe", items: ["en", "ja"], dynamicTitle: true },
+    },
     theme: {
       description: "Trace theme",
       toolbar: {
@@ -20,7 +24,7 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: { theme: "light" },
+  initialGlobals: { locale: "en", theme: "light" },
   parameters: {
     layout: "fullscreen",
     backgrounds: { disable: true },
@@ -63,6 +67,7 @@ const preview: Preview = {
       document.documentElement.dataset.route = parameters.route;
       return (
         <PageFrame
+          previewLocale={globals.locale === "ja" ? "ja" : "en"}
           current={parameters.route}
           local={parameters.local === true}
           settings={<ThemePicker key={theme} />}

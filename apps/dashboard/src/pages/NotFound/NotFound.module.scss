@@ -8,3 +8,8 @@
     border-radius: 0.125rem;
   }
 }
+
+.recovery:lang(ja) {
+  line-break: strict;
+  text-wrap: pretty;
+}
