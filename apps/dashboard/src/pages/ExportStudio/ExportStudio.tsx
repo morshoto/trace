@@ -1,4 +1,10 @@
-import { useLayoutEffect, useState, useRef } from "react";
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
 import type {
   Key,
   ShareChoice,
@@ -61,16 +67,16 @@ function Studio({
     mermaid: "Mermaid",
     presentation: m.sharePresent,
   };
-  function revoke() {
+  const revoke = useCallback(() => {
     ticket.current++;
     void share(key, { type: "revoke" }).catch(() => {});
-  }
-  function reset() {
+  }, [key, share]);
+  const reset = useCallback(() => {
     revoke();
     show(undefined);
     approve(undefined);
     setStatus("ready");
-  }
+  }, [revoke]);
   async function request(action: ShareAction) {
     const id = ++ticket.current;
     setStatus("pending");
@@ -119,25 +125,26 @@ function Studio({
     setChoices([]);
     void request({ type: "options" });
   }
+  const initialLoad = useEffectEvent(reload);
   useLayoutEffect(() => {
-    reload();
+    initialLoad();
     return revoke;
-  }, [share]);
+  }, [revoke]);
   useLayoutEffect(() => {
     if (previous.current !== locale) {
       previous.current = locale;
       if (choices.length) reset();
     }
-  }, [locale]);
+  }, [locale, choices.length, reset]);
   useLayoutEffect(() => {
-    function escape(event: KeyboardEvent) {
+    function cancelStudio(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
       back();
     }
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    window.addEventListener("keydown", cancelStudio, true);
+    return () => window.removeEventListener("keydown", cancelStudio, true);
   }, [back]);
   function change(i: number, patch: Partial<Choice>) {
     reset();
