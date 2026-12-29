@@ -182,3 +182,23 @@ export function exchange(
     }),
   };
 }
+
+import type { EvidenceVisit } from "../src/evidence.js";
+export function replyVisit(missing: boolean, back: () => void): EvidenceVisit {
+  return {
+    back,
+    onTarget: () => {},
+    ...(!missing && {
+      target: {
+        ...harbor,
+        version: 3 as const,
+        event: "line9",
+        item: 0,
+        agent: null,
+        option: null,
+        start: 0,
+        end: 2,
+      },
+    }),
+  };
+}

@@ -1,6 +1,6 @@
 import { replayExample } from "../../../qa/replay-example.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within, userEvent } from "storybook/test";
+import { fn, expect, within, userEvent } from "storybook/test";
 import type { SessionSearch } from "@trace-internal/sdk";
 import type { Detail } from "../../timeline.js";
 import { demoDetail, demoSearch } from "../../demo-search.js";
@@ -320,3 +320,41 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
 export const Confirmations = conversation("normal");
 export const LongProgress = conversation("long");
 export const MissingStart = conversation("missing");
+
+import { EvidenceContext } from "../../evidence.js";
+import { replyVisit } from "../../../qa/exchange-example.js";
+
+function evidence(missing: boolean): Story {
+  const client = exchange();
+  const visit = replyVisit(missing, fn());
+  return {
+    parameters: { local: true },
+    render: () => (
+      <EvidenceContext.Provider value={visit}>
+        <SessionExplorer facets {...client} />
+      </EvidenceContext.Provider>
+    ),
+    play: async ({ canvas }) => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: /harbor/ }),
+      );
+      const list = await canvas.findByRole("list", {
+        name: /Event timeline|イベント履歴/,
+      });
+      const back = canvas.getByRole("button", {
+        name: /Back to decision|判断に戻る/,
+      });
+      if (missing) {
+        await expect(canvas.getByRole("alert")).toBeVisible();
+        await expect(back).toHaveFocus();
+      } else {
+        const reply = within(list).getByRole("button", { name: /午後/ });
+        await expect(reply).toHaveAttribute("data-event", "line9");
+        await expect(reply).toHaveAttribute("data-item", "0");
+        await expect(reply).toHaveFocus();
+      }
+    },
+  };
+}
+export const EvidenceReply = evidence(false);
+export const MissingEvidence = evidence(true);
