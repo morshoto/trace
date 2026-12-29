@@ -4,10 +4,12 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { NotFound } from "./pages/NotFound/index.js";
+import { pages, type Route } from "./pages/index.js";
+import type { SessionExplorerProps } from "./pages/SessionExplorer/index.js";
+import type { SessionSampleProps } from "./pages/SessionSample/index.js";
 import "./shell.css";
 
-export function route(hash: string) {
+export function route(hash: string): Route {
   if (!hash || hash === "#" || hash === "#overview") return "overview";
   if (hash === "#explorer") return "explorer";
   return hash === "#session" ? "session" : "missing";
@@ -21,36 +23,33 @@ const titles = {
   session: "Session sample",
   explorer: "Session Explorer",
   missing: "Page not found",
-};
+} satisfies Record<Route, string>;
 export function Shell({
   local,
   settings,
-  overview,
   session,
   explorer,
 }: {
   local?: boolean;
   settings?: ReactNode;
-  overview?: ReactNode;
-  session?: ReactNode;
-  explorer?: ReactNode;
+  session?: SessionSampleProps;
+  explorer: () => SessionExplorerProps;
 }) {
   const current = useSyncExternalStore(subscribe, () => route(location.hash));
+  const views: Record<Route, ReactNode> = {
+    overview: <pages.overview local={local} />,
+    session:
+      local || !session ? (
+        <pages.overview local />
+      ) : (
+        <pages.session {...session} />
+      ),
+    explorer: <pages.explorer {...explorer()} />,
+    missing: <pages.missing />,
+  };
   return (
     <PageFrame current={current} settings={settings} local={local}>
-      {current === "missing" ? (
-        <NotFound />
-      ) : current === "explorer" ? (
-        explorer
-      ) : current === "session" ? (
-        local ? (
-          <a href="#explorer">Session Explorer</a>
-        ) : (
-          (session ?? <p>No sample selected.</p>)
-        )
-      ) : (
-        (overview ?? <a href="#session">Open session sample</a>)
-      )}
+      {views[current]}
     </PageFrame>
   );
 }

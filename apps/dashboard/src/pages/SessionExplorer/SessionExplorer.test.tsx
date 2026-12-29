@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { demoDetail, demoSearch } from "../../demo-search.js";
+import { SessionExplorer } from "./index.js";
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test("keyboard opens and closes a selected session at the same row", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<SessionExplorer search={demoSearch} detail={demoDetail} />);
+  const result = await screen.findByRole("button", { name: /demo-0\b/ });
+  result.focus();
+  await user.keyboard("{Enter}");
+  expect(
+    await screen.findByRole("list", { name: "Event timeline" }),
+  ).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(
+    await screen.findByRole("button", { name: /demo-0\b/ }),
+  );
+});
+
+test("no matches recover without changing providers behind the user's back", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer search={demoSearch} />);
+  await user.type(screen.getByLabelText("Keyword"), "absent");
+  expect(await screen.findByText("No matching sessions.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(await screen.findByText("14 sessions on this page")).toBeTruthy();
+});
