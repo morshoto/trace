@@ -267,3 +267,18 @@ as the result of `evaluate --json`. A first run on a cold cache reports
 `fresh`, an exact repeat reports `cache` and a forced run on warm analysis
 reports `reuse`. A failed or cancelled attempt has no scores. Earlier results
 remain available. See [attempt storage](../../packages/sdk/attempts.md).
+
+### Evaluate from the dashboard
+
+The dashboard always includes the built-in profile. Optionally launch
+`trace-mentor dashboard --root DIR --cache DIR --profile FILE` with a local
+team YAML profile. The worker resolves its scoped prompt. Browser requests
+specify a profile slot and the confirmed identities, never a file location.
+
+Open a supported session, choose **Skill Map**, select a profile, then use
+**Evaluate**. Confirm the session revision, profile version and local evaluator
+before running. Opening or translating the view never starts an evaluation.
+Matching results may be reused. If a team file changes, refresh the profiles
+and review the new selection. A failed or cancelled run leaves the previous
+result available. **Apply weights** previews a local change without creating
+an attempt or updating saved scores. Only the offline local rubric is available.

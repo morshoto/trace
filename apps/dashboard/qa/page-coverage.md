@@ -94,3 +94,16 @@ observed criterion, evidence in the matching table, and the difference
 between zero, insufficient evidence and an unevaluated profile. The
 `skills` offline suite follows a citation from either owner and tests return
 focus after a language switch and after removing the synthetic source.
+
+### Session evaluation
+
+Run `node qa/evaluation-review.mjs` after the dashboard and Storybook
+builds and repeat with `--japanese`. In each theme at 360, 1280 and 2326
+CSS pixels, compare the Skill Map route with `pages-skillmap--profile-selection`,
+`--confirm-evaluation`, `--applied-profile`, `--reweighted`, `--failed-rerun`
+and `--in-progress`. The app uses the offline worker and a synthetic
+team profile. The final two states override the run response for controlled
+delay and failure, retaining the real prior result. Check the modal focus
+ring, previous profile, unchanged evidence labels and weighted coverage.
+Use `sh tests/browser-suite.sh evaluation 3` from the repository root to
+verify changed prompt refusal, recovery, late results and cancellation.

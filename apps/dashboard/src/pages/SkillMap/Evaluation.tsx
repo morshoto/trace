@@ -290,42 +290,49 @@ export function Evaluation({
         select: update,
       })}
       {report && !applied?.evidenceAvailable && <output>{m.evalStale}</output>}
-      {valid && report && applied?.evidenceAvailable && (
-        <form
-          className={styles.weights}
-          key={applied.id}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void apply(e.currentTarget);
-          }}
-        >
-          <fieldset disabled={disabled}>
-            <legend>{m.evalWeights}</legend>
-            <p className={styles.note}>{m.evalWeightHelp}</p>
-            <div className={styles.inputs}>
-              {report.metrics.map((metric) => (
-                <label key={metric.id}>
-                  {metric.label}
-                  <input
-                    type="number"
-                    aria-label={m.evalWeight + " · " + metric.label}
-                    min={0}
-                    max={100}
-                    required
-                    step="any"
-                    name={metric.id}
-                    defaultValue={metric.weight}
-                  />
-                </label>
-              ))}
-            </div>
-            <button type="submit">{m.evalApply}</button>
-            {redraw && <span> {m.evalRedrawn}</span>}
-          </fieldset>
-        </form>
-      )}
       {valid ? (
-        <SkillChart report={report} onEvidence={onEvidence} />
+        <SkillChart
+          report={report}
+          onEvidence={onEvidence}
+          controls={
+            valid &&
+            report &&
+            applied?.evidenceAvailable && (
+              <form
+                className={styles.weights}
+                key={applied.id}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void apply(e.currentTarget);
+                }}
+              >
+                <fieldset disabled={disabled}>
+                  <legend>{m.evalWeights}</legend>
+                  <p className={styles.note}>{m.evalWeightHelp}</p>
+                  <div className={styles.inputs}>
+                    {report.metrics.map((metric) => (
+                      <label key={metric.id}>
+                        {metric.label}
+                        <input
+                          type="number"
+                          aria-label={m.evalWeight + " · " + metric.label}
+                          min={0}
+                          max={100}
+                          required
+                          step="any"
+                          name={metric.id}
+                          defaultValue={metric.weight}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <button type="submit">{m.evalApply}</button>
+                  {redraw && <span> {m.evalRedrawn}</span>}
+                </fieldset>
+              </form>
+            )
+          }
+        />
       ) : (
         <p role="alert">{m.skillUnavailable}</p>
       )}

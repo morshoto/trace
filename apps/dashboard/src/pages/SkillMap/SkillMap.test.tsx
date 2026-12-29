@@ -191,9 +191,11 @@ test("a different job completing first never becomes the confirmed result", asyn
   await screen.findByText("Evaluation complete.");
   expect(screen.queryByText(/Foreign winner/)).toBeNull();
 });
-test("the result precedes the weight editor so the chart stays easy to reach",async()=>{
- render(<SkillMap {...base} evaluation={evaluationFixture("ready").client}/>)
- const chart=await screen.findByRole("figure")
- const editor=screen.getByRole("group",{name:"Adjust weights locally"})
- expect(chart.compareDocumentPosition(editor)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-})
+test("the result precedes the weight editor so the chart stays easy to reach", async () => {
+  render(<SkillMap {...base} evaluation={evaluationFixture("ready").client} />);
+  const chart = await screen.findByRole("figure");
+  const editor = screen.getByRole("group", { name: "Adjust weights locally" });
+  expect(
+    chart.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
