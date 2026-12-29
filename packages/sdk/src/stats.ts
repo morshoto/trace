@@ -14,7 +14,7 @@ export type SessionStats = {
   recent: SessionRow[];
 };
 
-export function validStatsFilters(filters: StatsFilters) {
+export function validStatsFilters(filters: unknown): filters is StatsFilters {
   return (
     !!filters &&
     typeof filters === "object" &&
