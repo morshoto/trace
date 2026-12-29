@@ -299,7 +299,7 @@
   border-radius: 0.6rem;
   font: inherit;
 }
-div.reading {
+div.reading:global(.viewport) {
   max-height: min(68vh, 58rem);
   overflow-anchor: none;
 }
