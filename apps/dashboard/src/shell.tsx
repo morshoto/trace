@@ -164,6 +164,7 @@ export function Shell({
           sessionKey={review.key}
           log={review.skillLog}
           load={review.client.skills}
+          evaluation={review.client.evaluation}
           onEvidence={openEvidence}
           back={jump ? returnToReview : () => showReview(undefined)}
         />
