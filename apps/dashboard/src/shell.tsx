@@ -76,7 +76,9 @@ export function Shell({
       </header>
       <main key={current}>
         <p className="context">
-          {local ? "Local" : "Synthetic"} workspace · Private
+          {local
+            ? "Local workspace · Private"
+            : "Synthetic workspace · Private"}
         </p>
         <h1 ref={heading} tabIndex={-1}>
           {titles[current]}
