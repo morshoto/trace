@@ -345,6 +345,13 @@ export function SessionExplorer({
                         <span>{names[row.provider]}</span>
                         <span>{date(row.startedAt)}</span>
                         <span>{eventLabel(row.count)}</span>
+                        {facets && (
+                          <span>
+                            {row.executionCount == null
+                              ? m.executions + " · " + m.unknown
+                              : m.executionLabel(row.executionCount)}
+                          </span>
+                        )}
                       </button>
                       {facets && detail && (
                         <button

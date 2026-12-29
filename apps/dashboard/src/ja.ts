@@ -95,6 +95,7 @@ export const ja = {
   previewUnavailable: "プレビューを表示できません。",
   noExcerpt: "質問、依頼、返信の記録はありません。",
   derived: "要約",
+  executionLabel: (n: number) => `実行 ${number(n)} 回`,
   executions: "実行回数",
   excerpt: "最初のやり取り",
   remove: "解除",

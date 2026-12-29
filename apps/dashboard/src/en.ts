@@ -92,6 +92,7 @@ export const en = {
   previewUnavailable: "Preview unavailable.",
   noExcerpt: "No recorded prompt, question or reply.",
   derived: "Derived",
+  executionLabel: (n: number) => `${n} ${n === 1 ? "execution" : "executions"}`,
   executions: "Executions",
   excerpt: "First recorded exchange",
   remove: "Remove",
