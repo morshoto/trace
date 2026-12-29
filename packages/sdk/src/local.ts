@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
-  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -28,33 +27,56 @@ function validate(row: SessionRow) {
     !date(lastActivity) ||
     (startedAt !== null && (lastActivity === null || lastActivity < startedAt))
   )
-    throw Error("invalid row");
+    throw new IndexError("invalid row");
+}
+class IndexError extends Error {}
+function sanitized<T>(operation: () => T): T {
+  try {
+    return operation();
+  } catch (error) {
+    if (error instanceof IndexError) throw error;
+    throw new Error("index unavailable");
+  }
 }
 export function localIndex(
   cache: string,
   source: string,
   beforeCommit?: () => void,
 ): SessionIndex {
-  if (!cache || !source) throw Error("missing");
+  const index = sanitized(() => openIndex(cache, source, beforeCommit));
+  return {
+    list: () => sanitized(() => index.list()),
+    replace: (rows) => sanitized(() => index.replace(rows)),
+  };
+}
+function openIndex(
+  cache: string,
+  source: string,
+  beforeCommit?: () => void,
+): SessionIndex {
+  if (!cache || !source) throw new IndexError("missing");
   const path = resolve(source);
+  const absolute = resolve(cache);
+  if (dirname(path) === path || dirname(absolute) === absolute)
+    throw new IndexError("unsafe");
   const root = realpathSync(path);
   const expected =
     process.platform === "darwin"
       ? path.replace(/^\/(var|tmp)(?=\/|$)/, "/private/$1")
       : path;
   if (root !== expected || lstatSync(path).isSymbolicLink())
-    throw Error("unsafe");
+    throw new IndexError("unsafe");
   const binding = createHash("sha256").update(root).digest("hex");
-  const absolute = resolve(cache);
   const parent = realpathSync(dirname(absolute));
   const dir = join(parent, basename(absolute));
   const file = join(dir, "index.json");
   function check() {
     const info = lstatSync(dir, { throwIfNoEntry: false });
     if (info && (!info.isDirectory() || realpathSync(dir) !== dir))
-      throw Error("unsafe");
+      throw new IndexError("unsafe");
     const entry = lstatSync(file, { throwIfNoEntry: false });
-    if (entry && (!entry.isFile() || entry.nlink !== 1)) throw Error("unsafe");
+    if (entry && (!entry.isFile() || entry.nlink !== 1))
+      throw new IndexError("unsafe");
     return !!entry;
   }
   // Reject overlapping trees, including case aliases on macOS.
@@ -65,7 +87,7 @@ export function localIndex(
     right.startsWith(left) ||
     !lstatSync(root).isDirectory()
   )
-    throw Error("unsafe");
+    throw new IndexError("unsafe");
   function readSnapshot() {
     if (!check()) return;
     const bytes = readFileSync(file, "utf8");
@@ -77,7 +99,7 @@ export function localIndex(
       return null;
     }
     if (data?.binding !== undefined && data.binding !== binding)
-      throw Error("source mismatch");
+      throw new IndexError("source mismatch");
     return data;
   }
   function encode(rows: SessionRow[]) {
@@ -88,10 +110,11 @@ export function localIndex(
       const data = readSnapshot();
       if (data === undefined) return [];
       if (data?.version !== 2 || !Array.isArray(data.rows))
-        throw Error("invalid cache");
+        throw new IndexError("invalid cache");
       data.rows.forEach(validate);
       const rows = snapshot(data.rows);
-      if (encode(rows) !== JSON.stringify(data)) throw Error("invalid cache");
+      if (encode(rows) !== JSON.stringify(data))
+        throw new IndexError("invalid cache");
       return rows;
     },
     replace(input) {
@@ -107,9 +130,8 @@ export function localIndex(
           flush: true,
         });
         beforeCommit?.();
-        // Recheck after staging. Claim a new cache without clobbering a concurrent creator.
-        if (readSnapshot() === undefined) linkSync(temporary, file);
-        else renameSync(temporary, file);
+        readSnapshot();
+        renameSync(temporary, file);
       } finally {
         rmSync(temporary, { force: true });
       }
