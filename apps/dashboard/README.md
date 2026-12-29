@@ -51,3 +51,20 @@ The last test uses a separate dist/qa build that can hold a response
 until the next selection. Check the loading state, then release the old
 approval after revocation and compare the panel pixels and consent.
 The regular build omits this test hook. All previews are temporary.
+
+## Joint synthetic checkpoint
+
+Record the clean integrated SHA with `git rev-parse HEAD`. Use the same
+checkout for the frozen install, build, smoke, matrix and these checks.
+
+```sh
+node --test tests/replay/*.test.mjs
+pnpm --filter @trace-internal/dashboard integration
+```
+
+The integration suite reads visible browser metadata for unevaluated,
+unknown_date and view_only on both providers. For each capture it runs
+the [CLI and SDK replay](../../tests/replay/README.md) twice, requiring a
+match and then a rejection after changing only the first speaker in a
+temporary copy. No message text is captured. A failure blocks integration.
+Repeat on merged main before recording a decision in #74.

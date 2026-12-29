@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
     "smoke": "node --test qa/smoke.mjs",
-    "matrix": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/matrix.mjs"
+    "matrix": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/matrix.mjs",
+    "integration": "node --test qa/integration.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
