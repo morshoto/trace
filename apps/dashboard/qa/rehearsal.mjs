@@ -97,7 +97,9 @@ for (const touch of [false, true]) {
     await review.waitFor();
     assert.match(await page.locator("main").innerText(), /Plan a visit/);
     assert.deepEqual(
-      await page.locator("button[aria-expanded=false]").allInnerTexts(),
+      await page
+        .locator(".viewport button[aria-expanded=false]")
+        .allInnerTexts(),
       [touch ? "進捗を表示 · 120" : "Show progress · 120"],
     );
     await activate(review);
@@ -164,10 +166,7 @@ for (const touch of [false, true]) {
           ? /Assistant · Question|アシスタント · 確認/i
           : /Developer · Reply|開発者 · 回答/i,
       );
-      assert.equal(
-        await page.locator(".timeline article h3").innerText(),
-        label,
-      );
+
       assert.doesNotMatch(
         await page.locator("main").innerText(),
         /OMIT|questionItemId/,
@@ -193,6 +192,17 @@ for (const touch of [false, true]) {
         visible,
         "focused evidence stays inside the timeline and screen",
       );
+      const toggle = button(touch ? "技術情報" : "Technical details");
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      await activate(toggle);
+      await page.locator(".timeline article h3").waitFor();
+      assert.equal(
+        await page.locator(".timeline article h3").innerText(),
+        label,
+      );
+      await activate(toggle);
+      await page.locator(".timeline article h3").waitFor({ state: "detached" });
+      assert.equal(await selected.getAttribute("aria-pressed"), "true");
       await activate(button(touch ? "判断に戻る" : "Back to decision"));
       await chip.waitFor();
       assert.ok(await chip.evaluate((e) => e === document.activeElement));

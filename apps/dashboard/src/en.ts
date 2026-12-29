@@ -262,6 +262,7 @@ export const en = {
   eventNumber: "Event number",
   jump: "Jump",
   timeline: "Event timeline",
+  technicalDetails: "Technical details",
   selectedEvent: "Selected event",
   segment: "Segment",
   line: "Line",

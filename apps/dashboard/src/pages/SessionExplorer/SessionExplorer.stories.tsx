@@ -1,9 +1,9 @@
-import { replayExample } from "../../../qa/replay-example.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn, expect, within, userEvent } from "storybook/test";
 import type { SessionSearch } from "@trace-internal/sdk";
-import type { Detail } from "../../timeline.js";
+import { expect, fn, userEvent, within } from "storybook/test";
+import { replayExample } from "../../../qa/replay-example.js";
 import { demoDetail, demoSearch } from "../../demo-search.js";
+import type { Detail } from "../../timeline.js";
 import { SessionExplorer, type SessionExplorerProps } from "./index.js";
 
 const longId = "repeated-session-長いセッション名と確認事項の一覧-".repeat(4);
@@ -178,6 +178,9 @@ export const ToolResult: Story = {
       }),
     );
     await userEvent.click(
+      canvas.getByRole("button", { name: /Technical details|技術情報/ }),
+    );
+    await userEvent.click(
       canvas.getByRole("button", { name: /Go to result|結果へ/ }),
     );
     await expect(
@@ -271,6 +274,7 @@ export const MissingPreview: Story = {
 };
 
 import { summaryExample } from "../../../qa/summary-example.js";
+
 function summary(mode: Parameters<typeof summaryExample>[0]): Story {
   const client = summaryExample(mode);
   return {
@@ -305,6 +309,7 @@ export const LongModel = summary("long");
 export const MissingSummary = summary("missing");
 
 import { exchange } from "../../../qa/exchange-example.js";
+
 function conversation(mode: Parameters<typeof exchange>[0]): Story {
   const client = exchange(mode);
   return {
@@ -329,11 +334,11 @@ export const Confirmations = conversation("normal");
 export const LongProgress = conversation("long");
 export const MissingStart = conversation("missing");
 
-import { EvidenceContext } from "../../evidence.js";
 import {
   replyVisit,
   requireVisibleReply,
 } from "../../../qa/exchange-example.js";
+import { EvidenceContext } from "../../evidence.js";
 
 function evidence(missing: boolean): Story {
   const client = exchange();
@@ -364,12 +369,25 @@ function evidence(missing: boolean): Story {
         await expect(reply).toHaveAttribute("data-item", "0");
         await expect(reply).toHaveFocus();
         await requireVisibleReply(reply);
+        const toggle = canvas.getByRole("button", {
+          name: /Technical details|技術情報/,
+          expanded: false,
+        });
+        await userEvent.click(toggle);
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
         const inspector = canvas.getByRole("article", {
           name: /Selected event|選択したイベント/,
         });
         await expect(within(inspector).getByRole("heading")).toHaveTextContent(
           /6 · (developer · Reply|開発者 · 回答)/i,
         );
+        await expect(inspector).toHaveTextContent(
+          /Segment 2 · Line 9|区間 2 · 行 9/,
+        );
+        await userEvent.click(toggle);
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        reply.focus();
+        await requireVisibleReply(reply);
       }
     },
   };
