@@ -1,3 +1,5 @@
+import { EvidenceContext, matchesCitation } from "./evidence.js";
+import type { Citation } from "./review.js";
 import { ReviewContext } from "./timeline.js";
 import {
   useLocale,
@@ -10,6 +12,7 @@ import type { Key, StatsFilters } from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
+  useCallback,
   useId,
   useState,
   useRef,
@@ -49,6 +52,37 @@ export function Shell({
   }>();
   const restore = useRef<{ trigger: HTMLElement; top: number } | null>(null);
   const reviewing = review?.owner === current && review.client === local;
+  const [jump, visit] = useState<Citation | "missing">();
+  const origin = useRef<{ trigger: HTMLElement; top: number } | null>(null);
+  const generation = useRef(0);
+  const onTarget = useCallback((found: boolean) => {
+    if (!found) visit("missing");
+  }, []);
+  function returnToReview() {
+    generation.current++;
+    visit(undefined);
+  }
+  async function openEvidence(c: Citation) {
+    if (!review || !reviewing) return;
+    const ticket = ++generation.current;
+    const trigger = document.activeElement;
+    const top = window.scrollY;
+    const result = await review.client.detail(review.key).catch(() => null);
+    if (ticket !== generation.current) return;
+    if (trigger instanceof HTMLElement) origin.current = { trigger, top };
+    visit(result?.ok && matchesCitation(result.value.log, c) ? c : "missing");
+  }
+  useLayoutEffect(() => {
+    if (!reviewing) {
+      generation.current++;
+      origin.current = null;
+      visit(undefined);
+    } else if (!jump && origin.current) {
+      origin.current.trigger.focus({ preventScroll: true });
+      window.scrollTo(0, origin.current.top);
+      origin.current = null;
+    }
+  }, [reviewing, jump]);
   function openReview(key: Key) {
     if (!local?.review) return;
     if (document.activeElement instanceof HTMLElement)
@@ -110,7 +144,8 @@ export function Shell({
         <pages.review
           sessionKey={review.key}
           load={local.review}
-          back={() => showReview(undefined)}
+          onEvidence={openEvidence}
+          back={jump ? returnToReview : () => showReview(undefined)}
         />
       ) : null,
   };
@@ -119,12 +154,24 @@ export function Shell({
       current={current}
       settings={settings}
       local={!!local}
-      reviewing={reviewing}
+      reviewing={reviewing && !jump}
       exitReview={() => showReview(undefined)}
     >
       <ReviewContext.Provider value={local?.review ? openReview : undefined}>
-        <div hidden={reviewing}>{views[current]}</div>
-        {views.review}
+        <EvidenceContext.Provider
+          value={
+            reviewing && jump
+              ? {
+                  target: jump === "missing" ? undefined : jump.evidence,
+                  onTarget,
+                  back: returnToReview,
+                }
+              : undefined
+          }
+        >
+          <div hidden={reviewing && !jump}>{views[current]}</div>
+        </EvidenceContext.Provider>
+        <div hidden={!!jump}>{views.review}</div>
       </ReviewContext.Provider>
     </PageFrame>
   );
@@ -162,7 +209,8 @@ function Frame({
   const previous = useRef(current);
   useLayoutEffect(() => {
     document.title = `${m[current]} · Trace`;
-    if (previous.current !== current) heading.current?.focus();
+    if (previous.current !== current && previous.current !== "review")
+      heading.current?.focus();
     previous.current = current;
   }, [current, m]);
   return (
