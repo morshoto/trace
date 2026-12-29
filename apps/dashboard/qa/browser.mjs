@@ -73,8 +73,13 @@ export async function compare(target, name) {
     console.log("Candidate only", join(candidates, file));
     return;
   }
+  const linuxShell =
+    process.platform === "linux" &&
+    process.arch === "x64" &&
+    name.startsWith("shell-");
+  const directory = linuxShell ? "ubuntu-24.04-x64/" : "";
   const baseline = await readFile(
-    new URL(`./baselines/${file}`, import.meta.url),
+    new URL(`./baselines/${directory}${file}`, import.meta.url),
   );
   const diffs = process.env.TRACE_SHELL_DIFFS;
   if (

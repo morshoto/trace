@@ -71,17 +71,23 @@ Repeat on merged main before recording a decision in #74.
 
 ## Browser CI
 
-The browser workflow runs on pull requests and main pushes. Use macOS 26
-arm64 for the existing macOS arm64 PNGs. Hosted patch versions may differ
-from local 26.5.1. Inspect the OS version in the job before diagnosing a
-difference. Playwright 1.64.1 supplies Chromium 156.0.8078.4 and the frozen
-install bundles Inter Variable 6.0.1. The harness sets en-US, UTC and
-device scale 1. Only loopback asset requests are permitted during tests.
+The browser workflow runs on pull requests and main pushes. It uses
+Ubuntu 24.04 x64, Node 22.24.0, pnpm 10.28.0, Playwright 1.64.1,
+Chromium 156.0.8078.4 and bundled Inter Variable 6.0.1. The harness
+sets en-US, UTC and device scale 1. Only loopback asset requests are
+permitted during tests.
 
-After the frozen install, run these from the repository root.
+Linux x64 compares the four synthetic headers with
+[Ubuntu references](qa/baselines/ubuntu-24.04-x64) from the
+[diagnostic run](https://github.com/morshoto/trace/actions/runs/52522788574).
+The text rasterization differs from macOS. Both sets use byte equality.
+The original macOS arm64 headers and eight matrix images remain unchanged.
+Run the full matrix on macOS arm64 for #74.
+
+After the frozen install, run from the repository root on Ubuntu 24.04 x64.
 
 ```sh
-pnpm --filter @trace-internal/dashboard exec playwright install chromium
+pnpm --filter @trace-internal/dashboard exec playwright install --with-deps chromium
 pnpm build
 sh tests/browser-ci.sh
 sh tests/browser-suite.sh smoke 4
@@ -91,5 +97,5 @@ sh tests/browser-suite.sh integration 6
 The wrapper discards raw test output and reports failing case numbers.
 Reproduce with the direct package command locally. A failed assertion,
 missing summary or skip blocks the job. Candidate capture is disabled in
-the wrapper. Never regenerate snapshots in CI. Review differences before
-proposing any environment-specific reference. Run matrix separately for #74.
+the wrapper. The job retains only mismatched synthetic header PNGs for
+one day for manual review. Never overwrite references automatically.
