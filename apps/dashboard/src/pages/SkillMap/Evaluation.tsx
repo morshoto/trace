@@ -58,6 +58,7 @@ export function Evaluation({
   useEffect(() => {
     const ticket = ++sequence.current;
     fail(false);
+    if(reload>0)show(undefined)
     void client(sessionKey, { type: "open" })
       .then((result) => {
         if (sequence.current !== ticket) return;
@@ -120,7 +121,7 @@ export function Evaluation({
       fail(true);
       return;
     }
-    const latest = result.value.reports[0];
+    const latest = result.value.reports.find(r=>r.id===result.value.resultId);
     show(result.value);
     if (latest?.status === "cancelled" || latest?.status === "superseded") {
       notify("evalCancelled");
@@ -287,7 +288,7 @@ export function Evaluation({
         select: update,
       })}
       {report && !applied?.evidenceAvailable && (
-        <p role="status">{m.evalStale}</p>
+        <output>{m.evalStale}</output>
       )}
       {valid && report && applied?.evidenceAvailable && (
         <form
