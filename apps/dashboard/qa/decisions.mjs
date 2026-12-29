@@ -88,9 +88,15 @@ test("from session to exact delayed replies and back without private URLs", asyn
   await page.getByRole("button", { name: /Where\?/ }).click();
   assert.equal(await page.getByText("Selected", { exact: true }).count(), 0);
   await page.getByRole("button", { name: /Notes\?/ }).click();
-  await page.getByText("午後", { exact: true }).waitFor();
+  await page
+    .getByRole("article", { name: "Notes?" })
+    .getByText("午後", { exact: true })
+    .waitFor();
   await page.locator(".language select").selectOption("ja");
-  await page.getByText("午後", { exact: true }).waitFor();
+  await page
+    .getByRole("article", { name: "Notes?" })
+    .getByText("午後", { exact: true })
+    .waitFor();
   await page.keyboard.press("Escape");
   const back = page.getByRole("button", { name: "判断の振り返り" });
   await back.waitFor();
