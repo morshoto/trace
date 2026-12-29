@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Key } from "./ports.js";
+import type { Activity, Key, Session } from "./ports.js";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]+$/);
 const count = z.int().nonnegative();
@@ -21,6 +21,11 @@ const directory = { key: id, label };
 const identity = { event: id, agent: id.nullable(), item: count };
 const base = {
   ...identity,
+  source: z.strictObject({
+    segment: z.int().positive(),
+    line: z.int().positive(),
+    block: count.nullable(),
+  }),
   order: count,
   time: z.int().nullable(),
   text: z.string(),
@@ -45,7 +50,9 @@ const row = z.discriminatedUnion("kind", [
     ...base,
     kind: z.literal("question"),
     ...question,
+    header: z.string().optional(),
     options: z.array(z.string()),
+    descriptions: z.array(z.string().nullable()).optional(),
   }),
   z.strictObject({
     ...base,
@@ -143,6 +150,8 @@ export function readReplay(scope: Key, input: unknown): ReplayV3 {
   for (const [i, e] of data.events.entries()) {
     const prev = data.events[i - 1];
     requireValid(roles[e.kind].includes(e.role));
+    if (e.kind === "question" && e.descriptions)
+      requireValid(e.descriptions.length === e.options.length);
     requireValid(
       e.role !== "developer" ||
         (e.agent === null && e.confidence === "observed"),
@@ -153,7 +162,10 @@ export function readReplay(scope: Key, input: unknown): ReplayV3 {
         prev.event === e.event &&
           prev.item < e.item &&
           prev.agent === e.agent &&
-          prev.time === e.time,
+          prev.time === e.time &&
+          prev.source.line === e.source.line &&
+          prev.source.block === e.source.block &&
+          prev.source.segment === e.source.segment,
       );
     } else {
       requireValid(!seen.has(e.event) && (!prev || prev.order < e.order));
@@ -300,7 +312,10 @@ const workspace = z.strictObject({
   ),
 });
 export type WorkspaceV3 = z.infer<typeof workspace>;
-export function readWorkspace(input: unknown): WorkspaceV3 {
+export function readWorkspace(
+  scope: readonly Key[],
+  input: unknown,
+): WorkspaceV3 {
   const result = workspace.safeParse(input);
   if (!result.success) throw Error("Invalid workspace");
   const data = result.data;
@@ -308,12 +323,17 @@ export function readWorkspace(input: unknown): WorkspaceV3 {
   const rows = new Map(data.directories.map((d) => [d.key, d]));
   requireValid(rows.size === data.directories.length);
   const identity = (s: Key) => JSON.stringify([s.provider, s.id, s.revision]);
+  const permitted = new Set(scope.map(identity));
+  requireValid(
+    new Set(scope.map((k) => JSON.stringify([k.provider, k.id]))).size ===
+      scope.length,
+  );
   const membership = new Map<string, string>();
   for (const d of data.directories) {
     requireValid((d.coverage === "unknown") === (d.output === null));
     for (const session of d.sessions) {
       const k = identity(session);
-      requireValid(!membership.has(k));
+      requireValid(permitted.has(k) && !membership.has(k));
       membership.set(k, d.key);
     }
   }
@@ -333,4 +353,61 @@ export function readWorkspace(input: unknown): WorkspaceV3 {
     );
   }
   return data;
+}
+
+// Legacy messages cannot establish turn phase or distinguish a goal from a prompt.
+export function legacyReplay(session: Session, activity: Activity): ReplayV3 {
+  const { provider, id, revision } = session;
+  const scope = { provider, id, revision };
+  requireValid(
+    same(scope, activity) &&
+      session.version === 1 &&
+      activity.version === 2 &&
+      session.events.length === activity.events.length,
+  );
+  const events = session.events.map((e, i): LogEvent => {
+    const { segment, line, block, agent } = e.source;
+    const stamp = activity.events[i];
+    requireValid(stamp.id === e.id && e.order === i);
+    const anchor = {
+      source: { segment, line, block: block ?? null },
+      agent: agent ?? null,
+      event: e.id,
+      item: 0,
+      order: i,
+      time: stamp.time,
+    };
+    if (e.kind === "gap" || (e.kind === "message" && e.speaker === "context"))
+      return {
+        ...anchor,
+        kind: "gap",
+        role: "unknown",
+        confidence: "uncertain",
+        text: e.kind === "gap" ? e.reason : "omitted",
+      };
+    if (e.kind === "tool")
+      return {
+        ...anchor,
+        kind: "tool",
+        role: "tool",
+        confidence: "observed",
+        text: "",
+      };
+    const role = agent && e.speaker === "developer" ? "unknown" : e.speaker;
+    return {
+      ...anchor,
+      kind: "message",
+      role,
+      confidence: role === "unknown" ? "uncertain" : "observed",
+      text: e.text,
+    };
+  });
+  return readReplay(scope, {
+    version: 3,
+    key: scope,
+    events,
+    usage: null,
+    executions: null,
+    directory: null,
+  });
 }

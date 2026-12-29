@@ -171,7 +171,10 @@ test("legacy replay does not grant new authorship or copy context and tool outpu
     version: 2,
     startedAt: null,
     lastActivity: null,
-    events: session.events.map(({ id }) => ({ id, time: null })),
+    events: session.events.map(({ id }: { id: string }) => ({
+      id,
+      time: null,
+    })),
   };
   const migrated = sdk.legacyReplay(session, activity);
   expect(migrated).toMatchObject({
