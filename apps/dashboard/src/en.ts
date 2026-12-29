@@ -128,7 +128,7 @@ export const en = {
     rerun: "rerun",
     conflict: "conflict",
   },
-  timelineCount: "events",
+  timelineCount: (n: number): string => (n === 1 ? "event" : "events"),
   eventLabel: (n: number, total = false) =>
     `${n} ${total ? "total " : ""}${n === 1 ? "event" : "events"}`,
   coverage: (observed: number, count: number) => `${observed} of ${count}`,

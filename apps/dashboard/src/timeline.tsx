@@ -334,8 +334,8 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
     if (offsets[shown[mid]] < top) lo = mid + 1;
     else hi = mid;
   }
-  const start = Math.max(0, lo - 3);
-  const visible = shown.slice(start, start + 10);
+  const start = Math.max(0, Math.min(lo - 1, shown.length - 11));
+  const visible = shown.slice(start, start + 11);
   if (!visible.includes(index)) visible.push(index);
   visible.sort((a, b) => a - b);
   const current = rows[index];
@@ -498,7 +498,7 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       )}
       <div className="jump">
         <h3>
-          {number(rows.length)} {m.timelineCount}
+          {number(rows.length)} {m.timelineCount(rows.length)}
         </h3>
         {groups.size > 0 && (
           <button
