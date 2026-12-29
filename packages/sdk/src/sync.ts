@@ -23,6 +23,68 @@ function completeOffset(bytes: Buffer) {
   }
 }
 
+function checkpoint(
+  provider: Provider,
+  bytes: Buffer,
+  previous: Map<string, Checkpoint>,
+  prefixes: Map<string, Checkpoint>,
+  warn: Report,
+): Checkpoint | undefined {
+  const fingerprint = hash(provider, bytes);
+  let file = previous.get(fingerprint);
+  if (!file) {
+    const offset = completeOffset(bytes);
+    const prefix = bytes.subarray(0, offset);
+    const complete =
+      offset === bytes.length ? fingerprint : hash(provider, prefix);
+    const prior = prefixes.get(complete);
+    if (prior && prior.offset === offset) {
+      file = { ...prior, fingerprint };
+    } else {
+      let raw: string;
+      try {
+        raw = new TextDecoder("utf-8", { fatal: true }).decode(prefix);
+      } catch {
+        warn("unreadable", provider);
+        return;
+      }
+      const result = (provider === "codex" ? codexReader : claudeReader).read(
+        raw,
+      );
+      if (!result.ok) {
+        warn(result.error, provider);
+        return;
+      }
+      const { session, activity } = result;
+      const { id, revision } = session;
+      const row = {
+        provider,
+        id,
+        revision,
+        count: session.events.length,
+        startedAt: activity.startedAt,
+        lastActivity: activity.lastActivity,
+      };
+      file = {
+        fingerprint,
+        complete,
+        offset,
+        row,
+        digest: hash(
+          provider,
+          JSON.stringify([
+            session,
+            activity,
+            "details" in result ? result.details : null,
+          ]),
+        ),
+        partial: result.warnings.includes("partial"),
+      };
+    }
+  }
+  return file;
+}
+
 export function syncSessions(cache: string, root: string, report: Report) {
   const index = localIndex(cache, root);
   const checkpoints = index.checkpoints();
@@ -38,58 +100,8 @@ export function syncSessions(cache: string, root: string, report: Report) {
     report(code, provider);
   };
   for (const { provider, bytes } of sources(root, warn)) {
-    const fingerprint = hash(provider, bytes);
-    let file = previous.get(fingerprint);
-    if (!file) {
-      const offset = completeOffset(bytes);
-      const prefix = bytes.subarray(0, offset);
-      const complete =
-        offset === bytes.length ? fingerprint : hash(provider, prefix);
-      const prior = prefixes.get(complete);
-      if (prior && prior.offset === offset) {
-        file = { ...prior, fingerprint };
-      } else {
-        let raw: string;
-        try {
-          raw = new TextDecoder("utf-8", { fatal: true }).decode(prefix);
-        } catch {
-          warn("unreadable", provider);
-          continue;
-        }
-        const result = (provider === "codex" ? codexReader : claudeReader).read(
-          raw,
-        );
-        if (!result.ok) {
-          warn(result.error, provider);
-          continue;
-        }
-        const { session, activity } = result;
-        const { id, revision } = session;
-        const row = {
-          provider,
-          id,
-          revision,
-          count: session.events.length,
-          startedAt: activity.startedAt,
-          lastActivity: activity.lastActivity,
-        };
-        file = {
-          fingerprint,
-          complete,
-          offset,
-          row,
-          digest: hash(
-            provider,
-            JSON.stringify([
-              session,
-              activity,
-              "details" in result ? result.details : null,
-            ]),
-          ),
-          partial: result.warnings.includes("partial"),
-        };
-      }
-    }
+    const file = checkpoint(provider, bytes, previous, prefixes, warn);
+    if (!file) continue;
     if (file.partial || file.offset < bytes.length) warn("partial", provider);
     const key = JSON.stringify([provider, file.row.id, file.row.revision]);
     if (seen.has(key) && seen.get(key) !== file.digest) throw Error("conflict");
