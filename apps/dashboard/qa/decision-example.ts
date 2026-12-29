@@ -1,7 +1,7 @@
 import type { ReviewData, ReviewItem, Citation } from "../src/review.js";
 const key = { provider: "codex" as const, id: "harbor", revision: 2 };
 export function decisionsExample(
-  mode: "default" | "outcomes" | "long" = "default",
+  mode: "lifecycle" | "default" | "outcomes" | "long" = "default",
 ): ReviewData {
   const q = ["When?", "Where?", "Notes?", "Continue?"];
   const options = [["Soon", "Later"], ["Desk", "Desk"], [], ["Yes", "No"]];
@@ -45,6 +45,57 @@ export function decisionsExample(
     risks: [],
     checks: [],
   }));
+  if (mode === "lifecycle") {
+    const replies = [
+      "I accept this proposal.",
+      "Instead, use a queue.",
+      "Defer this.",
+      "I ran the tests and saw them pass.",
+    ];
+    const states = [
+      "adoption",
+      "revision",
+      "deferral",
+      "verification",
+      "proposal",
+    ] as const;
+    return {
+      key,
+      items: states.map((state, i) => {
+        const event = "proposal" + i;
+        return {
+          id: "d_" + event + "_0",
+          proposal: cite(
+            "I propose " +
+              [
+                "a retry.",
+                "a stream.",
+                "a migration.",
+                "a smoke test.",
+                "a follow-up.",
+              ][i],
+            0,
+            event,
+          ),
+          state,
+          status: replies[i] ? "statement" : "pending",
+          options: [],
+          checks: [],
+          risks: [],
+          rationale: null,
+          responses: replies[i]
+            ? [
+                {
+                  ...cite(replies[i], 0, "reply" + i),
+                  status: "statement",
+                  selected: null,
+                },
+              ]
+            : [],
+        };
+      }),
+    };
+  }
   if (mode === "long")
     items[0].proposal = cite(
       "Should we keep the current layout? 表示順序と読みやすさを確認してください。".repeat(

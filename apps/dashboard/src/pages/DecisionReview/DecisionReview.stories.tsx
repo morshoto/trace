@@ -59,3 +59,9 @@ export const MissingEvidence: Story = {
   args: { load: async () => ({ ok: false, error: "missing" }) },
 };
 export const Japanese: Story = { globals: { locale: "ja" } };
+
+export const Lifecycle: Story = {
+  args: {
+    load: async () => ({ ok: true, value: decisionsExample("lifecycle") }),
+  },
+};

@@ -1,6 +1,10 @@
 import { useEffect, useState, useId } from "react";
 import type { Key } from "@trace-internal/sdk";
-import { sameKey, type LoadReview, type ReviewItem } from "../../review.js";
+import {
+  scopedReview,
+  type LoadReview,
+  type ReviewItem,
+} from "../../review.js";
 import { useLocale } from "../../locale.js";
 import styles from "./DecisionReview.module.scss";
 export type DecisionReviewProps = {
@@ -16,6 +20,12 @@ function Review({ sessionKey, load, back }: DecisionReviewProps) {
   const { m, number } = useLocale();
   const [items, set] = useState<ReviewItem[] | "failed">();
   const [selection, select] = useState(0);
+  const [source, bind] = useState(() => load);
+  if (source !== load) {
+    bind(() => load);
+    set(undefined);
+    select(0);
+  }
   const title = useId(),
     panel = useId();
   useEffect(() => {
@@ -24,7 +34,9 @@ function Review({ sessionKey, load, back }: DecisionReviewProps) {
       .then((r) => {
         if (live)
           set(
-            r.ok && sameKey(r.value.key, sessionKey) ? r.value.items : "failed",
+            r.ok && scopedReview(sessionKey, r.value)
+              ? r.value.items
+              : "failed",
           );
       })
       .catch(() => {

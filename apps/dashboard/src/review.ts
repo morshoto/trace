@@ -27,3 +27,22 @@ export type ReviewData = { key: Key; items: ReviewItem[] };
 export type LoadReview = (key: Key) => Promise<Result<ReviewData>>;
 export const sameKey = (a: Key, b: Key) =>
   a.provider === b.provider && a.id === b.id && a.revision === b.revision;
+
+export function scopedReview(key: Key, review: ReviewData) {
+  return (
+    sameKey(key, review.key) &&
+    review.items.every((d) => {
+      const evidence = [
+        d.proposal,
+        ...d.options,
+        ...d.responses,
+        ...d.risks,
+        ...(d.rationale ? [d.rationale] : []),
+        ...d.checks.flatMap((c) => [c.suggestion, ...c.reports]),
+      ];
+      return evidence.every(
+        (c) => sameKey(key, c.evidence) && c.evidence.agent === null,
+      );
+    })
+  );
+}
