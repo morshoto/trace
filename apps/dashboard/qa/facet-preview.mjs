@@ -32,6 +32,25 @@ test("offline keyboard preview keeps filter state and exact revision after a jum
   assert.ok(await open.evaluate((e) => document.activeElement === e));
   assert.equal(await page.getByLabel("Keyword").inputValue(), "確認");
   assert.equal(await dir.locator("option:checked").innerText(), "team");
+  await page.setViewportSize({ width: 1280, height: 840 });
+  const nav = page.getByRole("navigation").first();
+  const overview = nav.getByRole("link", { name: "Overview" });
+  await overview.click();
+  await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();
+  assert.equal(await overview.getAttribute("aria-current"), "page");
+  await page.goBack();
+  await open.waitFor();
+  assert.equal(await page.getByLabel("Keyword").inputValue(), "確認");
+  assert.equal(await dir.locator("option:checked").innerText(), "team");
+  assert.ok(
+    await page.locator("main h1").evaluate((e) => e === document.activeElement),
+  );
+  assert.ok(
+    (await nav.boundingBox()).x + (await nav.boundingBox()).width <=
+      (await page.locator("main").boundingBox()).x,
+  );
+  await page.goForward();
+  await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();
 });
 test("touch preview is independent of opening detail", async (t) => {
   const page = await facetFixture(t);

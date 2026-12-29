@@ -287,6 +287,16 @@ function DirectoryActivity({
   const peak = Math.max(...groups.map((g) => g.total), 1);
   const total = groups.reduce((n, g) => n + g.total, 0);
   const output = dirs.reduce((n, d) => n + (d.output ?? 0), 0);
+  const shares = dirs
+    .filter((d) => d.output)
+    .map((d) => ({ ...d, percent: (100 * (d.output ?? 0)) / output }));
+  let start = 0;
+  function percentage(n: number) {
+    const part = (100 * n) / output;
+    if (part > 0 && part < 0.1) return "<0.1%";
+    if (part < 100 && part > 99.9) return ">99.9%";
+    return number(Math.round(part * 10) / 10) + "%";
+  }
   const status = (s: typeof coverage) =>
     s === "complete"
       ? m.completeCoverage
@@ -383,38 +393,59 @@ function DirectoryActivity({
                   : m.incomplete)
               : m.unknown}
           </p>
-          {output > 0 && (
-            <div className={styles.track}>
-              {dirs.map((d) =>
-                d.output ? (
-                  <i
-                    key={d.key}
-                    style={{
-                      background: d.color,
-                      width: (d.output / output) * 100 + "%",
-                    }}
-                  />
-                ) : null,
-              )}
+          <div className={styles.distribution}>
+            {output > 0 && (
+              <figure>
+                <svg
+                  viewBox="0 0 100 100"
+                  role="img"
+                  aria-label={m.recordedShare}
+                >
+                  <title>{m.recordedShare}</title>
+                  {shares.map((d) => {
+                    const offset = start;
+                    start += d.percent;
+                    return (
+                      <circle
+                        key={d.key}
+                        cx="50"
+                        cy="50"
+                        r="40"
+                        pathLength="100"
+                        fill="none"
+                        stroke={d.color}
+                        strokeWidth="16"
+                        strokeDasharray={d.percent + " " + (100 - d.percent)}
+                        strokeDashoffset={-offset}
+                        transform="rotate(-90 50 50)"
+                      />
+                    );
+                  })}
+                </svg>
+                <figcaption>{m.recordedShare}</figcaption>
+              </figure>
+            )}
+            <div className={styles.legend}>
+              {dirs.map((d) => (
+                <button
+                  type="button"
+                  key={d.key}
+                  onClick={() => open({ directory: d.key })}
+                >
+                  <i style={{ background: d.color }} />
+                  <span>{d.name}</span>
+                  <b>
+                    {d.output === null
+                      ? m.unknown
+                      : number(d.output) +
+                        (output > 0 ? " · " + percentage(d.output) : "")}
+                    {d.output !== null && d.coverage === "partial" && (
+                      <small>{m.incomplete}</small>
+                    )}
+                  </b>
+                </button>
+              ))}
             </div>
-          )}
-          <div className={styles.legend}>
-            {dirs.map((d) => (
-              <button
-                type="button"
-                key={d.key}
-                onClick={() => open({ directory: d.key })}
-              >
-                <i style={{ background: d.color }} />
-                <span>{d.name}</span>
-                <b>
-                  {d.output === null
-                    ? m.unknown
-                    : number(d.output) +
-                      (d.coverage === "partial" ? " · " + m.incomplete : "")}
-                </b>
-              </button>
-            ))}
           </div>
         </section>
       </div>

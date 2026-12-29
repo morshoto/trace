@@ -321,6 +321,14 @@ export const DirectoryActivity: Story = {
     });
     await expect(hour).toHaveTextContent("3");
     await expect(canvas.getByText(/720 · /)).toBeVisible();
+    await expect(
+      canvas.getByRole("img", {
+        name: /Share of recorded output|記録された出力トークンの割合/,
+      }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: /team · 34949b0e.*16.7%/ }),
+    ).toBeVisible();
   },
 };
 export const ManyDirectories: Story = workspace(async () => ({
@@ -345,6 +353,9 @@ export const RecentSummary: Story = {
     await userEvent.click(
       await canvas.findByRole("button", { name: /project|調査/ }),
     );
+    await expect(
+      await canvas.findByRole("button", { name: /^git 1/ }),
+    ).toBeVisible();
     await expect(
       await canvas.findByRole("button", { name: "team" }),
     ).toBeVisible();

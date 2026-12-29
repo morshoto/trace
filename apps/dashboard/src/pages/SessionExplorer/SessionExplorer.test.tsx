@@ -320,7 +320,15 @@ test("ranked commands open a scoped ledger and Escape restores the trigger", asy
   render(<SessionExplorer facets {...client} />);
   await user.click(await screen.findByText("調査"));
   const trigger = await screen.findByRole("button", { name: /^rg 1/ });
-  await user.click(trigger);
+  expect(trigger.querySelector("meter")?.value).toBe(1);
+  expect(trigger.querySelector("meter")?.max).toBe(2);
+  const top = screen.getByRole("button", { name: /^git 2/ });
+  expect(top.querySelector("meter")?.value).toBe(2);
+  expect(
+    screen.getByText(/execution can include several commands/i),
+  ).toBeTruthy();
+  trigger.focus();
+  await user.keyboard("{Enter}");
   const dialog = screen.getByRole("dialog");
   expect(dialog.textContent).toContain("121 ms");
   expect(dialog.textContent).toContain("Exit 1");
@@ -539,4 +547,17 @@ test.each([
   } finally {
     scroll.mockRestore();
   }
+});
+
+test("route restoration forgets an outdated preview revision", async () => {
+  const memory = {
+    current: {
+      request: { filters: { keyword: "確認" }, pages: [undefined] },
+      key: { provider: "codex" as const, id: "project", revision: 99 },
+    },
+  };
+  render(<SessionExplorer facets memory={memory} {...summaryExample()} />);
+  await screen.findByText("調査");
+  expect(screen.queryByRole("button", { name: "Open session" })).toBeNull();
+  expect(memory.current.key).toBeUndefined();
 });

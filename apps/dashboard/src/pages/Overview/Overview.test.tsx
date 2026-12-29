@@ -308,6 +308,8 @@ test("a recent session breadcrumb opens its opaque project with the active range
     await user.click(
       await screen.findByRole("button", { name: /project|調査/ }),
     );
+    const command = await screen.findByRole("button", { name: /^git 1/ });
+    expect(command.querySelector("meter")?.value).toBe(1);
     await user.click(await screen.findByRole("button", { name: "team" }));
     expect(open).toHaveBeenCalledWith({
       from: "2026-11-01",
@@ -437,4 +439,39 @@ test.each([
   } finally {
     scroll.mockRestore();
   }
+});
+
+test("directory shares use observed output only and support keyboard drill-down", async () => {
+  const user = userEvent.setup();
+  const dir = activity.workspace.directories[0];
+  const directories = [
+    { ...dir, output: 30 },
+    { ...dir, key: "other", label: "other", output: 10, coverage: "complete" },
+    { ...dir, key: "unknown", output: null, coverage: "unknown" },
+    { ...dir, key: "zero", label: "zero", output: 0, coverage: "complete" },
+  ];
+  const { open } = show({
+    ...activity,
+    workspace: { ...activity.workspace, directories },
+  });
+  expect(
+    await screen.findByRole("img", { name: /share of recorded output/i }),
+  ).toBeTruthy();
+  const folder = screen.getByRole("button", { name: /作業.*30.*75%.*Partial/ });
+  folder.focus();
+  await user.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledWith({ ...range, directory: "folder" });
+  expect(screen.getByRole("button", { name: /other.*10.*25%/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /zero.*0.*0%/ })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: /Unknown.*Unknown/ }).textContent,
+  ).not.toContain("%");
+});
+test("zero output has no fabricated share", async () => {
+  show(activity);
+  const panel = await screen.findByRole("region", {
+    name: "Output tokens by directory",
+  });
+  expect(panel.querySelector("svg")).toBeNull();
+  expect(panel.textContent).not.toContain("%");
 });
