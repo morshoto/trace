@@ -26,6 +26,12 @@ const key = z.strictObject({
 });
 const query = z.strictObject({
   provider: provider.optional(),
+  facets: z.boolean().optional(),
+  directory: z
+    .string()
+    .regex(/^(unknown|dir_[0-9a-f]{64})$/)
+    .optional(),
+  hour: z.int().min(0).max(23).optional(),
   keyword: z.string().optional(),
   dateMode: z.literal("activity").optional(),
   from: z.string().optional(),
@@ -36,7 +42,7 @@ const query = z.strictObject({
 const request = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("stats"),
-    filters: query.pick({ provider: true, from: true, to: true }),
+    filters: query.pick({ facets: true, provider: true, from: true, to: true }),
   }),
   z.strictObject({ op: z.literal("list"), cursor }),
   z.strictObject({ op: z.literal("detail"), key }),
