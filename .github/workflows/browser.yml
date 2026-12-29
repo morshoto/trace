@@ -44,4 +44,5 @@ jobs:
           path: ${{ runner.temp }}/shell-diffs/shell-*.png
           retention-days: 1
       - run: sh tests/browser-suite.sh integration 6
+      - run: sh tests/browser-suite.sh explorer 4
       - run: git diff --exit-code --quiet HEAD -- contracts fixtures apps/dashboard/qa/baselines
