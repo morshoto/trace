@@ -1,13 +1,13 @@
-import { type ReactNode, useEffect, useState, useId } from "react";
 import type { Key, ReplayV3 } from "@trace-internal/sdk";
 import { defaultProfile } from "@trace-internal/sdk/profile";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useLocale } from "../../locale.js";
+import type { Citation } from "../../review.js";
 import {
-  validSkills,
   type LoadSkills,
   type SkillReport,
+  validSkills,
 } from "../../skills.js";
-import type { Citation } from "../../review.js";
 import styles from "./SkillMap.module.scss";
 
 export type SkillMapProps = {
@@ -151,7 +151,18 @@ export function SkillChart({
           </div>
           {metrics.map((metric) => (
             <div className={styles.axis} key={metric.id}>
-              <span>{metric.label}</span>
+              {metric.evidence.length ? (
+                <button
+                  type="button"
+                  className={styles.axisLink}
+                  aria-label={metric.label + " · " + m.skillOriginal}
+                  onClick={() => onEvidence(metric.evidence[0])}
+                >
+                  {metric.label} <span aria-hidden="true">↗</span>
+                </button>
+              ) : (
+                <span>{metric.label}</span>
+              )}
               {metric.score === null ? (
                 <span className={styles.empty}>{missing}</span>
               ) : (

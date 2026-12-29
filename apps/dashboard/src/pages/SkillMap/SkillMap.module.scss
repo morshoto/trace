@@ -71,6 +71,7 @@
   border-top:var(--border);
   b{text-align:right;}
 }
+.map .axisLink {overflow-wrap:anywhere;white-space:normal;justify-self:start;}
 .track {
   height:.8rem;background:var(--line);border-radius:.3rem;
   i {background:var(--chart);display:block;border-radius:inherit;height:100%;}
@@ -79,7 +80,7 @@
 .empty {grid-column:2/-1;color:var(--muted);font-size:.9rem;}
 @media(max-width:46rem){
  .panel dl {grid-template-columns:1fr 1fr;gap:.8rem;div:first-child{grid-column:1/-1;}}
- .axis {grid-template-columns:1fr 3.5rem;gap:.25rem; > span:first-child{grid-column:1/-1;}}
+ .axis {grid-template-columns:1fr 3.5rem;gap:.25rem; > :first-child{grid-column:1/-1;}}
  .empty{grid-column:1/-1;}
  .ticks{margin-inline:0 3.75rem;}
  .map {
