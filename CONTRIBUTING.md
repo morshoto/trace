@@ -42,3 +42,55 @@ derived data under .trace/ and credentials outside Git. Check paths with
 `git check-ignore -v PATH`. Ignore rules cannot protect tracked files or
 forced additions. If sensitive data slips in, stop sharing, notify the
 maintainer privately and rotate exposed credentials.
+
+## Dashboard page catalog
+
+Use the [NotFound page](apps/dashboard/src/pages/NotFound/) as a working
+example. From the repository root with the pinned Node and pnpm versions, run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @trace-internal/dashboard storybook
+```
+
+Open http://127.0.0.1:6006 and choose **Pages → NotFound → Default**.
+Edit the link in Controls, try Long Label, and check the Docs tab. Compare
+the canvas with the dashboard's `#missing` route. Use the toolbar to switch
+between light and dark and select Phone (360 px), Laptop (1280 px) or Wide
+desktop (2326 px). The shared decorator supplies the production frame, fonts,
+reset and theme tokens. Test navigation in the app since each story stays
+on its selected page.
+
+For each new page create `apps/dashboard/src/pages/<PageName>/` with five files.
+
+- `<PageName>.tsx` exports the named page component and its props. Inject
+  data and callbacks so stories and tests can use deterministic synthetic inputs.
+- `<PageName>.module.scss` scopes page styles to the component. Use the
+  existing theme variables and bundled assets.
+- `index.ts` re-exports the named component and public types. Import this
+  entry point from the app, stories and tests.
+- `<PageName>.test.tsx` starts with `// @vitest-environment jsdom`. Write
+  a failing React Testing Library test first, query by role and accessible
+  name, exercise keyboard interaction with user-event and clean up after tests.
+- `<PageName>.stories.tsx` uses `satisfies Meta<typeof PageName>` and
+  `StoryObj<typeof meta>`. Set the title to `Pages/<PageName>`, set
+  `parameters.route` to the shell route key, enable `autodocs` and document
+  editable args. Provide a Default story and meaningful state variants.
+
+Use synthetic clients only. Keep the catalog local, with telemetry disabled
+and no remote assets. Check the static catalog and production bundle separately.
+
+```sh
+pnpm exec vitest run apps/dashboard/src/pages
+pnpm --filter @trace-internal/dashboard build-storybook
+pnpm build
+node --test tests/workspace.test.mjs
+```
+
+The static catalog lives in ignored `apps/dashboard/storybook-static/`.
+Keep stories, test utilities and the Storybook runtime out of shipped assets.
+
+For every changed page, fallback and presentation view, update its stories
+and tests. Run `sh tests/pages.sh` and follow the [visual review
+checklist](apps/dashboard/qa/page-coverage.md) for all six theme and width
+combinations. Record the reviewed SHA and intentional differences.

@@ -10,3 +10,21 @@ test("only the sample route can mount private content", () => {
   for (const hash of ["#session/old", "#export", "#session?provider=bad"])
     expect(route(hash)).toBe("missing");
 });
+
+test("route registry resolves every page barrel, including fallback", async () => {
+  const { pages } = await import("./pages/index.js");
+  expect(Object.keys(pages).sort()).toEqual([
+    "explorer",
+    "missing",
+    "overview",
+    "session",
+  ]);
+  for (const [hash, name] of [
+    ["#overview", "Overview"],
+    ["#explorer", "SessionExplorer"],
+    ["#session", "SessionSample"],
+    ["#other", "NotFound"],
+  ]) {
+    expect(pages[route(hash)].name).toBe(name);
+  }
+});

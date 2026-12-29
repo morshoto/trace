@@ -1,9 +1,4 @@
-import type {
-  Key,
-  SessionQuery,
-  SessionStats,
-  StatsFilters,
-} from "@trace-internal/sdk";
+import type { Key, SessionStats, StatsFilters } from "@trace-internal/sdk";
 import {
   useEffect,
   useLayoutEffect,
@@ -11,51 +6,48 @@ import {
   useRef,
   useState,
 } from "react";
-import type { LocalClient } from "./bridge.js";
-import { ActivityChart } from "./activity.js";
-import { Explorer } from "./explorer.js";
-import { SessionDetail } from "./timeline.js";
-import { Shell } from "./shell.js";
-import { ThemePicker } from "./theme.js";
+import type { LocalClient } from "../../bridge.js";
+import { ActivityChart } from "../../activity.js";
+import { SessionDetail } from "../../timeline.js";
+import type { ComponentProps } from "react";
+import { Activity, demo } from "../../activity.js";
+import styles from "./Overview.module.scss";
 
-type Selection = Omit<SessionQuery, "cursor" | "limit">;
-export function LocalWorkspace({ client }: { client: LocalClient }) {
-  const [selection, setSelection] = useState<Selection>({});
-  const [filters, setFilters] = useState<StatsFilters>({});
-  function open(next: Selection) {
-    setSelection({ ...next, dateMode: "activity" });
-    location.hash = "explorer";
-  }
-  return (
-    <Shell
-      local
-      settings={<ThemePicker />}
-      explorer={<Explorer {...client} initialFilters={selection} />}
-      overview={
-        <Overview
-          stats={client.stats}
-          detail={client.detail}
-          filters={filters}
-          change={setFilters}
-          open={open}
-        />
-      }
-    />
-  );
-}
-function Overview({
-  stats,
-  detail,
-  filters,
-  change,
-  open,
-}: {
+type Indexed = {
   stats: LocalClient["stats"];
   detail: LocalClient["detail"];
   filters: StatsFilters;
   change: (filters: StatsFilters) => void;
-  open: (next: Selection) => void;
-}) {
+  open: (next: StatsFilters) => void;
+};
+export type OverviewProps = {
+  indexed?: Indexed;
+  samples?: ComponentProps<typeof Activity>["samples"];
+  local?: boolean;
+};
+export function Overview({
+  samples = demo,
+  local = false,
+  indexed,
+}: OverviewProps) {
+  if (indexed) return <IndexedActivity {...indexed} />;
+  return (
+    <>
+      {!local && <Activity samples={samples} />}
+      <nav className={styles.actions} aria-label="Session navigation">
+        <a href="#explorer">Session Explorer</a>
+        {!local && (
+          <>
+            {" "}
+            · <a href="#session">Open session sample</a>
+          </>
+        )}
+      </nav>
+    </>
+  );
+}
+
+function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
   const [result, setResult] = useState<SessionStats | "loading" | "failed">(
     "loading",
   );
@@ -99,8 +91,8 @@ function Overview({
       <SessionDetail sessionKey={selected} close={close} detail={detail} />
     );
   return (
-    <section className="explorer indexed" aria-label="Workspace activity">
-      <div className="filters">
+    <section className={styles.indexed} aria-label="Workspace activity">
+      <div className={styles.filters}>
         <label>
           Provider
           <select

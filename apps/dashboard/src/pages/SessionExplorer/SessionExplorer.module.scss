@@ -66,12 +66,16 @@
   cursor: default;
 }
 @media (max-width: 48rem) {
-  .explorer .filters,
-  .explorer li button {
+  .explorer .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.625rem;
   }
-  .explorer li span:nth-child(even) {
-    text-align: right;
+  .explorer li button {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+  .explorer li strong {
+    flex-basis: 100%;
   }
 }

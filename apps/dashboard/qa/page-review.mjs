@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+import { preview } from "vite";
+
+const cases = [
+  ["overview", "pages-overview--default", ".plot button"],
+  ["explorer", "pages-sessionexplorer--default", "main li button"],
+  ["session", "pages-sessionsample--default", "main article"],
+  ["missing", "pages-notfound--default", "main a"],
+];
+
+export async function pageProof(page) {
+  await page.locator("main h1").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const proof = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const heading = main.querySelector("h1");
+    const box = main.getBoundingClientRect();
+    const style = getComputedStyle(heading);
+    return {
+      heading: heading.innerText,
+      width: box.width,
+      left: box.left,
+      font: style.fontFamily,
+      size: style.fontSize,
+      ink: style.color,
+      background: getComputedStyle(document.documentElement).backgroundColor,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      inter: [...document.fonts].some(
+        (f) => f.status === "loaded" && f.family.includes("Inter"),
+      ),
+    };
+  });
+  assert.ok(proof.inter && proof.font.includes("Inter"));
+  assert.equal(proof.overflow, false);
+  return proof;
+}
+
+async function review() {
+  const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+  const dir = resolve(".trace/page-review");
+  await mkdir(dir, { recursive: true });
+  const output = await mkdtemp(resolve(dir, sha.slice(0, 8) + "-"));
+  const servers = [];
+  let browser;
+  try {
+    async function start(outDir) {
+      const server = await preview({
+        configFile: false,
+        build: { outDir },
+        preview: { host: "127.0.0.1", port: 0 },
+      });
+      servers.push(server);
+      return `http://127.0.0.1:${server.httpServer.address().port}`;
+    }
+    const app = await start("dist/web"),
+      catalog = await start("storybook-static");
+    browser = await chromium.launch();
+    const report = [];
+    for (const [width, height] of [
+      [360, 800],
+      [1280, 840],
+      [2326, 1300],
+    ])
+      for (const theme of ["light", "dark"]) {
+        const context = await browser.newContext({
+          viewport: { width, height },
+          colorScheme: theme,
+          timezoneId: "UTC",
+          locale: "en-US",
+          serviceWorkers: "block",
+          reducedMotion: "reduce",
+        });
+        const unexpected = [];
+        await context.route("**/*", (route) => {
+          if ([app, catalog].includes(new URL(route.request().url()).origin))
+            return route.continue();
+          unexpected.push("external request");
+          return route.abort();
+        });
+        await context.routeWebSocket("**/*", (socket) => {
+          unexpected.push("socket");
+          socket.close();
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(6000);
+        const storyUrl = (id) =>
+          `${catalog}/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`;
+        async function capture(url, name, ready) {
+          await page.goto(url);
+          await page.locator(ready).first().waitFor();
+          if (url.startsWith(app))
+            await page.locator(".theme select").selectOption(theme);
+          const proof = await pageProof(page);
+          if (width === 2326)
+            assert.ok(proof.width > width * 0.55, "wide dashboard content");
+
+          if (width === 360 && name.includes("long-labels")) {
+            const label = page.locator("main li strong").first();
+            assert.ok(
+              await label.evaluate(
+                (el) => el.clientWidth > el.parentElement.clientWidth * 0.8,
+              ),
+              "mobile identifier uses full row",
+            );
+          }
+          const png = await page.screenshot({
+            path: resolve(output, `${name}-${width}-${theme}.png`),
+            fullPage: true,
+            animations: "disabled",
+            caret: "hide",
+          });
+          if (!name.startsWith("pages-")) {
+            await page
+              .locator(".theme select")
+              .evaluate((select) => select.blur());
+            await page.keyboard.press("Tab");
+            assert.equal(
+              await page.evaluate(
+                () => getComputedStyle(document.activeElement).outlineStyle,
+              ),
+              "solid",
+            );
+          }
+          return { proof, png };
+        }
+        for (const [route, id, ready] of cases) {
+          const live = await capture(`${app}/#${route}`, route + "-app", ready);
+          const story = await capture(storyUrl(id), route + "-story", ready);
+          assert.deepEqual(
+            story.proof,
+            live.proof,
+            `${route} ${width} ${theme} shell`,
+          );
+          report.push({
+            route,
+            id,
+            width,
+            theme,
+            identical: live.png.equals(story.png),
+            ...live.proof,
+          });
+        }
+        for (const [id, ready] of [
+          ["pages-notfound--long-label", "main a"],
+          ["pages-sessionexplorer--long-labels", "main li strong"],
+          ["pages-sessionexplorer--long-timeline", "main article"],
+        ]) {
+          await capture(storyUrl(id), id, ready);
+          assert.match(
+            await page.locator("main").innerText(),
+            /[ぁ-んァ-ヶ一-龠]/,
+          );
+        }
+        await context.close();
+        assert.deepEqual(unexpected, []);
+      }
+    await writeFile(
+      resolve(output, "review.json"),
+      JSON.stringify({ sha, report }, null, 2),
+    );
+    console.log(
+      "Review candidates only",
+      output,
+      report.length,
+      "pairs",
+      report.filter((r) => r.identical).length,
+      "identical",
+    );
+  } finally {
+    await browser?.close();
+    for (const server of servers) await server.close();
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  await review();

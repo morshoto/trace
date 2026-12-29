@@ -1,12 +1,18 @@
+import type { LocalClient } from "./bridge.js";
+import type { StatsFilters } from "@trace-internal/sdk";
 import {
   type ReactNode,
   useLayoutEffect,
+  useState,
   useRef,
   useSyncExternalStore,
 } from "react";
+import { pages, type Route } from "./pages/index.js";
+import type { SessionExplorerProps } from "./pages/SessionExplorer/index.js";
+import type { SessionSampleProps } from "./pages/SessionSample/index.js";
 import "./shell.css";
 
-export function route(hash: string) {
+export function route(hash: string): Route {
   if (!hash || hash === "#" || hash === "#overview") return "overview";
   if (hash === "#explorer") return "explorer";
   return hash === "#session" ? "session" : "missing";
@@ -20,21 +26,69 @@ const titles = {
   session: "Session sample",
   explorer: "Session Explorer",
   missing: "Page not found",
-};
+} satisfies Record<Route, string>;
 export function Shell({
   local,
   settings,
-  overview,
   session,
   explorer,
 }: {
-  local?: boolean;
+  local?: LocalClient;
   settings?: ReactNode;
-  overview?: ReactNode;
-  session?: ReactNode;
-  explorer?: ReactNode;
+  session?: SessionSampleProps;
+  explorer: () => SessionExplorerProps;
 }) {
-  const current = useSyncExternalStore(subscribe, () => route(location.hash));
+  const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
+  const current = local && routeKey === "session" ? "missing" : routeKey;
+  const [filters, change] = useState<StatsFilters>({});
+  const [selection, select] =
+    useState<SessionExplorerProps["initialFilters"]>();
+  function open(next: StatsFilters) {
+    select({ ...next, dateMode: "activity" });
+    location.hash = "explorer";
+  }
+  const views: Record<Route, ReactNode> = {
+    overview: (
+      <pages.overview
+        local={!!local}
+        indexed={
+          local && {
+            stats: local.stats,
+            detail: local.detail,
+            filters,
+            change,
+            open,
+          }
+        }
+      />
+    ),
+    session:
+      local || !session ? (
+        <pages.overview local />
+      ) : (
+        <pages.session {...session} />
+      ),
+    explorer: <pages.explorer {...explorer()} initialFilters={selection} />,
+    missing: <pages.missing />,
+  };
+  return (
+    <PageFrame current={current} settings={settings} local={!!local}>
+      {views[current]}
+    </PageFrame>
+  );
+}
+
+export function PageFrame({
+  current,
+  settings,
+  local,
+  children,
+}: {
+  current: keyof typeof titles;
+  settings?: ReactNode;
+  local?: boolean;
+  children: ReactNode;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(current);
   useLayoutEffect(() => {
@@ -83,19 +137,7 @@ export function Shell({
         <h1 ref={heading} tabIndex={-1}>
           {titles[current]}
         </h1>
-        {current === "missing" ? (
-          <a href="#overview">Return to overview</a>
-        ) : current === "explorer" ? (
-          explorer
-        ) : current === "session" ? (
-          local ? (
-            <a href="#explorer">Session Explorer</a>
-          ) : (
-            (session ?? <p>No sample selected.</p>)
-          )
-        ) : (
-          (overview ?? <a href="#session">Open session sample</a>)
-        )}
+        {children}
       </main>
     </>
   );

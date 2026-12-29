@@ -136,3 +136,15 @@ After building, run `sh tests/browser-suite.sh timeline 3`. The QA bundle
 exercises a synthetic 10,000-event history at both widths and rejects a
 foreign revision. The offline preview uses invented conversations with the
 same event counts and dates as the Overview examples.
+
+## Compare pages with Storybook
+
+Run `pnpm build` and `pnpm --filter @trace-internal/dashboard build-storybook`
+at the repository root. From `apps/dashboard`, run `node qa/page-review.mjs`.
+This opens both static builds on loopback, blocks outside requests and checks
+page geometry, fonts, keyboard focus and Japanese examples. It saves the
+screenshots and a route-to-story manifest under a fresh ignored
+`.trace/page-review/<commit>-*/` directory. Compare each app and story pair
+in light and dark at 360, 1280 and 2326 CSS pixels. Inspect the chart labels,
+spacing, contrast, long identifiers and timeline. A matching image does
+not replace visual review. The command never updates baselines.
