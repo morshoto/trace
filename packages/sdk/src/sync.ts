@@ -5,15 +5,26 @@ import { sources } from "./discovery.js";
 import { localIndex, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Report, type Provider } from "./ports.js";
 
+// Bump when a reader changes the projection of previously indexed bytes.
+const readerEpoch = "replay-v3.0";
 export const hash = (provider: Provider, input: Buffer | string) =>
-  createHash("sha256").update(provider).update(input).digest("hex");
+  createHash("sha256")
+    .update(readerEpoch)
+    .update(provider)
+    .update(input)
+    .digest("hex");
 
 export function replayDigest(
   item: Extract<ReturnType<Reader["read"]>, { ok: true }>,
 ) {
   return hash(
     item.session.provider,
-    JSON.stringify([item.session, item.activity, item.details ?? null]),
+    JSON.stringify([
+      item.session,
+      item.activity,
+      item.details ?? null,
+      item.log ?? null,
+    ]),
   );
 }
 

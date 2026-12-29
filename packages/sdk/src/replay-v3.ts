@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Activity, Key, Session } from "./ports.js";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]+$/);
+const stamp = z.int().min(-8640000000000000).max(8640000000000000).nullable();
 const count = z.int().nonnegative();
 const key = z.strictObject({
   provider: z.enum(["codex", "claude"]),
@@ -27,7 +28,7 @@ const base = {
     block: count.nullable(),
   }),
   order: count,
-  time: z.int().nullable(),
+  time: stamp,
   text: z.string(),
   role: z.enum(["developer", "assistant", "tool", "context", "unknown"]),
   confidence: z.enum(["observed", "uncertain"]),
@@ -117,7 +118,7 @@ const execution = z
     match: z.enum(["observed", "heuristic", "unknown"]),
     exit: z.int().nullable(),
     durationMs: count.nullable(),
-    time: z.int().nullable(),
+    time: stamp,
     skills: z.array(
       z.strictObject({ name: name.nullable(), pattern: z.boolean() }),
     ),
