@@ -157,6 +157,17 @@ for (const touch of [false, true]) {
       );
       await selected.waitFor();
       assert.ok((await selected.innerText()).includes(text));
+      const label = await selected.locator("strong").innerText();
+      assert.match(
+        label,
+        target === d.proposal
+          ? /Assistant · Question|アシスタント · 確認/i
+          : /Developer · Reply|開発者 · 回答/i,
+      );
+      assert.equal(
+        await page.locator(".timeline article h3").innerText(),
+        label,
+      );
       assert.doesNotMatch(
         await page.locator("main").innerText(),
         /OMIT|questionItemId/,

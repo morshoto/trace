@@ -445,6 +445,19 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   );
   expect(document.activeElement?.getAttribute("data-event")).toBe("line5");
   expect(document.activeElement?.getAttribute("data-item")).toBe("2");
+  const inspector = screen.getByRole("article", { name: "Selected event" });
+  expect(within(inspector).getByRole("heading").textContent).toMatch(
+    /3 · assistant · Question/i,
+  );
+  expect(inspector.textContent).toContain("Notes?");
+  expect(inspector.textContent).toContain("ask_9");
+  await user.click(
+    within(inspector).getByRole("button", { name: "Go to result" }),
+  );
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line6");
+  expect(within(inspector).getByRole("heading").textContent).toMatch(
+    /Tool result/i,
+  );
 });
 test("a scoped jump expands progress and reveals the exact long item inertly", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -515,6 +528,9 @@ test.each([
       expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
       expect(document.activeElement?.getAttribute("data-item")).toBe("0");
       expect(document.activeElement?.textContent).toContain("午後");
+      expect(
+        screen.getByRole("heading", { name: /6 · developer · Reply/i }),
+      ).toBeTruthy();
       expect(screen.queryByRole("alert")).toBeNull();
     }
     origin.focus();
