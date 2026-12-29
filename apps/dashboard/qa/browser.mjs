@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile, mkdtemp } from "node:fs/promises";
+import { mkdir, readFile, writeFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -76,5 +76,14 @@ export async function compare(target, name) {
   const baseline = await readFile(
     new URL(`./baselines/${file}`, import.meta.url),
   );
+  const diffs = process.env.TRACE_SHELL_DIFFS;
+  if (
+    diffs &&
+    !png.equals(baseline) &&
+    /^shell-(360|1280)-(light|dark)$/.test(name)
+  ) {
+    await mkdir(diffs, { recursive: true });
+    await writeFile(join(diffs, file), png, { flag: "wx" });
+  }
   assert.ok(png.equals(baseline), `Visual difference: ${name}`);
 }
