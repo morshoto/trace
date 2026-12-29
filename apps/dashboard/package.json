@@ -21,6 +21,7 @@
     "presentation": "node --test qa/presentation.mjs",
     "evidence": "node --test qa/evidence.mjs",
     "goals": "node --test qa/goals.mjs",
+    "png": "node --test qa/png.mjs",
     "studio": "node --test qa/studio.mjs",
     "mentoring": "node --test qa/mentoring.mjs",
     "agenda": "node --test qa/agenda.mjs",
