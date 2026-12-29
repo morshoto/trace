@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "decisions": [{"id":"d1","state":"revision","event":"e1","rationale":"Bound the queue","proposal":"e0"}],
+  "corrections": [],
+  "runs": [{
+    "id":"r1","revision":2,"time":1,"model":"rules","profile":"team","profileVersion":"1",
+    "promptHash":"prompt1","configHash":"config1","status":"complete",
+    "metrics":[
+      {"id":"choice","score":80,"event":"e1","weight":60,"explanation":"Selected alternative"},
+      {"id":"verification","score":null,"weight":40,"explanation":"No evidence"}
+    ]
+  }]
+}
