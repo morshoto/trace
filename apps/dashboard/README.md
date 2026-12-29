@@ -325,3 +325,31 @@ metrics. Identical percentages can cover different metrics.
 Earlier completed runs, other comparison groups, status, dates and profile
 filters account for exclusions. These are attempt counts. Avoid adding them
 to the session counts in the table.
+
+## Synthetic mentoring walkthrough
+
+After installing Chromium and building the workspace, run
+`sh tests/browser-suite.sh mentoring 3` at the repository root. The suite
+creates an isolated temporary index, records attempts through the SDK and
+opens the production offline dashboard. No provider account is needed.
+
+- Two default-profile scores of 50 yield one sample in each UTC week
+  starting January 26 and February 2, 2026. The monthly buckets start
+  January 1 and February 1. The earlier duplicate run is excluded.
+  A deterministic local evaluator scores only validation (20) and only
+  risk (80) on a second profile with equal weights. Both groups have
+  50% coverage. Comparing them would incorrectly show a 60-point gain.
+  Check the CLI groups, visible table, explanation, language switch and
+  keyboard focus after returning from a session.
+- Without the second timestamp, expect one dated sample and one separate
+  undated session. A single sample cannot establish a trend.
+- Save a private memo on a session without decisions. In another session
+  select the first and third decisions, edit the third, move it first,
+  switch language, save and restart. Check ordered IDs and original edits,
+  verify the memo remains separate, then delete only the memo draft.
+
+The suite checks input bytes, Growth CLI output, and unexpected browser
+requests, console events, errors, sockets and downloads during interaction.
+The launcher enforces offline mode during startup. The suite does not test
+sharing, final exports or live providers. Record visual inspection and both
+teams' verdicts separately against the merged revision.
