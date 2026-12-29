@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { project, type ProjectionRow } from "./projection.js";
 import type { Reader, Session, ReplayEvent, ReplayDetail } from "./ports.js";
 import { finish, record, timestamp } from "./replay.js";
@@ -20,6 +21,32 @@ function inherited(row: ReturnType<typeof record>) {
     )
   );
 }
+
+// Codex 0.169.1 records source evidence positionally, independent of role.
+// Never fill missing classifications from another block or the message role.
+const authored = z
+  .object({
+    content: z
+      .array(
+        z.strictObject({ type: z.literal("input_text"), text: z.string() }),
+      )
+      .nonempty(),
+    internal_chat_message_metadata_passthrough: z.object({
+      content_item_kinds: z.array(z.literal("user.text")),
+      content_item_metadata: z.array(
+        z.strictObject({
+          provenance: z.strictObject({ type: z.literal("user") }),
+        }),
+      ),
+    }),
+    phase: z.null().optional(),
+    encrypted_content: z.null().optional(),
+  })
+  .refine(
+    ({ content, internal_chat_message_metadata_passthrough: meta }) =>
+      content.length === meta.content_item_kinds.length &&
+      content.length === meta.content_item_metadata.length,
+  );
 
 function text(output: unknown, format = "input_text") {
   if (typeof output === "string") return output;
@@ -124,6 +151,7 @@ export const codexReader: Reader = {
       let child = false;
       let segment = 0;
       let supported = false;
+      let attributed = false;
       let firstEvent = 0;
       let mirrors = new Map<string, number>();
       for (let i = 0; i < rows.length; i++) {
@@ -156,6 +184,7 @@ export const codexReader: Reader = {
           const version = body.cli_version ?? null;
           if (version !== session.providerVersion)
             session.providerVersion = null;
+          attributed = version === "0.169.1";
           supported = [null, "synthetic-1", "synthetic-2", "0.169.1"].includes(
             version,
           );
@@ -263,7 +292,9 @@ export const codexReader: Reader = {
             body.role === "assistant"
               ? "assistant"
               : body.role === "user" && !child && !inherited(row)
-                ? "unknown"
+                ? attributed && authored.safeParse(body).success
+                  ? "developer"
+                  : "unknown"
                 : "context";
           event = { ...base, kind: "message", speaker, text: value };
         } else if (
