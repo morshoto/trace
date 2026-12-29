@@ -123,6 +123,10 @@ for (const touch of [false, true]) {
       verifications.map((v) => v.checks),
       [[], [], [], []],
     );
+    for (const decision of decisions) {
+      assert.equal(decision.state, "proposal");
+      assert.equal(decision.action, null);
+    }
     const d = decisions[2];
     assert.equal(d.proposal.item, 2);
     assert.equal(d.responses[0].evidence.item, 0);
@@ -153,6 +157,10 @@ for (const touch of [false, true]) {
       );
       await selected.waitFor();
       assert.ok((await selected.innerText()).includes(text));
+      assert.doesNotMatch(
+        await page.locator("main").innerText(),
+        /OMIT|questionItemId/,
+      );
       assert.ok(await selected.evaluate((e) => e === document.activeElement));
       await activate(button(touch ? "判断に戻る" : "Back to decision"));
       await chip.waitFor();
