@@ -91,3 +91,57 @@ test("forks, overlap, blocks, agent reuse and missing parents", () => {
     ),
   ).toEqual({ ok: false, error: "conflict" });
 });
+
+test.each([
+  [true, false],
+  [false, true],
+  [true, true],
+])("middle record missing parent %s empty %s", (missing, empty) => {
+  const last = JSON.parse(
+    readFileSync(new URL("claude-normal.jsonl", dir), "utf8")
+      .trim()
+      .split("\n")[3],
+  );
+  const rows = [
+    header,
+    { ...a, timestamp: 0 },
+    {
+      ...b,
+      parentUuid: missing ? "absent" : a.uuid,
+      message: empty ? { ...b.message, content: [] } : b.message,
+    },
+    { ...last, timestamp: 123 },
+  ];
+  const result = run(...rows);
+  expect(run(...rows)).toEqual(result);
+  expect(result.warnings).toEqual(["partial"]);
+  const events = result.session.events;
+  expect(events.filter((e) => e.source.line === 3 && e.kind === "gap")).toEqual(
+    [
+      {
+        id: "line3",
+        order: 1,
+        kind: "gap",
+        source: { segment: 1, line: 3 },
+        reason: missing ? "missing-parent" : "unknown",
+      },
+    ],
+  );
+  expect(events.filter((e) => e.kind === "message").map((e) => e.id)).toEqual(
+    empty ? [a.uuid, last.uuid] : [a.uuid, b.uuid, last.uuid],
+  );
+  for (const [i, row, line, time] of [
+    [0, a, 2, 0],
+    [events.length - 1, last, 4, 123],
+  ] as const) {
+    expect(events[i]).toMatchObject({
+      order: i,
+      id: row.uuid,
+      kind: "message",
+      text: row.message.content,
+      speaker: row.type,
+      source: { segment: 1, line, providerId: row.uuid },
+    });
+    expect(result.activity.events[i]).toEqual({ id: row.uuid, time });
+  }
+});

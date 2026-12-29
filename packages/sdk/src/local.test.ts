@@ -59,3 +59,43 @@ test("minimal snapshots survive restart, interruption and deletion", ({
   expect(readdirSync(root)).toEqual(["input"]);
   expect(readFileSync(join(root, "input"), "utf8")).toBe("untouched");
 });
+
+test("canonical roots own both reads and replacements", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const a = join(dir, "a"),
+    b = join(dir, "b"),
+    cache = join(dir, "cache");
+  mkdirSync(a);
+  mkdirSync(b);
+  const row = {
+    provider: "codex" as const,
+    id: "onlyA",
+    revision: 1,
+    count: 1,
+    startedAt: null,
+    lastActivity: null,
+  };
+  const index = localIndex(cache, a);
+  const stale = localIndex(cache, b);
+  index.replace([row]);
+  const file = join(cache, "index.json");
+  const bytes = readFileSync(file);
+  expect(bytes.toString()).not.toContain(a);
+  expect(localIndex(cache, a + "/../a/.").list()).toEqual([row]);
+  expect(() => localIndex(cache, b).list()).toThrow("source mismatch");
+  expect(() => stale.replace([])).toThrow("source mismatch");
+  expect(readFileSync(file)).toEqual(bytes);
+  const other = localIndex(join(dir, "other"), b);
+  other.replace([]);
+  expect(other.list()).toEqual([]);
+  const alias = join(dir, "alias");
+  symlinkSync(a, alias);
+  expect(() => localIndex(cache, alias).list()).toThrow();
+  writeFileSync(file, JSON.stringify({ version: 1, rows: [row] }));
+  expect(() => index.list()).toThrow();
+  index.replace([row]);
+  expect(localIndex(cache, a).list()).toEqual([row]);
+});
