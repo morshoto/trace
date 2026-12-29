@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+
 const exchange = process.argv.includes("--exchange");
 const summary = process.argv.includes("--summary");
 const language = process.argv.includes("--japanese") ? "ja" : "en";
+
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -122,15 +124,20 @@ try {
           await live.locator("[data-chosen=true]").waitFor();
         } else if (summary) {
           await live.getByRole("button", { name: "team" }).waitFor();
-        } else if (route === "overview")
-          await live.locator('[data-event="result_b2"]').click();
-        else {
-          await live.locator('[data-event="use"]').click();
+        } else {
           await live
-            .getByRole("button", {
-              name: language === "ja" ? "結果へ" : "Go to result",
-            })
+            .getByRole("button", { name: /Technical details|技術情報/ })
             .click();
+          if (route === "overview")
+            await live.locator('[data-event="result_b2"]').click();
+          else {
+            await live.locator('[data-event="use"]').click();
+            await live
+              .getByRole("button", {
+                name: language === "ja" ? "結果へ" : "Go to result",
+              })
+              .click();
+          }
         }
         // Match the keyboard focus visible after the catalog play function.
         await live.mouse.move(0, 0);

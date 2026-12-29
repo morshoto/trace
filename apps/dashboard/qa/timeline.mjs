@@ -98,6 +98,9 @@ for (const [width, theme] of [
           );
         };
         await jump(5);
+        await page
+          .getByRole("button", { name: "Technical details", expanded: false })
+          .click();
         const detail = page.getByRole("article");
         assert.match(await detail.innerText(), /missing-parent/);
         assert.match(await detail.innerText(), /Unknown date/);
@@ -190,12 +193,12 @@ test("foreign revisions never expose detail", async () => {
   );
 });
 
-import { fixture } from "./overview-fixture.mjs";
+import { execFileSync } from "node:child_process";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
 import { openDashboard } from "../dist/launcher.js";
+import { fixture } from "./overview-fixture.mjs";
 
 test("keyboard returns through delayed replies without skipping a sibling", async (t) => {
   const { root, cache, close } = await fixture(t, true);

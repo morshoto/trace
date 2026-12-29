@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { runBrowser } from "./browser.mjs";
 import { fixture } from "./overview-fixture.mjs";
 
@@ -42,6 +42,9 @@ test("offline switch preserves filters, event identity, focus and a pending jump
   await page.getByLabel("Event number").fill("2");
   const selected = page.locator("[data-event][aria-pressed=true]");
   const id = await selected.getAttribute("data-event");
+  await page
+    .getByRole("button", { name: "Technical details", expanded: false })
+    .click();
   const text = await page.locator(".event-content").innerText();
   await page.getByLabel("Language").selectOption("ja");
   assert.equal(await selected.getAttribute("data-event"), id);
@@ -83,15 +86,16 @@ test("expanded controls and mixed-language input fit without executing markup", 
     );
   });
 });
-import { openDashboard } from "../dist/launcher.js";
+
 import {
+  mkdirSync,
   readFileSync,
-  unlinkSync,
   statSync,
   symlinkSync,
-  mkdirSync,
+  unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { openDashboard } from "../dist/launcher.js";
 
 test("the offline launcher remembers only a supported language and never follows links", async (t) => {
   const app = await fixture(t);

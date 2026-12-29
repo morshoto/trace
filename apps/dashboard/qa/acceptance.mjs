@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  mkdtempSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { openDashboard } from "../dist/launcher.js";
 
 const cli = fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url));
-import { timestamp, marker, codex, claude } from "./resume-fixture.mjs";
+
+import { claude, codex, marker, timestamp } from "./resume-fixture.mjs";
 
 for (const provider of ["codex", "claude"])
   test(
@@ -133,6 +134,9 @@ for (const provider of ["codex", "claude"])
         const article = page.getByRole("article", { name: "Selected event" });
         const buttons = page.locator("button[data-event]");
         await buttons.first().waitFor();
+        await page
+          .getByRole("button", { name: "Technical details", expanded: false })
+          .click();
         assert.deepEqual(
           await buttons.evaluateAll((rows) =>
             rows.map((row) => row.dataset.event),
