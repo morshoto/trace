@@ -1,3 +1,4 @@
+import { shareWorker } from "./share-worker.js";
 import { evaluationWorker } from "./evaluation-worker.js";
 import { reviewSession } from "./review-worker.js";
 import { parentPort, workerData } from "node:worker_threads";
@@ -20,6 +21,11 @@ import { dispatch, type Request, type LocalClient } from "./bridge.js";
 const port = parentPort;
 if (!port) throw Error("Worker only");
 const browser = createSessionBrowser(workerData.cache, workerData.root);
+const { share } = shareWorker(
+  workerData.cache,
+  workerData.root,
+  browser.inspect,
+);
 const evaluation = evaluationWorker(
   workerData.cache,
   workerData.root,
@@ -62,6 +68,7 @@ port.on("message", async ({ id, input }: { id: number; input: Request }) => {
       {
         ...browser,
         evaluation,
+        share,
         growth: async (query) => {
           const before = await browser.search({ limit: 1 });
           if (!before.ok) return before;

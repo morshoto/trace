@@ -27,6 +27,7 @@ const host = window as Window & {
 const send = host.traceRequest;
 if (send)
   host.traceLocal = {
+    share: (key, action) => send({ op: "share", key, action }),
     evaluation: (key, action) => send({ op: "evaluation", key, action }),
     readBriefing: (key) => send({ op: "read-briefing", key }),
     editBriefing: (key, edit) => send({ op: "edit-briefing", key, edit }),
