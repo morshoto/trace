@@ -23,6 +23,7 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
     setPanel(next);
   }
   function close() {
+    dialog.current?.close?.();
     setPanel(undefined);
     trigger.current?.focus();
   }
