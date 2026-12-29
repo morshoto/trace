@@ -42,11 +42,16 @@ test("CLI and keyboard Growth agree on reruns, dates, flat changes and incompati
   assert.deepEqual(expected(report, "trace-default"), [dated]);
   assert.equal(report.excluded.rerun, 1);
   assert.equal(report.series.length, 3);
-  assert.deepEqual(expected(growth("month"), "trace-default"), [
+  const month = expected(growth("month"), "trace-default");
+  assert.deepEqual(month, [
     [
       ["2026-01-01", 1, 50, "codex-normal"],
       ["2026-02-01", 1, 50, "claude-normal"],
     ],
+  ]);
+  assert.deepEqual(expected(report, "garden").sort(), [
+    [["2026-01-26", 1, 20, "codex-normal"]],
+    [["2026-02-02", 1, 80, "claude-normal"]],
   ]);
   const team = report.series.filter((g) => g.profile.id === "garden");
   assert.deepEqual(
@@ -64,7 +69,18 @@ test("CLI and keyboard Growth agree on reruns, dates, flat changes and incompati
   await picker(page, "Profile").selectOption("trace-default");
   await page.getByText("No change", { exact: true }).waitFor();
   assert.deepEqual(await rows(page), dated);
-  await page.getByText("Earlier runs", { exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByText("Earlier runs", { exact: true })
+      .locator("+ dd")
+      .innerText(),
+    "1",
+  );
+  await picker(page, "Period").selectOption("month");
+  await page.locator('time[datetime="2026-01-01"]').waitFor();
+  assert.deepEqual(await rows(page), month[0]);
+  await picker(page, "Period").selectOption("week");
+  await page.locator('time[datetime="2026-01-26"]').waitFor();
   const trigger = page
     .getByRole("table")
     .getByRole("button", { name: /codex-normal/ });
