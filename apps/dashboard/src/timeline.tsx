@@ -304,8 +304,8 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
     if (offsets[shown[mid]] < top) lo = mid + 1;
     else hi = mid;
   }
-  const start = Math.max(0, lo - 3);
-  const visible = shown.slice(start, start + 10);
+  const start = Math.max(0, Math.min(lo - 2, shown.length - 14));
+  const visible = shown.slice(start, start + 14);
   if (!visible.includes(index)) visible.push(index);
   visible.sort((a, b) => a - b);
   const current = rows[index];
