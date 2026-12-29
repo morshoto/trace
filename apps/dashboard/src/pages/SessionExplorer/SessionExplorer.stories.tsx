@@ -166,7 +166,7 @@ export const ActivityEmpty: Story = {
 };
 export const ToolResult: Story = {
   parameters: { local: true },
-  render: () => <SessionExplorer {...replayExample} />,
+  render: () => <SessionExplorer facets {...replayExample} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
