@@ -33,7 +33,7 @@ try {
     await page.selectOption('select',path)
     const previous=await output.getAttribute('data-run')
     await page.click('#evaluate')
-    await page.waitForFunction(last=>document.querySelector('output').dataset.run!==last,previous,{timeout:10000})
+    await page.waitForFunction(last=>document.querySelector('output').getAttribute('data-run')!==last,previous,{timeout:10000})
     const result=await output.evaluate(el=>({...el.dataset}))
     assert.equal(result.path,path)
     assert.equal(result.sentinel,'0')
