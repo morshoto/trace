@@ -58,3 +58,5 @@ a question, controls and limitations, and prepare synthetic fixtures with
 expected results. Get explicit authorization before accessing local records.
 Keep original records read-only and outside the repository. Share only
 synthetic evidence. Never upload credentials, transcripts or machine paths.
+
+See the [technical handoff](docs/TRD.md) for the v1 contract checks and independent SDK and dashboard examples.
