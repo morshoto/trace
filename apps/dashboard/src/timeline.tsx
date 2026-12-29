@@ -148,7 +148,13 @@ function Timeline({ replay }: { replay: Replay }) {
   const { event, parent, parentUuid } = current;
   const pair = pairs.get(index);
   const start = Math.max(0, Math.floor(top / height) - 3);
-  const visible = rows.slice(start, start + 14);
+  // Pin the selected button so scrolling cannot unmount keyboard focus.
+  const visible = Array.from(
+    { length: Math.min(14, rows.length - start) },
+    (_, j) => start + j,
+  );
+  if (index < start) visible.unshift(index);
+  else if (index >= start + visible.length) visible.push(index);
   function jump(i: number) {
     const box = viewport.current;
     if (!box || !rows[i]) return;
@@ -201,8 +207,8 @@ function Timeline({ replay }: { replay: Replay }) {
           aria-label="Event timeline"
           style={{ height: rows.length * height }}
         >
-          {visible.map(({ event: row, label, stamp }, j) => {
-            const i = start + j;
+          {visible.map((i) => {
+            const { event: row, label, stamp } = rows[i];
             return (
               <li
                 key={row.id}
@@ -214,6 +220,7 @@ function Timeline({ replay }: { replay: Replay }) {
                   type="button"
                   ref={i === index ? active : undefined}
                   data-event={row.id}
+                  tabIndex={i === index ? 0 : -1}
                   aria-pressed={i === index}
                   onClick={() => jump(i)}
                   onKeyDown={(e) => {
