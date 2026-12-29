@@ -17,6 +17,7 @@
     "smoke": "node --test qa/smoke.mjs",
     "directory-activity": "node --test qa/directory-activity.mjs",
     "facet-preview": "node --test qa/facet-preview.mjs qa/session-summary.mjs",
+    "disclosure": "node --test qa/disclosure.mjs",
     "locale": "node --test qa/locale.mjs",
     "presentation": "node --test qa/presentation.mjs",
     "evidence": "node --test qa/evidence.mjs",
