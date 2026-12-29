@@ -153,6 +153,50 @@ function observed(e: LogEvent) {
   );
 }
 
+// Validate only the cited rows on a cache hit. Discovery and linking stay in
+// analyzeDecisions, while both paths use the same answer and action rules.
+export function cachedDecisionValidator(log: ReplayV3) {
+  const answers = new Map(matchReplies(log).map((a) => [a.question, a]));
+  const items = new Map(log.events.map((e) => [`${e.event}:${e.item}`, e]));
+  const item = (s: EvidenceSpan) => items.get(`${s.event}:${s.item}`);
+  return (cached: Decision) => {
+    const q = item(cached.proposal);
+    if (!q || q.role !== "assistant" || !observed(q)) return false;
+    const answer = q.kind === "question" ? answers.get(q) : undefined;
+    const decision = proposal(log.key, q);
+    const target = { decision, offered: q.text };
+    if (answer) decision.status = answer.status;
+    let last = q.order;
+    for (const r of cached.responses) {
+      const e = item(r.evidence);
+      if (!e || !observed(e) || e.role !== "developer" || e.order <= last)
+        return false;
+      last = e.order;
+      if (e.kind === "reply") {
+        if (
+          !answer ||
+          identity(e) !== identity(answer.question) ||
+          answer.status === "pending" ||
+          (answer.status !== "ambiguous" && e !== answer.reply)
+        )
+          return false;
+        record(target, e, answer.status, answer.selected);
+      } else {
+        if (
+          answer &&
+          (!answer.reply ||
+            !decision.responses.length ||
+            answer.status === "ambiguous")
+        )
+          return false;
+        if (!record(target, e, "statement", null)) return false;
+      }
+    }
+    if (answer?.reply && !decision.responses.length) return false;
+    return isDeepStrictEqual(decision, cached);
+  };
+}
+
 export function analyzeDecisions(input: ReplayV3): Decision[] {
   const log = readReplay(input.key, input);
   const out: Decision[] = [];

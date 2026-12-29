@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
-import {
-  resolveExcerpt,
-  type ReplayV3,
-  type EvidenceSpan,
-} from "./replay-v3.js";
+import type { ReplayV3 } from "./replay-v3.js";
 import { createHash } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { createSessionBrowser } from "./browser.js";
-import { analyzeDecisions, type Decision } from "./decisions.js";
+import {
+  analyzeDecisions,
+  cachedDecisionValidator,
+  type Decision,
+} from "./decisions.js";
 import { analysisFile, localIndex } from "./local.js";
 import type { Key } from "./ports.js";
 import { replayDigest } from "./sync.js";
@@ -28,70 +28,6 @@ type Evidence = {
   decisions: Decision[];
   verifications: DecisionVerification[];
 };
-// The digest detects damaged writes. Independently resolve every cached citation
-// against the scoped replay, including the question within a multi-item call.
-function grounded(log: ReplayV3, d: Decision) {
-  const item = (s: EvidenceSpan) =>
-    log.events.find(
-      (e) => e.event === s.event && e.item === s.item && e.agent === null,
-    );
-  const observed = (s: EvidenceSpan, role: string) => {
-    const hit = resolveExcerpt(log, s);
-    return (
-      s.agent === null && hit.role === role && hit.confidence === "observed"
-    );
-  };
-  const q = item(d.proposal);
-  if (
-    !q ||
-    !isDeepStrictEqual(d.key, log.key) ||
-    d.id !== `d_${q.event}_${q.item}` ||
-    !observed(d.proposal, "assistant") ||
-    d.proposal.option !== null ||
-    d.proposal.start !== 0 ||
-    d.proposal.end !== q.text.length
-  )
-    return false;
-  const question = q.kind === "question" ? q : null;
-  if (
-    d.callId !== (question?.callId ?? null) ||
-    d.questionIndex !== (question?.index ?? null) ||
-    d.options.length !== (question?.options.length ?? 0) ||
-    !d.options.every((s, i) =>
-      isDeepStrictEqual(s, {
-        ...d.proposal,
-        option: i,
-        end: question?.options[i].length,
-      }),
-    )
-  )
-    return false;
-  for (const response of d.responses) {
-    const s = response.evidence;
-    const row = item(s);
-    if (
-      !row ||
-      !observed(s, "developer") ||
-      s.option !== null ||
-      s.start !== 0 ||
-      s.end !== row.text.length ||
-      row.order <= q.order
-    )
-      return false;
-    if (
-      response.status !== "statement" &&
-      (!question ||
-        row.kind !== "reply" ||
-        row.callId !== question.callId ||
-        row.index !== question.index ||
-        row.question !== question.text)
-    )
-      return false;
-  }
-  return [d.action, d.rationale].every(
-    (s) => s === null || observed(s, "developer"),
-  );
-}
 function cached(
   bytes: string | undefined,
   provenance: unknown,
@@ -106,12 +42,13 @@ function cached(
       entry.checksum === digest([provenance, entry.evidence])
     ) {
       const { decisions, verifications }: Evidence = entry.evidence;
+      const grounded = cachedDecisionValidator(log);
       if (
         Array.isArray(decisions) &&
         decisions.length === verifications.length &&
         decisions.every(
           (d, i) =>
-            grounded(log, d) &&
+            grounded(d) &&
             isDeepStrictEqual(
               verifications[i],
               verifyDecision(
