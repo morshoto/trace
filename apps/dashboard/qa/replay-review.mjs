@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { chromium } from "playwright";
+import { preview } from "vite";
+import { openDashboard } from "../dist/launcher.js";
+import { pageProof } from "./page-review.mjs";
+import { claude } from "./resume-fixture.mjs";
+
+const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+  encoding: "utf8",
+}).trim();
+const base = resolve(".trace/page-review");
+await mkdir(base, { recursive: true });
+const dir = await mkdtemp(resolve(base, sha.slice(0, 8) + "-replay-"));
+const root = resolve(dir, "input"),
+  cache = resolve(dir, ".trace");
+await mkdir(root);
+await writeFile(
+  resolve(root, "claude-b.jsonl"),
+  claude.map((r) => JSON.stringify(r)).join("\n") + "\n",
+);
+const sync = spawnSync(
+  process.execPath,
+  [
+    resolve("../cli/dist/index.js"),
+    "sync",
+    "--root",
+    root,
+    "--cache",
+    cache,
+    "--json",
+  ],
+  { cwd: dir, env: { HOME: dir } },
+);
+assert.equal(sync.status, 3);
+assert.equal(JSON.parse(sync.stdout).count, 1);
+const server = await preview({
+  configFile: false,
+  build: { outDir: "storybook-static" },
+  preview: { host: "127.0.0.1", port: 0 },
+});
+const origin = "http://127.0.0.1:" + server.httpServer.address().port;
+const results = [];
+let app, browser;
+try {
+  app = await openDashboard(cache, root, true);
+  browser = await chromium.launch();
+  const live = app.page;
+  const story = await browser.newPage({ serviceWorkers: "block" });
+  const unexpected = [];
+  await story.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === origin)
+      return route.continue();
+    unexpected.push("request");
+    return route.abort();
+  });
+  await story.routeWebSocket("**/*", (s) => {
+    unexpected.push("socket");
+    s.close();
+  });
+  for (const page of [live, story]) page.setDefaultTimeout(8000);
+  for (const [width, height] of [
+    [360, 800],
+    [1280, 840],
+    [2326, 1300],
+  ]) {
+    for (const theme of ["light", "dark"]) {
+      for (const page of [live, story]) {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: "reduce",
+        });
+      }
+      await live.locator(".theme select").selectOption(theme);
+      for (const [route, id, event] of [
+        ["explorer", "pages-sessionexplorer--tool-result", "result"],
+        ["overview", "pages-overview--recent-replay", "result_b2"],
+      ]) {
+        await live.locator('nav a[href="#' + route + '"]').click();
+        await live.getByRole("button", { name: /shared/ }).click();
+        if (route === "overview")
+          await live.locator('[data-event="result_b2"]').click();
+        else {
+          await live.locator('[data-event="use"]').click();
+          await live.getByRole("button", { name: "Go to result" }).click();
+        }
+        await story.goto(
+          origin +
+            "/iframe.html?id=" +
+            id +
+            "&viewMode=story&globals=theme:" +
+            theme,
+        );
+        await story.waitForFunction((id) => {
+          const status =
+            window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyFinished")?.[0];
+          return status?.storyId === id && status.status === "success";
+        }, id);
+        assert.deepEqual(await pageProof(story), await pageProof(live));
+        assert.equal(
+          await story.locator("main").innerText(),
+          await live.locator("main").innerText(),
+        );
+        const screenshots = [];
+        for (const [label, page] of [
+          ["app", live],
+          ["story", story],
+        ]) {
+          assert.equal(
+            await page.evaluate(() => document.activeElement.dataset.event),
+            event,
+          );
+          await page.evaluate(() => window.scrollTo(0, 0));
+          screenshots.push(
+            await page.screenshot({
+              path: resolve(
+                dir,
+                [route, label, width, theme].join("-") + ".png",
+              ),
+              fullPage: true,
+              animations: "disabled",
+              caret: "hide",
+            }),
+          );
+        }
+        results.push({
+          route,
+          id,
+          width,
+          theme,
+          identical: screenshots[0].equals(screenshots[1]),
+        });
+        await live.keyboard.press("Escape");
+        await live.getByRole("button", { name: /shared/ }).waitFor();
+      }
+    }
+  }
+  assert.deepEqual(unexpected, []);
+  await writeFile(
+    resolve(dir, "review.json"),
+    JSON.stringify({ sha, results }, null, 2),
+  );
+  console.log(
+    "Review candidates only",
+    dir,
+    results.length,
+    "pairs",
+    results.filter((r) => r.identical).length,
+    "identical",
+  );
+} finally {
+  await browser?.close();
+  await app?.close();
+  await server.close();
+}
