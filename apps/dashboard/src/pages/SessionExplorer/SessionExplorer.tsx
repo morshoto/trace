@@ -25,11 +25,13 @@ export type SessionExplorerProps = {
   search: SessionSearch;
   detail?: Detail;
   initialFilters?: Filters;
+  memory?: { current?: { request: Request; key?: Key } };
 };
 export function SessionExplorer({
   search,
   detail,
   initialFilters,
+  memory,
   facets = false,
 }: SessionExplorerProps) {
   const { m, date: formatDate, eventLabel, pageCount, number } = useLocale();
@@ -39,15 +41,33 @@ export function SessionExplorer({
       : formatDate(new Date(time).toISOString().slice(0, 10));
   }
 
-  const [request, setRequest] = useState<Request>(() => ({
-    ...initial,
-    filters: initialFilters ?? {},
-  }));
+  const [request, setRequest] = useState<Request>(
+    () =>
+      memory?.current?.request ?? {
+        ...initial,
+        filters: initialFilters ?? {},
+      },
+  );
   const { filters, pages } = request;
   const [result, show] = useState<SessionPage | "loading" | "failed" | "stale">(
     "loading",
   );
   const [selected, select] = useState<Row>();
+  // Only restore a preview after revalidating the exact revision in this page.
+  const pendingKey = useRef(memory?.current?.key);
+  useLayoutEffect(() => {
+    if (memory)
+      memory.current = {
+        request,
+        key: selected
+          ? {
+              provider: selected.provider,
+              id: selected.id,
+              revision: selected.revision,
+            }
+          : pendingKey.current,
+      };
+  }, [memory, request, selected]);
   const [directories, setDirectories] = useState<SessionPage["directories"]>(
     [],
   );
@@ -116,6 +136,7 @@ export function SessionExplorer({
     filters.from && filters.to && filters.from > filters.to,
   );
   function change(next: Request, focus = false) {
+    pendingKey.current = undefined;
     focusPage.current = focus;
     select(undefined);
     show("loading");
@@ -135,6 +156,7 @@ export function SessionExplorer({
     scope.detail !== detail ||
     scope.facets !== facets
   ) {
+    pendingKey.current = undefined;
     bind({ search, detail, facets });
     setRequest({ ...initial, filters: initialFilters ?? {} });
     select(undefined);
@@ -153,8 +175,21 @@ export function SessionExplorer({
       ...(cursor ? { cursor } : {}),
     })
       .then((response) => {
-        if (active && response.ok)
+        if (active && response.ok) {
           setDirectories(response.value.directories ?? []);
+          const key = pendingKey.current;
+          if (key) {
+            pendingKey.current = undefined;
+            select(
+              response.value.items.find(
+                (row) =>
+                  row.provider === key.provider &&
+                  row.id === key.id &&
+                  row.revision === key.revision,
+              ),
+            );
+          }
+        }
         if (active)
           show(
             response.ok

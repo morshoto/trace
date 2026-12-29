@@ -78,6 +78,8 @@ export const ja = {
   summaryBins:
     "記録順に連続する測定値をまとめた棒グラフです。幅は経過時間を表しません。",
   summaryHistory: "実行履歴",
+  recordedShare: "記録された出力トークンの割合",
+  commandOverlap: "1 回の実行に複数のコマンドが含まれる場合があります。",
   summaryCounts:
     "同じコマンドは実行ごとに1回だけ数えます。パイプラインでは複数の名前に集計されます。終了コードが0以外の場合はプロセスの失敗のみを示します。",
   summaryMissing: "実行データがありません。",

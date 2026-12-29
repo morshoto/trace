@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useLayoutEffect,
   useCallback,
+  useMemo,
   useId,
   useState,
   useRef,
@@ -106,7 +107,12 @@ export function Shell({
   const [filters, change] = useState<StatsFilters>({});
   const [selection, select] =
     useState<SessionExplorerProps["initialFilters"]>();
+  const explorerState = useMemo<SessionExplorerProps["memory"]>(
+    () => (local ? {} : undefined),
+    [local],
+  );
   function open(next: StatsFilters & { hour?: number; directory?: string }) {
+    if (explorerState) explorerState.current = undefined;
     select({ ...next, dateMode: "activity" });
     location.hash = "explorer";
   }
@@ -135,6 +141,7 @@ export function Shell({
       <pages.explorer
         {...explorer()}
         facets={!!local}
+        memory={explorerState}
         initialFilters={selection}
       />
     ),
@@ -215,7 +222,7 @@ function Frame({
     previous.current = current;
   }, [current, m]);
   return (
-    <>
+    <div className={local ? "workspace-shell" : undefined}>
       <header className="mast">
         <div>
           <strong className="wordmark">
@@ -238,8 +245,29 @@ function Frame({
                 onClick={reviewing ? exitReview : undefined}
                 key={id}
                 href={`#${id}`}
-                aria-current={current === id ? "page" : undefined}
+                aria-current={owner === id ? "page" : undefined}
               >
+                {local && (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d={
+                        id === "overview"
+                          ? "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"
+                          : "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"
+                      }
+                    />
+                  </svg>
+                )}
                 {m[id]}
               </a>
             ))}
@@ -269,6 +297,6 @@ function Frame({
       <footer ref={picker} className="language">
         <LanguagePicker id={pickerId} />
       </footer>
-    </>
+    </div>
   );
 }

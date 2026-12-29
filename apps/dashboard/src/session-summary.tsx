@@ -124,18 +124,27 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
             )}
           </header>
           {counts?.length ? (
-            <div className={styles.ranks}>
-              {counts.slice(0, 4).map((c) => (
-                <button
-                  type="button"
-                  key={c.name}
-                  onClick={(e) => open(e, "history", c.name)}
-                >
-                  {c.name} <b>{number(c.count)}</b>
-                  {c.heuristic > 0 && <small> · {m.summaryEstimate}</small>}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className={styles.ranks}>
+                {counts.slice(0, 4).map((c) => (
+                  <button
+                    type="button"
+                    key={c.name}
+                    onClick={(e) => open(e, "history", c.name)}
+                  >
+                    <span>{c.name}</span> <b>{number(c.count)}</b>
+                    <meter
+                      aria-hidden="true"
+                      min="0"
+                      max={counts[0].count}
+                      value={c.count}
+                    />
+                    {c.heuristic > 0 && <small>{m.summaryEstimate}</small>}
+                  </button>
+                ))}
+              </div>
+              <small>{m.commandOverlap}</small>
+            </>
           ) : (
             <p>
               {!executions
