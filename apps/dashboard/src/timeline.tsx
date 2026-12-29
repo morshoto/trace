@@ -76,7 +76,7 @@ function ScopedDetail({
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [detail]);
+  }, []);
   useEffect(() => {
     let active = true;
     const { provider, id, revision } = sessionKey;

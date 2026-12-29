@@ -6,6 +6,7 @@ import {
   type Inspection,
   type EvidenceSpan,
   type Key,
+  type ReplayV3,
 } from "@trace-internal/sdk";
 import type { ReviewData } from "./review.js";
 export async function reviewSession(
@@ -33,12 +34,21 @@ export async function reviewSession(
   const log = after.value.log;
   if (!log || digest(after.value) !== result.provenance.replay)
     return { ok: false, error: "stale" } as const;
+  return { ok: true, value: { ...reviewData(log, result), overlay } } as const;
+}
+export function reviewData(
+  log: ReplayV3,
+  result: Pick<
+    Awaited<ReturnType<typeof analyzeSession>>,
+    "decisions" | "verifications"
+  >,
+): ReviewData {
+  const key = log.key;
   function cite(evidence: EvidenceSpan) {
     return { evidence, text: resolveExcerpt(log, evidence).text };
   }
   const value: ReviewData = {
     key,
-    overlay,
     items: result.decisions.map((d, i) => {
       const v = result.verifications[i];
       if (v.decision.id !== d.id) throw Error("Missing verification");
@@ -67,5 +77,5 @@ export async function reviewSession(
       };
     }),
   };
-  return { ok: true, value } as const;
+  return value;
 }

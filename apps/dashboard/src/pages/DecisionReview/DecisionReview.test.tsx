@@ -137,17 +137,15 @@ test("corrects rationale, retains original evidence and undoes exclusion by revi
 test("escape cancels the editor and a stale edit cannot replace evidence", async () => {
   const user = userEvent.setup(),
     back = vi.fn();
-  const save = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      value: {
-        ...overlay,
-        scope: "b".repeat(64),
-        revision: 1,
-        entries: [{ decisionId, text: "foreign" }],
-      },
-    });
+  const save = vi.fn().mockResolvedValue({
+    ok: true,
+    value: {
+      ...overlay,
+      scope: "b".repeat(64),
+      revision: 1,
+      entries: [{ decisionId, text: "foreign" }],
+    },
+  });
   render(<DecisionReview {...editable} save={save} back={back} />);
   const edit = await screen.findByRole("button", { name: "Edit rationale" });
   await user.click(edit);
@@ -160,4 +158,45 @@ test("escape cancels the editor and a stale edit cannot replace evidence", async
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("foreign")).toBeNull();
   expect(screen.getByRole("article", { name: "When?" })).toBeTruthy();
+});
+test("switching clients clears an old decision before loading a new scope", async () => {
+  const view = render(<DecisionReview {...props} />);
+  await screen.findByRole("article");
+  view.rerender(
+    <DecisionReview {...props} load={() => new Promise(() => {})} />,
+  );
+  expect(screen.queryByRole("article")).toBeNull();
+  expect(screen.getByText("Loading decisions…")).toBeTruthy();
+});
+test("a cross-revision response cannot appear beneath a valid key", async () => {
+  const value = decisionsExample();
+  value.items[0].responses[0].evidence.revision++;
+  render(
+    <DecisionReview {...props} load={async () => ({ ok: true, value })} />,
+  );
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("article")).toBeNull();
+});
+test("each lifecycle label remains readable with keyboard alone", async () => {
+  const value = decisionsExample("lifecycle");
+  render(
+    <DecisionReview {...props} load={async () => ({ ok: true, value })} />,
+  );
+  const user = userEvent.setup();
+  const buttons = within(
+    await screen.findByRole("list", { name: "Decisions" }),
+  ).getAllByRole("button");
+  for (const [i, label] of [
+    "Adopted",
+    "Revised",
+    "Deferred",
+    "Verification reported",
+    "Proposal",
+  ].entries()) {
+    buttons[i].focus();
+    await user.keyboard("{Enter}");
+    const detail = within(screen.getByRole("article"));
+    expect(detail.getByText(label)).toBeTruthy();
+    expect(detail.getByText("No observed result")).toBeTruthy();
+  }
 });

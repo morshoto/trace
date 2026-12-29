@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { facetFixture } from "./facet-fixture.mjs";
+
+for (const width of [360, 1280, 2326]) {
+  test(`offline hourly and directory controls match the workspace at ${width}px`, async (t) => {
+    const page = await facetFixture(t, 3, true);
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByRole("link", { name: "Overview" }).click();
+    await page.getByRole("region", { name: "Indexed activity" }).waitFor();
+    const day = "2026-11-01";
+    await page.getByLabel("Provider").selectOption("codex");
+    await page.getByLabel("From").fill(day);
+    await page.getByLabel("Through").fill(day);
+    const filters = { provider: "codex", from: day, to: day, facets: true };
+    const { workspace, recent } = await page.evaluate(
+      async (filters) => (await window.traceLocal.stats(filters)).value,
+      filters,
+    );
+    const first = page.getByRole("button", { name: /00:00 UTC, 3 executions/ });
+    const last = page.getByRole("button", { name: /23:00 UTC, 3 executions/ });
+    await first.waitFor();
+    const output = page.getByRole("region", {
+      name: "Output tokens by directory",
+    });
+    assert.match(await output.innerText(), /720 · Partial/);
+    const color = (el) => getComputedStyle(el).backgroundColor;
+    for (const [index, d] of workspace.directories.entries()) {
+      const button = output.getByRole("button").nth(index);
+      assert.ok((await button.innerText()).includes(d.label));
+      assert.ok((await button.innerText()).includes(String(d.output)));
+      assert.equal(
+        await button.locator("i").evaluate(color),
+        await first.locator("i").nth(index).evaluate(color),
+      );
+      assert.equal(
+        await button.locator("i").evaluate(color),
+        await output
+          .locator(":scope > div")
+          .first()
+          .locator("i")
+          .nth(index)
+          .evaluate(color),
+      );
+    }
+    assert.deepEqual(
+      await page.locator("main li strong").allInnerTexts(),
+      recent.map((r) => r.label),
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await last.focus();
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(
+      await first.evaluate(
+        (e) =>
+          e === document.activeElement &&
+          getComputedStyle(e).outlineStyle === "solid",
+      ),
+    );
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: /Remove.*00:00 UTC/ }).waitFor();
+    assert.equal(await page.getByLabel("From").inputValue(), day);
+    assert.equal(await page.getByLabel("Through").inputValue(), day);
+    assert.equal(await page.getByLabel("Provider").inputValue(), "codex");
+    await page.getByRole("list", { name: "Sessions" }).waitFor();
+    assert.equal(await page.locator("main li").count(), 3);
+    await page.getByRole("link", { name: "Overview" }).click();
+    await output.getByRole("button").first().click();
+    await page.getByRole("list", { name: "Sessions" }).waitFor();
+    assert.equal(
+      await page.getByLabel("Directory").inputValue(),
+      workspace.directories[0].key,
+    );
+    assert.equal(await page.locator("main li").count(), 1);
+  });
+}

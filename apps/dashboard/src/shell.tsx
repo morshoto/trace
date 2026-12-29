@@ -67,7 +67,7 @@ export function Shell({
   const [filters, change] = useState<StatsFilters>({});
   const [selection, select] =
     useState<SessionExplorerProps["initialFilters"]>();
-  function open(next: StatsFilters) {
+  function open(next: StatsFilters & { hour?: number; directory?: string }) {
     select({ ...next, dateMode: "activity" });
     location.hash = "explorer";
   }

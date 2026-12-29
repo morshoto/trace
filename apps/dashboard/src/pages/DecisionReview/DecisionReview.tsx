@@ -6,6 +6,7 @@ import type {
 } from "@trace-internal/sdk";
 import {
   sameKey,
+  scopedReview,
   type LoadReview,
   type ReviewItem,
   type SaveCorrection,
@@ -42,6 +43,12 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
   }, [pending, draft]);
   const generation = useRef(0);
   const [selection, select] = useState(0);
+  const [source, bind] = useState(() => load);
+  if (source !== load) {
+    bind(() => load);
+    set(undefined);
+    select(0);
+  }
   const title = useId(),
     panel = useId();
   useEffect(() => {
@@ -57,7 +64,7 @@ function Review({ sessionKey, load, save, back }: DecisionReviewProps) {
         if (!live) return;
         if (
           !r.ok ||
-          !sameKey(r.value.key, sessionKey) ||
+          !scopedReview(sessionKey, r.value) ||
           (r.value.overlay && !sameKey(r.value.overlay.key, sessionKey))
         )
           return set("failed");
