@@ -66,3 +66,18 @@ test("approval cannot be reused for different evidence", () => {
   assert.throws(() => project([a], draft, approval));
   assert.throws(() => Briefing.parse({ ...draft, private: true }));
 });
+
+test("private preview shows reviewed text without granting approval", async () => {
+  const { preview } = await import("./sharing.mjs");
+  const { a, draft } = setup();
+  draft.items[0].topic = "token=FAKE_EXAMPLE";
+  const proposed = preview(a, draft);
+  assert.equal(proposed.status, "draft");
+  assert.equal(proposed.items[0].topic, "[redacted]");
+  assert.throws(() => Share.parse(proposed));
+  assert.throws(() => project([a], draft, proposed));
+  assert.deepEqual(
+    project([a], draft, approve(a, draft)).items,
+    proposed.items,
+  );
+});

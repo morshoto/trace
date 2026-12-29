@@ -65,7 +65,7 @@ export const Review = z
     runs: z.array(Run),
   })
   .superRefine(({ session, decisions, corrections, runs }, ctx) => {
-    const actors = new Map(session.events.map((e) => [e.id, e.speaker]));
+    const events = new Map(session.events.map((e) => [e.id, e]));
     function unique(items, path, key = "id") {
       const ids = new Set();
       items.forEach((item, i) => {
@@ -80,7 +80,7 @@ export const Review = z
     unique(runs, ["runs"]);
     decisions.forEach((d, i) => {
       if (
-        actors.get(d.event) !==
+        events.get(d.event)?.speaker !==
         (d.state === "proposal" ? "assistant" : "developer")
       )
         problem(
@@ -88,11 +88,15 @@ export const Review = z
           ["decisions", i, "event"],
           "missing or misattributed evidence",
         );
-      if (d.proposal && actors.get(d.proposal) !== "assistant")
+      if (
+        d.proposal &&
+        (events.get(d.proposal)?.speaker !== "assistant" ||
+          events.get(d.proposal).order >= events.get(d.event)?.order)
+      )
         problem(
           ctx,
           ["decisions", i, "proposal"],
-          "missing assistant proposal",
+          "expected an earlier assistant proposal",
         );
     });
     corrections.forEach((c, i) => {
@@ -112,7 +116,7 @@ export const Review = z
         if (
           m.score === null
             ? m.event !== undefined
-            : actors.get(m.event) !== "developer"
+            : events.get(m.event)?.speaker !== "developer"
         )
           problem(
             ctx,
