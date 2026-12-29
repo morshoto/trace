@@ -133,3 +133,18 @@ export const StaleCorrection: Story = {
     await expect(await canvas.findByRole("alert")).toBeVisible();
   },
 };
+
+export const UndoExclusion: Story = {
+  args: { load: snapshot(2) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: /Undo last change|直前の変更を元に戻す/,
+      }),
+    );
+    await expect(canvas.getByText(text)).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: /Edit rationale|理由を編集/ }),
+    ).toHaveFocus();
+  },
+};
