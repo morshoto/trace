@@ -20,3 +20,4 @@ export {
 } from "./stats.js";
 export * from "./replay-v3.js";
 export { commandCounts } from "./executions.js";
+export { analyzeDecisions, readDecisions, type Decision } from "./decisions.js";
