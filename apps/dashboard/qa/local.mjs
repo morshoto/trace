@@ -80,7 +80,7 @@ test(
   "only local assets and scoped requests reach the dashboard",
   { timeout: 30000 },
   async (t) => {
-    const { cache, root } = fixture(t);
+    const { cache, root, sync } = fixture(t);
     const { openDashboard } = await import("../dist/launcher.js");
     const app = await openDashboard(cache, root, true);
     t.after(() => app.close());
@@ -119,6 +119,11 @@ test(
       ),
       false,
     );
+    sync("changed");
+    assert.deepEqual(
+      await page.evaluate((key) => window.traceLocal.detail(key), key),
+      { ok: false, error: "stale" },
+    );
     await page.close();
     await app.closed;
   },
@@ -132,6 +137,11 @@ test(
     const { startWorker } = await import("../dist/launcher.js");
     const worker = await startWorker(cache, root);
     t.after(() => worker.close());
+    const rejected = await worker.request({
+      op: "search",
+      query: { limit: 0 },
+    });
+    assert.deepEqual(rejected, { ok: false, error: "invalid" });
     const pending = worker.request({ op: "list" });
     await worker.close();
     assert.deepEqual(await pending, { ok: false, error: "stale" });
