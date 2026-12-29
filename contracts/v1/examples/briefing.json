@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "provider": "codex",
+  "session": "A",
+  "revision": 2,
+  "items": [{"decision":"d1","question":"What changes under load?"}]
+}
