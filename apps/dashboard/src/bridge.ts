@@ -1,6 +1,13 @@
 import type { EvaluationClient, RunRecord } from "./evaluation.js";
 import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
-import { commandCounts, matchReplies, readReplay } from "@trace-internal/sdk";
+import {
+  growthQuery,
+  type GrowthQuery,
+  type GrowthReport,
+  commandCounts,
+  matchReplies,
+  readReplay,
+} from "@trace-internal/sdk";
 import type {
   Key,
   Reader,
@@ -20,6 +27,7 @@ type SessionBrowser = {
   evaluation?: EvaluationClient;
   review?: LoadReview;
   save?: SaveCorrection;
+  growth?: LocalClient["growth"];
   stats?: LocalClient["stats"];
   search: SessionSearch;
   inspect: (key: Key) => Promise<Result<Replay>>;
@@ -93,6 +101,10 @@ const action = z.discriminatedUnion("type", [
 const request = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("evaluation"), key, action }),
   z.strictObject({
+    op: z.literal("growth"),
+    query: growthQuery,
+  }),
+  z.strictObject({
     op: z.literal("stats"),
     filters: query.pick({ facets: true, provider: true, from: true, to: true }),
   }),
@@ -110,6 +122,7 @@ export type LocalClient = {
   save?: SaveCorrection;
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
+  growth?: (query: GrowthQuery) => Promise<Result<GrowthReport>>;
   stats: (filters: StatsFilters) => Promise<Result<SessionStats>>;
 };
 
@@ -119,6 +132,7 @@ export interface Send {
   ): ReturnType<EvaluationClient>;
   (request: Extract<Request, { op: "correct" }>): ReturnType<SaveCorrection>;
   (request: Extract<Request, { op: "review" }>): ReturnType<LoadReview>;
+  (request: Extract<Request, { op: "growth" }>): Promise<Result<GrowthReport>>;
   (
     request: Extract<Request, { op: "stats" }>,
   ): ReturnType<LocalClient["stats"]>;
@@ -201,6 +215,10 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
         return { ok: false, error: "conflict" } as const;
       return result;
     }
+    if (q.op === "growth")
+      return browser.growth
+        ? await browser.growth(q.query)
+        : ({ ok: false, error: "invalid" } as const);
     if (q.op === "stats")
       return browser.stats
         ? await browser.stats(q.filters)
