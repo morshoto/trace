@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { LocaleProvider } from "../../locale.js";
 import { decisionsExample } from "../../../qa/decision-example.js";
@@ -238,6 +238,124 @@ test("a new workspace never receives the prior review key", async () => {
     expect(
       screen.queryByRole("heading", { name: "Decision Review" }),
     ).toBeNull();
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
+
+import { exchange } from "../../../qa/exchange-example.js";
+import type { LocalClient } from "../../bridge.js";
+test("links distinguish the question, each option and the delayed answer", async () => {
+  const open = vi.fn();
+  const user = userEvent.setup();
+  render(<DecisionReview {...props} onEvidence={open} />);
+  const detail = within(await screen.findByRole("article"));
+  for (const [name, expected] of [
+    ["Original proposal", data.items[0].proposal],
+    ["Original option 2", data.items[0].options[1]],
+    ["Original response 1", data.items[0].responses[0]],
+  ] as const) {
+    await user.click(detail.getByRole("button", { name }));
+    expect(open).toHaveBeenLastCalledWith(expected);
+  }
+});
+
+test("return to the selected decision and triggering chip from a scoped reply", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const client: LocalClient = { ...exchange(), review: props.load };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("harbor"));
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    const chip = screen.getByRole("button", { name: "Original response 1" });
+    await user.click(chip);
+    await screen.findByRole("button", { name: "Back to decision" });
+    expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
+    expect(document.activeElement?.getAttribute("data-item")).toBe("0");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(chip);
+    expect(screen.getByRole("article", { name: "Notes?" })).toBeTruthy();
+    expect(location.hash).toBe("#explorer");
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
+test("stale evidence explains the failure and restores the originating control", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const value = decisionsExample();
+    value.items[0].proposal.evidence.event = "gone";
+    const client: LocalClient = {
+      ...exchange(),
+      review: async () => ({ ok: true, value }),
+    };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("harbor"));
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    const chip = await screen.findByRole("button", {
+      name: "Original proposal",
+    });
+    await user.click(chip);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Original evidence is unavailable",
+    );
+    await user.click(screen.getByRole("button", { name: "Back to decision" }));
+    expect(document.activeElement).toBe(chip);
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
+
+test("selecting another decision cancels an outstanding citation", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const base = exchange();
+    let resume = () => {};
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    let checked = false;
+    const client: LocalClient = {
+      ...base,
+      review: props.load,
+      detail: async (key) => {
+        if (checked) await pending;
+
+        return base.detail(key);
+      },
+    };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("harbor"));
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    checked = true;
+    await user.click(
+      await screen.findByRole("button", { name: "Original proposal" }),
+    );
+    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    await act(async () => resume());
+    expect(
+      screen.queryByRole("button", { name: "Back to decision" }),
+    ).toBeNull();
+    expect(screen.getByRole("article", { name: "Notes?" })).toBeTruthy();
   } finally {
     location.hash = previous;
     scroll.mockRestore();
