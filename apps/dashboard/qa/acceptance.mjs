@@ -141,10 +141,14 @@ for (const provider of ["codex", "claude"])
         );
         for (let i = 0; i < 5; i++) {
           await buttons.nth(i).click();
+          // Only the primary Codex prompt has a recorded phase in these fixtures.
+          const phase = provider === "codex" && i === 0 ? " · Prompt" : "";
+          const heading = i + 1 + " · " + labels[i] + phase;
           assert.equal(
-            await article.locator("h3").textContent(),
-            i + 1 + " · " + labels[i],
+            await buttons.nth(i).locator("strong").textContent(),
+            heading,
           );
+          assert.equal(await article.locator("h3").textContent(), heading);
           const text = await article.innerText();
           assert.ok(
             text.includes(

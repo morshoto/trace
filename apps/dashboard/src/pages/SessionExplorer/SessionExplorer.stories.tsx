@@ -356,6 +356,12 @@ function evidence(missing: boolean): Story {
         await expect(reply).toHaveAttribute("data-item", "0");
         await expect(reply).toHaveFocus();
         await requireVisibleReply(reply);
+        const inspector = canvas.getByRole("article", {
+          name: /Selected event|選択したイベント/,
+        });
+        await expect(within(inspector).getByRole("heading")).toHaveTextContent(
+          /6 · (developer · Reply|開発者 · 回答)/i,
+        );
       }
     },
   };

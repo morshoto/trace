@@ -310,6 +310,12 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
     progress: m.logProgress,
     final: m.logFinal,
   };
+  function describeEntry(entry: LogEvent | undefined, label: string) {
+    if (!entry || !(entry.kind in phases)) return describe(label);
+    return (
+      value(entry.role) + " · " + phases[entry.kind as keyof typeof phases]
+    );
+  }
   const statuses = {
     pending: m.logPending,
     choice: m.logChoice,
@@ -637,10 +643,6 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
                         : entry?.kind === "reply"
                           ? answer?.question
                           : null;
-                    const phase =
-                      entry && entry.kind in phases
-                        ? phases[entry.kind as keyof typeof phases]
-                        : null;
                     const active = i === index && part === item;
                     return (
                       <div key={k}>
@@ -685,10 +687,7 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
                           }}
                         >
                           <strong>
-                            {i + 1} ·{" "}
-                            {phase && entry
-                              ? value(entry.role) + " · " + phase
-                              : describe(row.label)}
+                            {i + 1} · {describeEntry(entry, row.label)}
                           </strong>
                           <span>{row.stamp ?? m.unknownDate}</span>
                           {!collapsed && (
@@ -783,7 +782,7 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       </div>
       <article aria-label={m.selectedEvent}>
         <h3>
-          {index + 1} · {describe(current.label)}
+          {index + 1} · {describeEntry(selected, current.label)}
         </h3>
         <p>
           {current.stamp ?? m.unknownDate} · {event.id}
