@@ -1,3 +1,4 @@
+export { renderHtml } from "./html.js";
 export * from "./share.js";
 export * from "./growth.js";
 export const project = "Trace";
@@ -49,3 +50,4 @@ export {
 } from "./briefing.js";
 export * from "./private-drafts.js";
 export * from "./share-gate.js";
+export { renderMarkdown, renderMermaid } from "./text-writers.js";
