@@ -183,3 +183,5 @@ export const ToolResult: Story = {
     );
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };

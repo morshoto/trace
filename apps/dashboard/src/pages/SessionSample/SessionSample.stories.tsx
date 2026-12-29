@@ -63,3 +63,5 @@ export const ChangeScenario: Story = {
     ).toBeVisible();
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };

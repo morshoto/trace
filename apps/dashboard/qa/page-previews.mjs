@@ -77,7 +77,8 @@ async function preview({ route, page: name }, id, width, theme) {
         !!getComputedStyle(main).getPropertyValue("--ink").trim()
       );
     });
-    await pageProof(page);
+    const language = id.endsWith("--japanese") ? "ja" : "en";
+    if ((await pageProof(page)).language !== language) throw Error();
     if (!valid || failed || !(await page.evaluate(hasPageBody, route)))
       throw Error();
     checks++;

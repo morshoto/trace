@@ -222,3 +222,5 @@ export const RecentReplay: Story = {
     );
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };

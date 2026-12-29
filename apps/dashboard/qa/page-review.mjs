@@ -22,6 +22,7 @@ export async function pageProof(page) {
     const box = main.getBoundingClientRect();
     const style = getComputedStyle(heading);
     return {
+      language: document.documentElement.lang,
       heading: heading.innerText,
       frameWidth: box.width,
       left: box.left,

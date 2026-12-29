@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runBrowser } from "./browser.mjs";
+import { fixture } from "./overview-fixture.mjs";
+
+test("keyboard reaches Language and the saved choice beats platform variants", async () => {
+  await runBrowser(360, "light", async (page) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "languages", { value: ["fr", "ja-JP"] }),
+    );
+    await page.reload();
+    await page.getByRole("heading", { name: "概要", exact: true }).waitFor();
+    const picker = page.getByLabel("言語");
+    await page.locator(".theme select").focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    assert.ok(await picker.evaluate((el) => el === document.activeElement));
+    await picker.selectOption("en");
+    await page.reload();
+    await page
+      .getByRole("heading", { name: "Overview", exact: true })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.lang),
+      "en",
+    );
+    assert.equal(await page.title(), "Overview · Trace");
+    await page.evaluate(() =>
+      localStorage.setItem("trace.locale", "untrusted"),
+    );
+    await page.reload();
+    await page.getByLabel("言語").waitFor();
+  });
+});
+test("offline switch preserves filters, event identity, focus and a pending jump", async (t) => {
+  const { page } = await fixture(t);
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  await page.getByLabel("Provider").selectOption("codex");
+  await page.getByLabel("Keyword").fill("codex");
+  await page.getByRole("button", { name: /codex-normal/ }).click();
+  await page.locator("[data-event]").last().click();
+  await page.getByLabel("Event number").fill("2");
+  const selected = page.locator("[data-event][aria-pressed=true]");
+  const id = await selected.getAttribute("data-event");
+  const text = await page.locator(".event-content").innerText();
+  await page.getByLabel("Language").selectOption("ja");
+  assert.equal(await selected.getAttribute("data-event"), id);
+  assert.equal(await page.locator(".event-content").innerText(), text);
+  assert.equal(await page.getByLabel("イベント番号").inputValue(), "2");
+  await page.getByRole("button", { name: "セッションに戻る" }).click();
+  await page.getByRole("button", { name: /codex-normal/ }).waitFor();
+  assert.equal(await page.getByLabel("キーワード").inputValue(), "codex");
+  assert.equal(await page.getByLabel("プロバイダー").inputValue(), "codex");
+  assert.ok(
+    await page
+      .locator("main li button")
+      .first()
+      .evaluate((el) => el === document.activeElement),
+  );
+});
+test("expanded controls and mixed-language input fit without executing markup", async () => {
+  await runBrowser(360, "dark", async (page) => {
+    await page.locator('main a[href="#explorer"]').click();
+    const input = page.getByRole("searchbox");
+    const text = "日本語 <img src=x onerror=alert(1)> English";
+    await input.fill(text);
+    await page.getByText("No matching sessions.").waitFor();
+    await page.getByLabel("Language").selectOption("ja");
+    assert.equal(await input.inputValue(), text);
+    assert.equal(await page.locator("main img").count(), 0);
+    await page.getByText("該当するセッションはありません。").waitFor();
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll("label,button,nav a,h1")) {
+        for (const n of el.childNodes)
+          if (n.nodeType === Node.TEXT_NODE && n.textContent.trim())
+            n.textContent = "［" + n.textContent.repeat(3) + "］";
+      }
+    });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  });
+});

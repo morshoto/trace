@@ -35,3 +35,5 @@ export const LongLabel: Story = {
     label: "概要に戻って、セッションの一覧からもう一度確認したい会話を選択する",
   },
 };
+
+export const Japanese: Story = { globals: { locale: "ja" } };
