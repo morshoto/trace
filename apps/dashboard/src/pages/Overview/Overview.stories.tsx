@@ -385,7 +385,10 @@ function recentConversation(mode: Parameters<typeof exchange>[0]): Story {
       }
       if (mode === "partialGoal") {
         await expect(
-          canvas.getByText(document.documentElement.lang === "ja" ? "一部のみ" : "Partial", { selector: "button span" }),
+          canvas.getByText(
+            document.documentElement.lang === "ja" ? "一部のみ" : "Partial",
+            { selector: "button span" },
+          ),
         ).toBeVisible();
         await expect(
           canvas.getAllByRole("option", { name: /Goal Prompt|目標プロンプト/ }),
