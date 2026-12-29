@@ -1,0 +1,101 @@
+.timeline h2 {
+  margin-top: 1.25rem;
+}
+.timeline h3 {
+  margin: 0.75rem 0;
+}
+.timeline .jump,
+.timeline form,
+.timeline label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.timeline .jump {
+  justify-content: space-between;
+  margin: 1rem 0;
+}
+.timeline input {
+  font: inherit;
+  width: 6rem;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--border);
+  border-radius: 0.6rem;
+}
+.timeline .viewport {
+  max-height: min(48vh, 480px);
+  overflow: auto;
+  border: var(--border);
+  background: var(--surface);
+  border-radius: 0.75rem;
+  overscroll-behavior: contain;
+}
+.timeline ol {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.timeline li {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.timeline li button {
+  height: 100%;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  display: grid;
+  align-content: center;
+  text-align: left;
+  border: none;
+  border-bottom: var(--border);
+  border-radius: 0;
+}
+.timeline li button:focus-visible {
+  outline-offset: -3px;
+}
+.timeline li button:hover,
+.timeline li button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.timeline li button[aria-pressed="true"] {
+  box-shadow: inset 4px 0 var(--accent);
+}
+.timeline strong,
+.timeline article h3 {
+  color: var(--accent);
+  text-transform: capitalize;
+}
+.timeline li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline li span:first-of-type,
+.timeline p {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.timeline article {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: var(--border);
+  background: var(--surface);
+  border-radius: 0.75rem;
+}
+.timeline article h3 {
+  margin-top: 0;
+}
+.timeline .event-content {
+  white-space: pre-wrap;
+  margin-top: 1rem;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.timeline article button {
+  margin: 0.75rem 0.5rem 0 0;
+}

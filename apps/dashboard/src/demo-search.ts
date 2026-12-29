@@ -39,3 +39,47 @@ export const demoSearch: SessionSearch = async ({
     },
   };
 };
+
+import type { Detail } from "./timeline.js";
+export const demoDetail: Detail = async (key) => {
+  const sample = demo.find(
+    (row) =>
+      row.key.provider === key.provider &&
+      row.key.id === key.id &&
+      row.key.revision === key.revision,
+  );
+  if (!sample) return { ok: false, error: "missing" };
+  const events = sample.events.map(({ time }, i) => ({
+    id: `event-${i + 1}`,
+    time,
+  }));
+  return {
+    ok: true,
+    value: {
+      session: {
+        ...key,
+        version: 1,
+        providerVersion: null,
+        events: events.map(({ id }, order) => ({
+          id,
+          order,
+          source: { line: order + 1, segment: 1 },
+          kind: "message",
+          speaker: order % 2 ? "assistant" : "developer",
+          text:
+            order % 2
+              ? "We can compare both outcomes."
+              : "Check whether a second write creates a duplicate.",
+        })),
+      },
+      activity: {
+        ...key,
+        version: 2,
+        events,
+        startedAt: events[0].time,
+        lastActivity:
+          events.filter((e) => e.time !== null).at(-1)?.time ?? null,
+      },
+    },
+  };
+};

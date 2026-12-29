@@ -1,10 +1,17 @@
+import { SessionDetail, type Detail } from "./timeline.js";
 import type {
   SessionQuery,
   SessionSearch,
   SessionPage,
   SessionRow,
 } from "@trace-internal/sdk";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import "./explorer.css";
 
 type Filters = Omit<SessionQuery, "cursor" | "limit">;
@@ -17,13 +24,33 @@ function date(time: number | null) {
     : new Date(time).toISOString().slice(0, 10);
 }
 
-export function Explorer({ search }: { search: SessionSearch }) {
+export function Explorer({
+  search,
+  detail,
+}: {
+  search: SessionSearch;
+  detail?: Detail;
+}) {
   const [request, setRequest] = useState(initial);
   const { filters, pages } = request;
   const [result, show] = useState<SessionPage | "loading" | "failed" | "stale">(
     "loading",
   );
   const [selected, select] = useState<SessionRow>();
+  const [opened, open] = useState(false);
+  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
+  const close = useCallback(() => open(false), []);
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!opened && restore.current) {
+      const { index, top } = restore.current;
+      section.current
+        ?.querySelectorAll<HTMLButtonElement>("li button")
+        [index]?.focus({ preventScroll: true });
+      window.scrollTo(0, top);
+      restore.current = undefined;
+    }
+  }, [opened]);
   const first = useRef<HTMLButtonElement>(null);
   const focusPage = useRef(false);
   const invalid = Boolean(
@@ -70,8 +97,12 @@ export function Explorer({ search }: { search: SessionSearch }) {
     }
   }, [result]);
 
+  if (opened && selected && detail)
+    return (
+      <SessionDetail sessionKey={selected} detail={detail} close={close} />
+    );
   return (
-    <section className="explorer" aria-label="Search sessions">
+    <section ref={section} className="explorer" aria-label="Search sessions">
       <div className="filters">
         <label>
           Keyword
@@ -173,7 +204,13 @@ export function Explorer({ search }: { search: SessionSearch }) {
                       ref={i === 0 ? first : undefined}
                       type="button"
                       aria-pressed={selected === row}
-                      onClick={() => select(row)}
+                      onClick={() => {
+                        select(row);
+                        if (detail) {
+                          restore.current = { index: i, top: window.scrollY };
+                          open(true);
+                        }
+                      }}
                     >
                       <strong>{row.id}</strong>
                       <span>{names[row.provider]}</span>
