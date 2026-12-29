@@ -76,6 +76,7 @@ export function evaluationFixture(mode: "ready" | "failed" | "pending") {
           finish = r;
         });
       if (mode === "failed") return { ok: false, error: "failed" };
+return {ok:true,value:{...view,resultId:previous.id}}
     }
     if (action.type === "progress")
       return { ok: true, value: { ...view, stage: "running" } };

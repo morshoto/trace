@@ -160,8 +160,9 @@ export function evaluationWorker(
         return action.type === "open"
           ? { ok: true, value: empty }
           : { ok: false, error: "denied" };
+      let resultId:string|undefined
       if (action.type === "run" && pending) {
-        await runEvaluation(cache, root, key, {
+        const result=await runEvaluation(cache, root, key, {
           evaluator,
           profileFile: action.slot === "team" ? profileFile : undefined,
           expected: action.expected,
@@ -170,8 +171,10 @@ export function evaluationWorker(
             pending.stage = stage;
           },
         });
+        resultId=result.id
       }
       const view = await read(key, log);
+      if(resultId)view.resultId=resultId
       if (action.type === "weights") {
         const row = view.reports.find((r) => r.id === action.id);
         if (!row?.scores || !row.evidenceAvailable)
