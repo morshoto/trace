@@ -4,6 +4,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { NotFound } from "./pages/NotFound/index.js";
 import "./shell.css";
 
 export function route(hash: string) {
@@ -35,6 +36,36 @@ export function Shell({
   explorer?: ReactNode;
 }) {
   const current = useSyncExternalStore(subscribe, () => route(location.hash));
+  return (
+    <PageFrame current={current} settings={settings} local={local}>
+      {current === "missing" ? (
+        <NotFound />
+      ) : current === "explorer" ? (
+        explorer
+      ) : current === "session" ? (
+        local ? (
+          <a href="#explorer">Session Explorer</a>
+        ) : (
+          (session ?? <p>No sample selected.</p>)
+        )
+      ) : (
+        (overview ?? <a href="#session">Open session sample</a>)
+      )}
+    </PageFrame>
+  );
+}
+
+export function PageFrame({
+  current,
+  settings,
+  local,
+  children,
+}: {
+  current: keyof typeof titles;
+  settings?: ReactNode;
+  local?: boolean;
+  children: ReactNode;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(current);
   useLayoutEffect(() => {
@@ -83,19 +114,7 @@ export function Shell({
         <h1 ref={heading} tabIndex={-1}>
           {titles[current]}
         </h1>
-        {current === "missing" ? (
-          <a href="#overview">Return to overview</a>
-        ) : current === "explorer" ? (
-          explorer
-        ) : current === "session" ? (
-          local ? (
-            <a href="#explorer">Session Explorer</a>
-          ) : (
-            (session ?? <p>No sample selected.</p>)
-          )
-        ) : (
-          (overview ?? <a href="#session">Open session sample</a>)
-        )}
+        {children}
       </main>
     </>
   );
