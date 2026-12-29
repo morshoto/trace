@@ -6,3 +6,9 @@ export { claudeReader } from "./claude.js";
 export { localIndex } from "./local.js";
 export { syncSessions } from "./sync.js";
 export type { SessionQuery, SessionPage, SessionSearch } from "./search.js";
+export {
+  createSessionBrowser,
+  readIndexedSessions,
+  validQuery,
+  type Inspection,
+} from "./browser.js";

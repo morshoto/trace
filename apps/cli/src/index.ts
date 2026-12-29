@@ -1,10 +1,11 @@
+import { query, printRows } from "./query.js";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { localIndex, syncSessions } from "@trace-internal/sdk";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions\n  sync, sessions: --root DIR --cache DIR [--json]";
+  "Usage: trace-mentor help | version | sync | sessions | inspect\n  sync, sessions, inspect: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect: --provider codex|claude --id ID --revision N";
 
 function sync(cache: string, root: string, json: boolean) {
   const { count, warnings } = syncSessions(cache, root, (code) =>
@@ -18,7 +19,7 @@ function sync(cache: string, root: string, json: boolean) {
   return warnings ? 3 : 0;
 }
 
-function main(args: string[]): number {
+async function main(args: string[]): Promise<number> {
   const [command = "help", ...rest] = args;
   if (!rest.length) {
     if (["help", "--help", "-h"].includes(command)) {
@@ -30,13 +31,23 @@ function main(args: string[]): number {
       return 0;
     }
   }
+  let options: Record<string, string | boolean | undefined>;
   let root: string, cache: string, json: boolean;
   try {
-    if (command !== "sync" && command !== "sessions") throw Error();
+    if (command !== "sync" && command !== "sessions" && command !== "inspect")
+      throw Error();
     const { values, tokens } = parseArgs({
       args: rest,
       tokens: true,
       options: {
+        provider: { type: "string" },
+        keyword: { type: "string" },
+        from: { type: "string" },
+        to: { type: "string" },
+        cursor: { type: "string" },
+        limit: { type: "string" },
+        id: { type: "string" },
+        revision: { type: "string" },
         root: { type: "string" },
         cache: { type: "string" },
         json: { type: "boolean" },
@@ -51,19 +62,23 @@ function main(args: string[]): number {
     root = values.root;
     cache = values.cache;
     json = !!values.json;
+    const { root: _root, cache: _cache, json: _json, ...restOptions } = values;
+    options = restOptions;
+    if (command === "sync" && Object.keys(options).length) throw Error();
   } catch {
     console.error(usage);
     return 2;
   }
   try {
     if (command === "sync") return sync(cache, root, json);
+    if (command === "inspect" || Object.keys(options).length) {
+      const code = await query(command, cache, root, json, options);
+      if (code === 2) console.error(usage);
+      return code;
+    }
     const rows = localIndex(cache, root).list();
     if (json) console.log(JSON.stringify(rows));
-    else {
-      console.log("PROVIDER\tSESSION\tREVISION\tEVENTS");
-      for (const row of rows)
-        console.log([row.provider, row.id, row.revision, row.count].join("\t"));
-    }
+    else printRows(rows);
     return 0;
   } catch {
     console.error("Local index failed. Check inputs or use a separate cache.");
@@ -71,4 +86,4 @@ function main(args: string[]): number {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
