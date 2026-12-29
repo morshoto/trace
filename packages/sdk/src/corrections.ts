@@ -53,7 +53,7 @@ function view(
     } else
       stack.push(
         e.op === "exclude"
-          ? { decisionId, excluded: true }
+          ? { ...stack.at(-1), decisionId, excluded: true }
           : { decisionId, text: e.text },
       );
     stacks.set(decisionId, stack);
