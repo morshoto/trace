@@ -209,3 +209,21 @@ Native date inputs use browser conventions. Filters retain ISO dates.
    `node qa/page-review.mjs --indexed` and `node qa/replay-review.mjs`
    with and without `--japanese`. Inspect each app and Storybook pair in
    both themes at all three widths. These commands never approve images.
+
+### Hourly activity and output by directory
+
+Open Overview in the local dashboard. Its date and provider filters apply to the
+daily chart, hourly shell executions, output tokens and recent sessions. Hours
+combine the same UTC hour across the selected dates. Only hours with recorded
+executions have bars. Select a bar to open matching sessions or expand Directory
+breakdown to read the exact counts. Directory buttons open the same range in
+Explorer. Zero means measured zero, Unknown means no observation, and Partial
+marks an incomplete total. Output tokens and overall token usage are distinct
+measures. Recent entries retain SDK order and open their exact revision.
+
+Run `sh tests/browser-suite.sh directory-activity 3` from the repository root
+after building. The synthetic worker checks midnight and 23:00 UTC, matching
+directory colors, named values and keyboard drill-down at 360, 1280 and 2326
+CSS pixels. Compare the local #overview with Pages/Overview/DirectoryActivity,
+ManyDirectories and Indexed in both themes and locales via the indexed page
+review commands above. Review candidates manually. No baseline is updated.

@@ -76,6 +76,10 @@ async function review() {
         state: "directory-preview",
         page: await facetFixture(scope),
       });
+      workspaces.push({
+        state: "directory-activity",
+        page: await facetFixture(scope, 3, true),
+      });
       for (const state of ["indexed", "multi-month", "indexed-empty"]) {
         const { page } = await fixture(
           scope,
@@ -257,6 +261,7 @@ async function review() {
           ...(indexed
             ? [
                 ["pages-overview--japanese-recent", "main li strong"],
+                ["pages-overview--many-directories", "main li strong"],
                 [
                   "pages-sessionexplorer--incoming-hour",
                   "main aside blockquote",
