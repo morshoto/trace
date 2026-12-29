@@ -387,3 +387,69 @@ test("replacing the active client drops a dialog even with the same revision key
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText(/example-b/)).toBeNull();
 });
+
+import { exchange, harbor } from "../../../qa/exchange-example.js";
+test("distinguish goals and choices, preserving delayed replies and repeated options", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange()} />);
+  await user.click(await screen.findByText("harbor"));
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(list.textContent).toContain("Goal");
+  expect(list.textContent).toContain("Plan a visit");
+  expect(list.textContent).toContain("Ambiguous");
+  expect(list.textContent).toContain("Awaiting reply");
+  expect(list.textContent).toContain("Free text");
+  expect(list.querySelectorAll("[data-chosen=true]")).toHaveLength(1);
+  expect(list.querySelector("[data-chosen=true]")?.textContent).toContain(
+    "Later",
+  );
+  expect(list.textContent?.indexOf("Checking")).toBeLessThan(
+    list.textContent?.indexOf("午後") ?? 0,
+  );
+  await user.click(
+    within(list).getAllByRole("button", { name: "Original question" })[0],
+  );
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line5");
+  expect(document.activeElement?.getAttribute("data-item")).toBe("2");
+});
+test("a scoped jump expands progress and reveals the exact long item inertly", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const onTarget = vi.fn();
+  const client = exchange("long");
+  const target = {
+    ...harbor,
+    version: 3 as const,
+    event: "line508",
+    item: 0,
+    agent: null,
+    start: 0,
+    end: 4,
+    option: null,
+  };
+  const app = render(
+    <SessionDetail
+      sessionKey={harbor}
+      close={() => {}}
+      detail={client.detail}
+      target={target}
+      onTarget={onTarget}
+    />,
+  );
+  await screen.findByRole("list", { name: "Event timeline" });
+  expect(onTarget).toHaveBeenCalledWith(true);
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
+  expect(document.activeElement?.textContent).toContain("確認".repeat(1));
+  expect(document.querySelector("main img, .timeline img")).toBeNull();
+  expect(document.querySelectorAll("[data-event]").length).toBeLessThan(16);
+  app.rerender(
+    <SessionDetail
+      sessionKey={harbor}
+      close={() => {}}
+      detail={client.detail}
+      target={{ ...target, revision: 3 }}
+      onTarget={onTarget}
+    />,
+  );
+  expect(onTarget).toHaveBeenLastCalledWith(false);
+});

@@ -289,3 +289,25 @@ export const SessionSummary = summary("project");
 export const ModelChanges = summary("mixed");
 export const LongModel = summary("long");
 export const MissingSummary = summary("missing");
+
+import { exchange } from "../../../qa/exchange-example.js";
+function conversation(mode: Parameters<typeof exchange>[0]): Story {
+  const client = exchange(mode);
+  return {
+    parameters: { local: true },
+    render: () => <SessionExplorer facets {...client} />,
+    play: async ({ canvas }) => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: /harbor/ }),
+      );
+      await expect(
+        await canvas.findByRole("list", {
+          name: /Event timeline|イベントのタイムライン|イベント一覧/,
+        }),
+      ).toBeVisible();
+    },
+  };
+}
+export const Confirmations = conversation("normal");
+export const LongProgress = conversation("long");
+export const MissingStart = conversation("missing");
