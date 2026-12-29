@@ -1,3 +1,4 @@
+export * from "./share.js";
 export * from "./growth.js";
 export const project = "Trace";
 export * from "./ports.js";
@@ -40,5 +41,10 @@ export * from "./profile.js";
 export { loadProfile, ProfileError } from "./load-profile.js";
 export * from "./evaluate.js";
 export * from "./attempts.js";
-export * from "./briefing.js";
+export {
+  createBriefing,
+  briefingSelectionSchema,
+  type BriefingSelection,
+  type PrivateBriefing,
+} from "./briefing.js";
 export * from "./private-drafts.js";
