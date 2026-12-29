@@ -1,0 +1,15 @@
+{"type": "session_meta", "payload": {"id": "ledger", "cli_version": "synthetic-1", "revision": 1}}
+{"type": "response_item", "timestamp": 10, "payload": {"type": "function_call", "name": "exec_command", "call_id": "a", "arguments": "{\"cmd\": \"git status | rg 'hello | pnpm' && git diff -- KEY_CANARY\"}"}}
+{"type": "response_item", "timestamp": 11, "payload": {"type": "function_call_output", "call_id": "a", "output": "OUTPUT_CANARY"}}
+{"type": "event_msg", "timestamp": 15, "payload": {"type": "exec_command_end", "call_id": "a", "command": ["/bin/zsh", "-lc", "git status | rg 'hello | pnpm' && git diff -- KEY_CANARY"], "exit_code": 1, "duration": {"secs": 1, "nanos": 125000000}}}
+{"type": "event_msg", "timestamp": 15, "payload": {"type": "exec_command_end", "call_id": "a", "command": ["/bin/zsh", "-lc", "git status | rg 'hello | pnpm' && git diff -- KEY_CANARY"], "exit_code": 1, "duration": {"secs": 1, "nanos": 125000000}}}
+{"type": "response_item", "timestamp": 20, "payload": {"type": "function_call", "name": "mcp__example__secret", "call_id": "b", "arguments": "{\"cmd\": \"SECRET_ARG\"}"}}
+{"type": "response_item", "timestamp": 21, "payload": {"type": "function_call_output", "call_id": "b", "output": "OUTPUT_CANARY"}}
+{"type": "response_item", "timestamp": 30, "payload": {"type": "function_call", "name": "functions.exec", "call_id": "c", "arguments": "{\"cmd\": \"git\"}"}}
+{"type": "response_item", "timestamp": 31, "payload": {"type": "function_call_output", "call_id": "c", "output": "OUTPUT_CANARY"}}
+{"type": "response_item", "timestamp": 40, "payload": {"type": "function_call", "name": "exec_command", "call_id": "d", "arguments": "{\"cmd\": \"cat /private/invented/.agents/skills/{alpha,beta}/SKILL.md && cat /private/invented/skills/*/SKILL.md\"}"}}
+{"type": "response_item", "timestamp": 41, "payload": {"type": "function_call_output", "call_id": "d", "output": "OUTPUT_CANARY"}}
+{"type": "event_msg", "timestamp": 45, "payload": {"type": "exec_command_end", "call_id": "d", "exit_code": 2}}
+{"type": "response_item", "timestamp": 50, "payload": {"type": "function_call", "name": "exec_command", "call_id": "e", "arguments": "{\"cmd\": \"UNKNOWN_CANARY --value git\"}"}}
+{"type": "response_item", "timestamp": 51, "payload": {"type": "function_call_output", "call_id": "e", "output": "OUTPUT_CANARY"}}
+{"type": "response_item", "timestamp": 60, "payload": {"type": "function_call", "name": "exec_command", "call_id": "f", "arguments": "{\"cmd\":\"pnpm test\"}"}}
