@@ -321,6 +321,9 @@ test("ranked commands open a scoped ledger and Escape restores the trigger", asy
   await user.click(await screen.findByText("調査"));
   const trigger = await screen.findByRole("button", { name: /^rg 1/ });
   expect(trigger.querySelector("meter")?.value).toBe(1);
+  expect(trigger.querySelector("meter")?.max).toBe(2);
+  const top = screen.getByRole("button", { name: /^git 2/ });
+  expect(top.querySelector("meter")?.value).toBe(2);
   expect(
     screen.getByText(/execution can include several commands/i),
   ).toBeTruthy();
