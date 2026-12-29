@@ -14,19 +14,28 @@ const base = {
     block: z.int().nonnegative().optional(),
   }),
 };
-export const Message = z.strictObject({
-  ...base,
-  kind: z.literal("message"),
-  speaker: z.enum(["developer", "assistant", "context", "unknown"]),
-  text: z.string().min(1),
-  model: z.string().optional(),
-  usage: z
-    .strictObject({
-      tokens: z.int().nonnegative(),
-      scope: z.enum(["message", "cumulative"]),
-    })
-    .optional(),
-});
+export const Message = z
+  .strictObject({
+    ...base,
+    kind: z.literal("message"),
+    speaker: z.enum(["developer", "assistant", "context", "unknown"]),
+    text: z.string().min(1),
+    model: z.string().optional(),
+    usage: z
+      .strictObject({
+        tokens: z.int().nonnegative(),
+        scope: z.enum(["message", "cumulative"]),
+      })
+      .optional(),
+  })
+  .superRefine(({ source, speaker }, ctx) => {
+    if (source.agent && speaker === "developer")
+      problem(
+        ctx,
+        ["speaker"],
+        "child messages cannot supply developer evidence",
+      );
+  });
 export const ToolEvent = z.strictObject({
   ...base,
   kind: z.literal("tool"),
@@ -53,7 +62,8 @@ export const Session = z
     events: z.array(Event),
   })
   .superRefine(({ events }, ctx) => {
-    const seen = new Set();
+    const seen = new Set(),
+      sources = new Set();
     events.forEach((event, i) => {
       if (event.order !== i)
         problem(
@@ -69,6 +79,15 @@ export const Session = z
         );
       if (seen.has(event.id))
         problem(ctx, ["events", i, "id"], "duplicate event");
+      const { agent, providerId, segment, line, block } = event.source;
+      const sourceKey = JSON.stringify([
+        agent,
+        providerId ?? [segment, line],
+        block ?? 0,
+      ]);
+      if (sources.has(sourceKey))
+        problem(ctx, ["events", i, "source"], "duplicate source identity");
+      sources.add(sourceKey);
       seen.add(event.id);
     });
   });
