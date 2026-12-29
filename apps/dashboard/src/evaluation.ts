@@ -22,6 +22,7 @@ export type EvaluationView = {
   key: Key;
   choices: Choice[];
   reports: RunRecord[];
+  resultId?:string;
   teamError?: boolean;
   redraw?: SkillReport;
   stage?: Stage;
