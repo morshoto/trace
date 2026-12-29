@@ -1,4 +1,6 @@
 import type { EvaluationClient, RunRecord } from "./evaluation.js";
+import { briefingSelectionSchema } from "@trace-internal/sdk";
+import { scopedBriefing, type LoadBriefing } from "./briefing.js";
 import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
 import { commandCounts, matchReplies, readReplay } from "@trace-internal/sdk";
 import type {
@@ -19,6 +21,7 @@ type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
 type SessionBrowser = {
   evaluation?: EvaluationClient;
   review?: LoadReview;
+  briefing?: LoadBriefing;
   save?: SaveCorrection;
   stats?: LocalClient["stats"];
   search: SessionSearch;
@@ -97,6 +100,11 @@ const request = z.discriminatedUnion("op", [
     filters: query.pick({ facets: true, provider: true, from: true, to: true }),
   }),
   z.strictObject({ op: z.literal("review"), key }),
+  z.strictObject({
+    op: z.literal("briefing"),
+    key,
+    selection: briefingSelectionSchema.optional(),
+  }),
   z.strictObject({ op: z.literal("correct"), key, edit }),
   z.strictObject({ op: z.literal("list"), cursor }),
   z.strictObject({ op: z.literal("detail"), key }),
@@ -107,6 +115,7 @@ export type LocalClient = {
   evaluation?: EvaluationClient;
   skills?: import("./skills.js").LoadSkills;
   review?: LoadReview;
+  briefing?: LoadBriefing;
   save?: SaveCorrection;
   search: SessionSearch;
   detail: SessionBrowser["inspect"];
@@ -117,6 +126,7 @@ export interface Send {
   (
     request: Extract<Request, { op: "evaluation" }>,
   ): ReturnType<EvaluationClient>;
+  (request: Extract<Request, { op: "briefing" }>): ReturnType<LoadBriefing>;
   (request: Extract<Request, { op: "correct" }>): ReturnType<SaveCorrection>;
   (request: Extract<Request, { op: "review" }>): ReturnType<LoadReview>;
   (
@@ -175,6 +185,13 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
           result.value.reports.some((r) => !scopedAttempt(q.key, r)) ||
           (result.value.redraw && !sameKey(q.key, result.value.redraw.key)))
       )
+        return { ok: false, error: "conflict" } as const;
+      return result;
+    }
+    if (q.op === "briefing") {
+      if (!browser.briefing) return { ok: false, error: "invalid" } as const;
+      const result = await browser.briefing(q.key, q.selection);
+      if (result.ok && !scopedBriefing(q.key, q.selection, result.value))
         return { ok: false, error: "conflict" } as const;
       return result;
     }

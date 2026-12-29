@@ -55,7 +55,7 @@ test("the private briefing bridge rejects rebound, injected or reordered topics"
     { scope: "0".repeat(64) },
     { correctionRevision: 0 },
     { items: [] },
-    { items: draft.items.toReversed() },
+    { items: [...draft.items].reverse() },
     {
       items: draft.items.map((item) => ({
         ...item,
