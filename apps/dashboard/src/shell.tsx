@@ -42,16 +42,21 @@ export function Shell({
 }) {
   const routeKey = useSyncExternalStore(subscribe, () => route(location.hash));
   const current = local && routeKey === "session" ? "missing" : routeKey;
-  const [review, showReview] = useState<{ key: Key; owner: Route }>();
+  const [review, showReview] = useState<{
+    key: Key;
+    owner: Route;
+    client: LocalClient;
+  }>();
   const restore = useRef<{ trigger: HTMLElement; top: number } | null>(null);
-  const reviewing = review?.owner === current;
+  const reviewing = review?.owner === current && review.client === local;
   function openReview(key: Key) {
+    if (!local?.review) return;
     if (document.activeElement instanceof HTMLElement)
       restore.current = {
         trigger: document.activeElement,
         top: window.scrollY,
       };
-    showReview({ key, owner: current });
+    showReview({ key, owner: current, client: local });
   }
   useLayoutEffect(() => {
     if (reviewing) window.scrollTo(0, 0);
