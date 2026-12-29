@@ -32,6 +32,7 @@ export function verifyDecision(
 ) {
   const { key, events, executions } = readReplay(decision.proposal, input);
   const anchors = new Map(events.map((e) => [e.event, e]));
+  const items = new Map(events.map((e) => [`${e.event}:${e.item}`, e]));
   const results = new Map(executions?.map((e) => [e.id, e]));
   const order = (id: string) => anchors.get(id)?.order ?? -1;
   function cite(evidence: EvidenceSpan) {
@@ -46,7 +47,8 @@ export function verifyDecision(
   }
   const proposal = cite(decision.proposal);
   requireEvidence(
-    proposal.role === "assistant" && /^[a-zA-Z0-9_-]+$/.test(decision.id),
+    proposal.role === "assistant" &&
+      decision.id === `d_${proposal.evidence.event}_${proposal.evidence.item}`,
   );
   const checks = links.checks.map((check) => {
     const suggestion = cite(check.suggestion);
@@ -58,7 +60,8 @@ export function verifyDecision(
         requireEvidence(
           order(evidence.event) > start &&
             evidence.option === null &&
-            anchors.get(evidence.event)?.kind !== "question" &&
+            items.get(`${evidence.event}:${evidence.item}`)?.kind !==
+              "question" &&
             ["passed", "failed", "inconclusive"].includes(outcome),
         );
         return { ...source, outcome };
