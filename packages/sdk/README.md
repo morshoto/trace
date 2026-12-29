@@ -14,3 +14,10 @@ ID wins. Equal revisions must agree on metadata even if superseded. Reject
 conflicting event content in the reader or caller before dropping detail.
 Order by provider then ID in code unit order. A failed replacement preserves
 the previous snapshot. memoryIndex is an isolated process-local double.
+
+A local index v2 snapshot stores a SHA-256 digest of the canonical input
+directory. This identifies a path, not the contents or ownership of a
+directory. Use a separate cache for each root. Reads reject legacy or
+damaged snapshots. Explicit replace rebuilds unbound or unreadable JSON
+from validated rows. A different binding blocks replacement as well as
+listing. No cache directory is automatically removed.
