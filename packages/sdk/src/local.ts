@@ -38,13 +38,42 @@ function sanitized<T>(operation: () => T): T {
     throw new Error("index unavailable");
   }
 }
+export type Checkpoint = {
+  fingerprint: string;
+  offset: number;
+  digest: string;
+  row: SessionRow;
+  partial: boolean;
+};
+type Local = SessionIndex & {
+  checkpoints(): Checkpoint[];
+  publish(files: Checkpoint[]): void;
+};
+function normalized(files: Checkpoint[]) {
+  return files.map(({ fingerprint, offset, digest, row, partial }) => {
+    if (
+      ![fingerprint, digest].every(
+        (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
+      ) ||
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      typeof partial !== "boolean"
+    )
+      throw new IndexError("invalid cache");
+    validate(row);
+    return { fingerprint, offset, digest, row: snapshot([row])[0], partial };
+  });
+}
+
 export function localIndex(
   cache: string,
   source: string,
   beforeCommit?: () => void,
-): SessionIndex {
+): Local {
   const index = sanitized(() => openIndex(cache, source, beforeCommit));
   return {
+    checkpoints: () => sanitized(() => index.checkpoints()),
+    publish: (files) => sanitized(() => index.publish(files)),
     list: () => sanitized(() => index.list()),
     replace: (rows) => sanitized(() => index.replace(rows)),
   };
@@ -53,7 +82,7 @@ function openIndex(
   cache: string,
   source: string,
   beforeCommit?: () => void,
-): SessionIndex {
+): Local {
   if (!cache || !source) throw new IndexError("missing");
   const path = resolve(source);
   const absolute = resolve(cache);
@@ -91,7 +120,12 @@ function openIndex(
   function readSnapshot() {
     if (!check()) return;
     const bytes = readFileSync(file, "utf8");
-    let data: { binding?: unknown; version?: unknown; rows?: unknown } | null;
+    let data: {
+      binding?: unknown;
+      version?: unknown;
+      rows?: unknown;
+      files?: unknown;
+    } | null;
     try {
       data = JSON.parse(bytes);
     } catch {
@@ -105,10 +139,43 @@ function openIndex(
   function encode(rows: SessionRow[]) {
     return JSON.stringify({ version: 2, binding, rows });
   }
+  function checkpoints(data = readSnapshot()) {
+    if (data?.version !== 3) return [];
+    if (!Array.isArray(data.files)) throw new IndexError("invalid cache");
+    const files = normalized(data.files);
+    if (JSON.stringify({ version: 3, binding, files }) !== JSON.stringify(data))
+      throw new IndexError("invalid cache");
+    return files;
+  }
+  function commit(bytes: string) {
+    readSnapshot();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const temporary = join(dir, randomUUID() + ".tmp");
+    try {
+      writeFileSync(temporary, bytes, {
+        mode: 0o600,
+        flag: "wx",
+        flush: true,
+      });
+      beforeCommit?.();
+      readSnapshot();
+      renameSync(temporary, file);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+  }
   return {
+    checkpoints,
+    publish(input) {
+      const files = normalized(input);
+      snapshot(files.map((f) => f.row));
+      commit(JSON.stringify({ version: 3, binding, files }));
+    },
     list() {
       const data = readSnapshot();
       if (data === undefined) return [];
+      if (data?.version === 3)
+        return snapshot(checkpoints(data).map((f) => f.row));
       if (data?.version !== 2 || !Array.isArray(data.rows))
         throw new IndexError("invalid cache");
       data.rows.forEach(validate);
@@ -119,22 +186,7 @@ function openIndex(
     },
     replace(input) {
       input.forEach(validate);
-      const rows = snapshot(input);
-      readSnapshot();
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const temporary = join(dir, randomUUID() + ".tmp");
-      try {
-        writeFileSync(temporary, encode(rows), {
-          mode: 0o600,
-          flag: "wx",
-          flush: true,
-        });
-        beforeCommit?.();
-        readSnapshot();
-        renameSync(temporary, file);
-      } finally {
-        rmSync(temporary, { force: true });
-      }
+      commit(encode(snapshot(input)));
     },
   };
 }
