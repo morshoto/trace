@@ -1,7 +1,19 @@
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import {
   codexReader,
+  readCorrections,
+  writeCorrection,
+  syncSessions,
+  createSessionBrowser,
   defaultProfile,
   reweightScores,
   scoreProfile,
@@ -199,7 +211,12 @@ test("assistant suggestions, goals, tools, unresolved replies and unknown author
     total: null,
   });
   expect(
-    result.metrics.every((m) => m.score === null && !m.evidence.length),
+    result.metrics.every(
+      (m) =>
+        m.score === null &&
+        !m.evidence.length &&
+        m.explanation === "No eligible developer evidence.",
+    ),
   ).toBe(true);
   Object.assign(event, {
     role: "developer",
@@ -329,4 +346,97 @@ test("locale, display grouping and activity metadata never contribute weight", (
     ...before,
     metrics: [{ ...before.metrics[0], label: "Risk" }, before.metrics[1]],
   });
+});
+
+test("durable edits invalidate earlier selections without manufacturing a new source", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-weight-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const cache = join(dir, "cache"),
+    root = join(dir, "source"),
+    file = join(root, "codex-demo.jsonl");
+  mkdirSync(root);
+  const raw = readFileSync(
+    new URL("../../../fixtures/synthetic/v3/codex-log.jsonl", import.meta.url),
+    "utf8",
+  );
+  writeFileSync(file, raw);
+  syncSessions(cache, root, () => {});
+  const key = exchange().log.key;
+  const inspected = await createSessionBrowser(cache, root).inspect(key);
+  if (!inspected.ok || !inspected.value.log) throw Error("fixture");
+  const log = inspected.value.log;
+  const profile = defaultProfile();
+  profile.metrics = profile.metrics.slice(-1);
+  const initial = await readCorrections(cache, root, key);
+  const selected = (overlay: CorrectionOverlay) =>
+    scoringEvidence(log, overlay).find((c) => c.kind === "choice");
+  const claims = (id: string) => [
+    {
+      id: "decisions",
+      score: 50,
+      evidence: [id],
+      explanation: "Selected the second option.",
+    },
+  ];
+  const prior = claims(selected(initial)!.id);
+  const first = scoreProfile(profile, log, initial, prior);
+  expect(first.total).toBe(50);
+  const target = { decisionId: "d_line5_0", scope: initial.scope };
+  const edited = await writeCorrection(cache, root, key, {
+    ...target,
+    expectedRevision: 0,
+    op: "replace",
+    text: "Updated context",
+  });
+  expect(selected(edited)).toMatchObject({
+    text: "Later",
+    correction: "Updated context",
+  });
+  expect(() => scoreProfile(profile, log, edited, prior)).toThrow();
+  const refreshed = claims(selected(edited)!.id);
+  expect(scoreProfile(profile, log, edited, refreshed)).toMatchObject({
+    total: 50,
+    correctionRevision: 1,
+  });
+  await writeCorrection(cache, root, key, {
+    ...target,
+    expectedRevision: 1,
+    op: "exclude",
+  });
+  const excluded = await readCorrections(cache, root, key);
+  expect(selected(excluded)).toBeUndefined();
+  expect(() => scoreProfile(profile, log, excluded, refreshed)).toThrow();
+  const last = scoreProfile(profile, log, excluded, [
+    { id: "decisions", score: null, evidence: [], explanation: "No choice" },
+  ]);
+  expect(last).toMatchObject({
+    total: null,
+    coverage: 0,
+    correctionRevision: 2,
+  });
+  expect(first).toMatchObject({
+    total: 50,
+    coverage: 1,
+    correctionRevision: 0,
+  });
+  expect(readFileSync(file, "utf8")).toBe(raw);
+});
+
+test("a weight-only redraw never crosses the invocation boundary", () => {
+  const { profile, log, overlay, observations } = setup();
+  const provider = vi.fn(() => observations);
+  const initial = scoreProfile(profile, log, overlay, provider());
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("network"));
+  try {
+    for (const risk of [0, 10, 100])
+      reweightScores(initial, { risk, validation: 100 - risk });
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    fetch.mockRestore();
+  }
 });
