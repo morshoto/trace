@@ -165,6 +165,7 @@ export function delayedCancellation(delay) {
       ]);
       const start = performance.now();
       await wait(delay);
+      while (performance.now() - start < delay) await wait(1);
       const cancel = performance.now();
       controller.abort();
       try {

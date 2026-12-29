@@ -26,6 +26,12 @@ export function report(rows) {
     // Never let a fast failure or a skipped timeout improve the percentiles.
     result[path] = { n, failures };
     if (failures) continue;
+    const targetMs = { weights: 100, reuse: 5000 }[path];
+    if (targetMs)
+      Object.assign(result[path], {
+        targetMs,
+        misses: samples.filter((ms) => ms > targetMs).length,
+      });
     const sorted = [...samples].sort((a, b) => a - b);
     Object.assign(result[path], {
       min: sorted[0],
