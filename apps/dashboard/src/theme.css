@@ -11,7 +11,8 @@
   --space: clamp(1rem, 3vw, 2rem);
   --border: 1px solid var(--line);
   font:
-    100% / 1.5 system-ui,
+    100% / 1.5 "Inter Variable",
+    system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
   background: var(--page);
@@ -73,4 +74,11 @@ select {
   gap: 0.625rem;
   font-size: 0.875rem;
   color: var(--muted);
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2");
 }

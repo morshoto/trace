@@ -11,3 +11,28 @@ From the repository root with Node 22.24.0 and pnpm 10.28.0, run
 Both servers bind to 127.0.0.1. Preview serves static assets only.
 The page uses bundled scripts and system fonts. Synthetic inputs only.
 The separate dist/index.js entry keeps the workspace SDK import check.
+
+## Shell visual checks
+
+On macOS arm64 with the pinned workspace tools, run from the root
+
+```sh
+pnpm --filter @trace-internal/dashboard exec playwright install chromium
+pnpm build
+pnpm --filter @trace-internal/dashboard smoke
+pnpm --filter @trace-internal/dashboard smoke
+```
+
+Install the browser before disconnecting. Chromium headless shell
+156.0.8078.4, en-US, UTC, 1x, 360×840 and 1280×840, reduced motion,
+bundled Inter Latin, system light and dark. Each test starts a temporary
+loopback preview and blocks other origins. Shell comparisons cover the
+header so changes to the sample content can be reviewed separately.
+Native controls can differ on other platforms.
+
+For a negative control in a disposable build, append
+`.mast {padding-top: 6px}` to the built CSS and repeat smoke. Expect
+visual differences. Rebuild to discard. Never update baselines on failure.
+For intentional changes only, TRACE_CANDIDATES=1 writes PNGs to a new
+temporary directory instead of comparing. Inspect each candidate before
+copying a reviewed change to qa/baselines. Candidate runs are not passes.
