@@ -126,8 +126,9 @@ function ScopedDetail({
         {visit ? m.toDecision : m.back}
       </button>
       {visit && !visit.target && <p role="alert">{m.originalMissing}</p>}
-      {!visit && open && typeof state !== "string" && (
+      {open && typeof state !== "string" && (
         <button
+          hidden={!!visit}
           className="review-trigger"
           type="button"
           onClick={() => {
