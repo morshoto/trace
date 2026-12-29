@@ -19,7 +19,10 @@ export async function bindPresentation(
     return context?.close().catch(() => {});
   }
   owner.on("framenavigated", (frame) => {
-    if (frame === owner.mainFrame()) void clear();
+    if (frame === owner.mainFrame()) {
+      worker.revoke();
+      void clear();
+    }
   });
   await owner.exposeBinding(
     "tracePresent",

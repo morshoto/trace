@@ -65,7 +65,14 @@ export async function startWorker(
       }
     });
   }
-  return { request, close, stopped };
+  return {
+    request,
+    close,
+    stopped,
+    revoke: () => {
+      if (!closing) worker.postMessage({ revoke: true });
+    },
+  };
 }
 
 // A synthetic origin lets Chromium load ES modules without a listening socket.
