@@ -130,9 +130,11 @@ export function correctionStore(cache: string, root: string, item: Inspection) {
   };
 }
 async function current(cache: string, root: string, key: Key) {
-  const read = await createSessionBrowser(cache, root).inspect(key);
+  const browser = createSessionBrowser(cache, root);
+  const read = await browser.inspect(key);
   if (!read.ok || !read.value.log) throw Error("Missing evidence");
   return {
+    browser,
     log: read.value.log,
     store: correctionStore(cache, root, read.value),
   };
@@ -148,9 +150,11 @@ export async function writeCorrection(
 ) {
   const parsed = edit.safeParse(input);
   if (!parsed.success) throw Error("Invalid correction");
-  const { log, store } = await current(cache, root, key);
+  const { browser, log, store } = await current(cache, root, key);
   const change = parsed.data;
   if (!analyzeDecisions(log).some((d) => d.id === change.decisionId))
     throw Error("Missing decision");
+  // The session can change between initial display and publication.
+  if (!(await browser.inspect(log.key)).ok) throw Error("Stale evidence");
   return store.apply(change);
 }
