@@ -42,6 +42,8 @@ const markers = [
   "lagoon",
   "ask_9",
   "d_line5_0",
+  "/invented/",
+  "OMIT_INSTRUCTION",
 ];
 export function audit(bytes) {
   const text = Buffer.isBuffer(bytes) ? bytes.toString() : String(bytes);
@@ -171,14 +173,20 @@ export async function prepare(t) {
       return result;
     };
     return JSON.stringify([
+      localStorage.getItem("synthetic"),
       await client.detail(key),
       await client.detail({ ...key, id: "lagoon" }),
       await client.readBriefing(key),
       await client.review(key),
     ]);
   }, key);
-  for (const marker of markers.filter((m) => m !== "秘密の画面"))
-    assert.ok(inspected.includes(marker), "Missing private control: " + marker);
+  for (const marker of markers) {
+    // The reader strips raw envelopes and paths before returning private detail.
+    const control = ["OMIT_INSTRUCTION", "/invented/"].includes(marker)
+      ? files["codex-a.jsonl"]
+      : inspected;
+    assert.ok(control.includes(marker), "Missing private control: " + marker);
+  }
   await page
     .getByRole("button", { name: /harbor/ })
     .first()
@@ -259,9 +267,11 @@ export async function observe(page) {
     const trace = { requests: [], responses: [], unexpected: [] };
     current = { context, trace };
     context.on("request", (r) =>
-      trace.requests.push([r.method(), r.url(), r.postData()]),
+      trace.requests.push([r.method(), r.url(), r.postData(), r.headers()]),
     );
-    context.on("response", (r) => trace.responses.push(r.body()));
+    context.on("response", (r) =>
+      trace.responses.push(r.body().catch(() => null)),
+    );
     context.on("page", (p) => {
       for (const name of ["pageerror", "websocket", "download", "console"])
         p.on(name, () => trace.unexpected.push(name));
@@ -329,7 +339,7 @@ export async function observe(page) {
     assert.equal(await windowPage.goBack(), null);
     assert.deepEqual(trace.unexpected, []);
     assert.ok(trace.requests.length > 1);
-    for (const [method, url, body] of trace.requests) {
+    for (const [method, url, body, headers] of trace.requests) {
       assert.equal(method, "GET");
       assert.equal(body, null);
       assert.match(
@@ -337,8 +347,13 @@ export async function observe(page) {
         /^https:\/\/presentation\.invalid\/(?:assets\/[\w.-]+\.(js|css|woff2))?$/,
       );
       audit(url);
+      audit(JSON.stringify(headers));
     }
-    for (const bytes of await Promise.all(trace.responses)) audit(bytes);
+    assert.equal(trace.responses.length, trace.requests.length);
+    for (const bytes of await Promise.all(trace.responses)) {
+      assert.ok(bytes?.length);
+      audit(bytes);
+    }
     return windowPage;
   };
 }

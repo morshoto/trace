@@ -52,6 +52,12 @@ test("the scanner fails a disposable artifact with a hidden marker from either s
 
 test("four offline files contain only the selected prose, revoked writes cannot open a destination", async (t) => {
   const { page, dest, picked, control } = await prepare(t);
+  await approve(page, "html");
+  await page
+    .getByRole("textbox", { name: "Topic 1", exact: true })
+    .fill("Updated");
+  assert.equal(await page.evaluate(() => window.retrySavedGrant()), false);
+  assert.deepEqual(picked, []);
   for (const format of ["html", "markdown", "mermaid", "png"]) {
     await approve(page, format);
     await button(page, "Save file").click();
