@@ -29,6 +29,18 @@ test("the local Growth route uses persisted results and preserves the selected p
   const table = page.getByRole("table");
   await table.getByText("1", { exact: true }).waitFor();
   assert.equal(await table.getByRole("row").count(), 2);
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const language of ["ja", "en"]) {
+    await page.locator(".language select").selectOption(language);
+    assert.equal(
+      await table.getByRole("rowheader").evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }),
+      1,
+    );
+  }
   const trigger = table.getByRole("button", { name: /codex-normal/ });
   await trigger.press("Enter");
   await page.locator(".timeline article").first().waitFor();
