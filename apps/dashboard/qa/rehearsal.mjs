@@ -126,7 +126,13 @@ for (const touch of [false, true]) {
     const d = decisions[2];
     assert.equal(d.proposal.item, 2);
     assert.equal(d.responses[0].evidence.item, 0);
-    assert.notEqual(d.proposal.event, d.responses[0].evidence.event);
+    // Pin both sources independently of the worker and CLI projections.
+    assert.equal(d.proposal.event, "line3");
+    assert.equal(d.responses[0].evidence.event, "line126");
+    assert.deepEqual(
+      decisions.map((item) => item.responses.map((r) => r.selected)),
+      [[1], [null], [null], []],
+    );
     assert.equal(await page.locator("a[download]").count(), 0);
     assert.doesNotMatch(
       JSON.stringify({ decisions, verifications }),
