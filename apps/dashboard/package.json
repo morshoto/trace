@@ -3,9 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc && vite build --base ./ --outDir dist/web",
+    "dev": "vite --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
+    "smoke": "node --test qa/smoke.mjs"
   },
   "dependencies": {
-    "@trace-internal/sdk": "workspace:*"
+    "@fontsource-variable/inter": "6.0.1",
+    "@trace-internal/sdk": "workspace:*",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "1.64.1",
+    "vite": "7.3.8"
   }
 }

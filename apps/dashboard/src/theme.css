@@ -1,0 +1,84 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fafaf9, #171818);
+  --surface: light-dark(#ffffff, #202222);
+  --ink: light-dark(#191c1b, #f5f6f5);
+  --muted: light-dark(#596260, #a8b3af);
+  --line: light-dark(#dce0de, #383e3c);
+  --accent: light-dark(#07644e, #78e2be);
+  --focus: light-dark(#135ac2, #96c2ff);
+  --chart: light-dark(#128568, #5ecba9);
+  --space: clamp(1rem, 3vw, 2rem);
+  --border: 1px solid var(--line);
+  font:
+    100% / 1.5 "Inter Variable",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--page);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+main {
+  max-width: 68rem;
+  margin: auto;
+  padding: var(--space);
+}
+h1 {
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.22em;
+}
+button,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  padding: 0.5rem 0.75rem;
+  border: var(--border);
+  border-radius: 0.6rem;
+  max-width: 100%;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2");
+}
