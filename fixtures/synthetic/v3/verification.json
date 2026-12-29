@@ -1,0 +1,297 @@
+{
+  "version": 3,
+  "key": {
+    "provider": "codex",
+    "id": "retry",
+    "revision": 4
+  },
+  "events": [
+    {
+      "event": "earlier",
+      "kind": "gap",
+      "role": "unknown",
+      "text": "omitted",
+      "order": 0,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 2,
+        "block": null
+      },
+      "confidence": "uncertain",
+      "agent": null
+    },
+    {
+      "event": "propose",
+      "kind": "message",
+      "role": "assistant",
+      "text": "Retry may be safe.",
+      "order": 1,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 3,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "risk",
+      "kind": "prompt",
+      "role": "developer",
+      "text": "Duplicate writes remain possible.",
+      "order": 2,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 4,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "suggest",
+      "kind": "progress",
+      "role": "assistant",
+      "text": "Run the retry check.",
+      "order": 3,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 5,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "failed",
+      "kind": "tool",
+      "role": "tool",
+      "text": "",
+      "order": 4,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 6,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "claim",
+      "kind": "final",
+      "role": "assistant",
+      "text": "EXCLUDED report says it passed.",
+      "order": 5,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 7,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "other",
+      "kind": "tool",
+      "role": "tool",
+      "text": "",
+      "order": 6,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 8,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "pending",
+      "kind": "tool",
+      "role": "tool",
+      "text": "",
+      "order": 7,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 9,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "retry",
+      "kind": "gap",
+      "role": "unknown",
+      "text": "omitted",
+      "order": 8,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 10,
+        "block": null
+      },
+      "confidence": "uncertain",
+      "agent": null
+    },
+    {
+      "event": "uncertain",
+      "kind": "message",
+      "role": "unknown",
+      "text": "Success.",
+      "order": 9,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 11,
+        "block": null
+      },
+      "confidence": "uncertain",
+      "agent": null
+    },
+    {
+      "event": "goal",
+      "kind": "goal",
+      "role": "context",
+      "text": "Success.",
+      "order": 10,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 12,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null
+    },
+    {
+      "event": "child",
+      "kind": "message",
+      "role": "assistant",
+      "text": "Success.",
+      "order": 11,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 13,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": "side"
+    },
+    {
+      "event": "ask",
+      "kind": "question",
+      "role": "assistant",
+      "text": "Pass?",
+      "order": 12,
+      "item": 0,
+      "time": 0,
+      "source": {
+        "segment": 1,
+        "line": 14,
+        "block": null
+      },
+      "confidence": "observed",
+      "agent": null,
+      "options": [
+        "Passed"
+      ],
+      "callId": "c",
+      "index": 0
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_earlier",
+      "event": "earlier",
+      "kind": "shell",
+      "names": [
+        "node"
+      ],
+      "match": "observed",
+      "exit": 0,
+      "durationMs": null,
+      "time": 0,
+      "skills": []
+    },
+    {
+      "id": "exec_failed",
+      "event": "failed",
+      "kind": "shell",
+      "names": [
+        "node"
+      ],
+      "match": "observed",
+      "exit": 1,
+      "durationMs": null,
+      "time": 0,
+      "skills": []
+    },
+    {
+      "id": "exec_other",
+      "event": "other",
+      "kind": "shell",
+      "names": [
+        "git"
+      ],
+      "match": "observed",
+      "exit": 0,
+      "durationMs": null,
+      "time": 0,
+      "skills": [
+        {
+          "name": "skill",
+          "pattern": false
+        }
+      ]
+    },
+    {
+      "id": "exec_pending",
+      "event": "pending",
+      "kind": "shell",
+      "names": [
+        "node"
+      ],
+      "match": "observed",
+      "exit": null,
+      "durationMs": null,
+      "time": 0,
+      "skills": []
+    },
+    {
+      "id": "exec_retry",
+      "event": "retry",
+      "kind": "shell",
+      "names": [
+        "node"
+      ],
+      "match": "observed",
+      "exit": 0,
+      "durationMs": null,
+      "time": 0,
+      "skills": []
+    }
+  ],
+  "directory": null,
+  "usage": null
+}
