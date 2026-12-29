@@ -52,6 +52,7 @@ function checkpoint(
         raw,
       );
       if (!result.ok) {
+        if (result.error === "conflict") throw Error("conflict");
         warn(result.error, provider);
         return;
       }
