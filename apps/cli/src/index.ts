@@ -15,7 +15,7 @@ import { printRows, query } from "./query.js";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | profile | evaluate | dashboard\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]";
+  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | profile | evaluate | history | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --evaluator local-rubric-v1 [--profile FILE] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--headless]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]";
 
 function sync(cache: string, root: string, json: boolean) {
   const { count, warnings } = syncSessions(cache, root, (code) =>
@@ -32,7 +32,8 @@ function sync(cache: string, root: string, json: boolean) {
 async function main(args: string[]): Promise<number> {
   const [command = "help", ...rest] = args;
   if (command === "dashboard") return dashboard(rest);
-  if (command === "evaluate") return evaluateCommand(rest);
+  if (command === "evaluate" || command === "history")
+    return evaluateCommand(command, rest);
   if (command === "profile") return profileCommand(rest);
   if (!rest.length) {
     if (["help", "--help", "-h"].includes(command)) {

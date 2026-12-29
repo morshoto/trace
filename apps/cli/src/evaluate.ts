@@ -2,10 +2,30 @@ import { parseArgs } from "node:util";
 import {
   localRubric,
   ProfileError,
-  prepareEvaluation,
+  runEvaluation,
+  readEvaluations,
+  type EvaluationAttempt,
 } from "@trace-internal/sdk";
 
-export async function evaluateCommand(args: string[]) {
+function summary({ model, mode, status, scores, id }: EvaluationAttempt) {
+  return [
+    model,
+    status,
+    scores &&
+      `${scores.total ?? "—"} (${scores.observed}/${scores.metrics.length})`,
+    mode,
+    id,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+export async function evaluateCommand(
+  command: "history" | "evaluate",
+  args: string[],
+) {
+  const history = command === "history";
+  const usage =
+    "--root DIR --cache DIR --provider codex|claude --id ID --revision N";
   try {
     const { values, tokens } = parseArgs({
       args,
@@ -18,6 +38,7 @@ export async function evaluateCommand(args: string[]) {
         revision: { type: "string" },
         evaluator: { type: "string" },
         profile: { type: "string" },
+        force: { type: "boolean" },
         json: { type: "boolean" },
       },
     });
@@ -33,36 +54,49 @@ export async function evaluateCommand(args: string[]) {
       !revision ||
       !/^[1-9]\d*$/.test(revision) ||
       !Number.isSafeInteger(Number(revision)) ||
-      evaluator !== localRubric.model ||
+      (history
+        ? evaluator !== undefined || profile !== undefined || values.force
+        : evaluator !== localRubric.model) ||
       profile === ""
     )
       throw Error();
+    const controller = new AbortController();
+    const abort = () => controller.abort();
     try {
-      const request = await prepareEvaluation(
-        cache,
-        root,
-        { provider, id, revision: Number(revision) },
-        { evaluator: localRubric, profileFile: profile },
-      );
-      const scores = await request.run();
-      const { model, configHash, promptHash } = request;
-      console.log(
-        json
-          ? JSON.stringify({ model, configHash, promptHash, scores })
-          : `${model} ${scores.status} ${scores.total ?? "—"} (${scores.observed}/${scores.metrics.length})`,
-      );
-      return 0;
+      const key = { provider, id, revision: Number(revision) } as const;
+      if (history) {
+        const attempts = readEvaluations(cache, root, key);
+        console.log(
+          json
+            ? JSON.stringify({ attempts })
+            : attempts.map(summary).join("\n") || "No evaluations.",
+        );
+        return 0;
+      }
+      process.once("SIGINT", abort);
+      const result = await runEvaluation(cache, root, key, {
+        evaluator: localRubric,
+        profileFile: profile,
+        force: values.force,
+        signal: controller.signal,
+      });
+      console.log(json ? JSON.stringify(result) : summary(result));
+      return result.scores ? 0 : 1;
     } catch (error) {
       console.error(
         error instanceof ProfileError
           ? error.message
-          : "Cannot evaluate this session locally.",
+          : history
+            ? "Cannot read evaluation history."
+            : "Cannot evaluate this session locally.",
       );
       return 1;
+    } finally {
+      process.removeListener("SIGINT", abort);
     }
   } catch {
     console.error(
-      "Usage: trace-mentor evaluate --root DIR --cache DIR --provider codex|claude --id ID --revision N --evaluator local-rubric-v1 [--profile FILE] [--json]",
+      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --evaluator local-rubric-v1 [--profile FILE] [--force]"} [--json]`,
     );
     return 2;
   }
