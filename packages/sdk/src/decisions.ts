@@ -166,12 +166,19 @@ export function cachedDecisionValidator(log: ReplayV3) {
     const decision = proposal(log.key, q);
     const target = { decision, offered: q.text };
     if (answer) decision.status = answer.status;
-    let last = q.order;
+    let last = q;
     for (const r of cached.responses) {
       const e = item(r.evidence);
-      if (!e || !observed(e) || e.role !== "developer" || e.order <= last)
+      if (
+        !e ||
+        !observed(e) ||
+        e.role !== "developer" ||
+        e.order <= q.order ||
+        e.order < last.order ||
+        (e.order === last.order && e.item <= last.item)
+      )
         return false;
-      last = e.order;
+      last = e;
       if (e.kind === "reply") {
         if (
           !answer ||

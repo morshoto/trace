@@ -229,3 +229,28 @@ test("cached answer, action and rationale must match replay after resealing", as
     expect(await analyzeSession(cache, root, key)).toEqual(fresh);
   }
 });
+test("reuse ambiguous multiple replies in one source event", async () => {
+  const { cache, root, src, file, sync } = setup();
+  const rows = src
+    .trim()
+    .split("\n")
+    .map((x) => JSON.parse(x));
+  const payload = rows[8].payload;
+  const [open, body, close] = payload.message.split("\n");
+  const replies = JSON.parse(body);
+  payload.message = [
+    open,
+    JSON.stringify([...replies, replies[1]]),
+    close,
+  ].join("\n");
+  writeFileSync(file, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  sync();
+  const fresh = await analyzeSession(cache, root, key);
+  const [d] = fresh.decisions;
+  expect(d.status).toBe("ambiguous");
+  expect(d.responses.map((r) => r.evidence.item)).toEqual([1, 3]);
+  expect(await analyzeSession(cache, root, key)).toEqual({
+    ...fresh,
+    cache: "hit",
+  });
+});
