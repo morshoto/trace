@@ -94,12 +94,12 @@ export const localRubric: LocalEvaluator = {
   },
 };
 
-export async function prepareEvaluation(
+async function inputs(
   cache: string,
   root: string,
   selection: Key,
   options: EvaluationOptions,
-): Promise<PreparedEvaluation> {
+) {
   const key = { ...selection };
   const { profileFile, evaluator } = options;
   if (
@@ -134,14 +134,6 @@ export async function prepareEvaluation(
   const { profile, configHash, promptHash } = loaded;
   const store = correctionStore(cache, root, read.value);
   const { overlay, source, replay, extractor } = store;
-  const analysis = await analyzeSession(cache, root, key);
-  const candidates = scoringEvidence(log, overlay);
-  const evidence = candidates.map(({ span: _, ...item }) => item);
-  const payload: EvaluationPayload = {
-    prompt: profile.prompt,
-    metrics: profile.metrics.map(({ weight: _, ...metric }) => metric),
-    evidence,
-  };
   function guard() {
     store.check();
     const current = loadProfile(profileFile);
@@ -158,6 +150,59 @@ export async function prepareEvaluation(
       throw Error("Stale evaluation source");
     guard();
   }
+  await check();
+  const metadata = {
+    key: { ...key },
+    model,
+    source,
+    replay,
+    extractor,
+    correctionRevision: overlay.revision,
+    correctionScope: overlay.scope,
+  };
+  return { metadata, loaded, guard, check, session, log, overlay, invoke };
+}
+
+export async function previewEvaluation(
+  cache: string,
+  root: string,
+  key: Key,
+  options: EvaluationOptions,
+) {
+  const {
+    metadata,
+    loaded: {
+      profile: { id, label, version },
+      promptHash,
+      configHash,
+    },
+  } = await inputs(cache, root, key, options);
+  return {
+    ...metadata,
+    profile: { id, label, version },
+    promptHash,
+    configHash,
+  };
+}
+
+export async function prepareEvaluation(
+  cache: string,
+  root: string,
+  selection: Key,
+  options: EvaluationOptions,
+): Promise<PreparedEvaluation> {
+  const { metadata, loaded, guard, check, session, log, overlay, invoke } =
+    await inputs(cache, root, selection, options);
+  const { profile, configHash, promptHash } = loaded;
+  const { key, model } = metadata;
+  const analysis = await analyzeSession(cache, root, key);
+  const candidates = scoringEvidence(log, overlay);
+  const evidence = candidates.map(({ span: _, ...item }) => item);
+  const payload: EvaluationPayload = {
+    prompt: profile.prompt,
+    metrics: profile.metrics.map(({ weight: _, ...metric }) => metric),
+    evidence,
+  };
   await check();
   function validate(scores: SkillScores) {
     const rows = scores.metrics.map(({ id, score, explanation, evidence }) => ({
@@ -214,13 +259,7 @@ export async function prepareEvaluation(
   }
   return {
     ...structuredClone(loaded),
-    key: { ...key },
-    model,
-    source,
-    replay,
-    extractor,
-    correctionRevision: overlay.revision,
-    correctionScope: overlay.scope,
+    ...metadata,
     extraction: analysis.cache,
     guard,
     validate,
