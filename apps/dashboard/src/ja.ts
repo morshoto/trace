@@ -1,6 +1,16 @@
 import type { en } from "./en.js";
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  sourceProposal: "元の提案",
+  sourceOption: "元の選択肢",
+  sourceResponse: "元の回答",
+  sourceReason: "元の理由",
+  sourceRisk: "元のリスク",
+  sourceCheck: "元の確認事項",
+  sourceReport: "元の報告",
+  toDecision: "判断に戻る",
+  originalMissing:
+    "元の根拠を表示できません。判断に戻り、セッションを読み込み直してください。",
   reviewSelected: "選択済み",
   review: "判断の振り返り",
   reviewBack: "セッションに戻る",

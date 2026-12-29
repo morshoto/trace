@@ -105,3 +105,7 @@
   margin-block: 0.25rem;
   color: var(--accent);
 }
+.timeline [data-citation="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

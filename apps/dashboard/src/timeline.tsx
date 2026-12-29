@@ -1,3 +1,4 @@
+import { EvidenceContext } from "./evidence.js";
 import { createContext, useContext } from "react";
 import { useLocale } from "./locale.js";
 import type {
@@ -72,6 +73,7 @@ function ScopedDetail({
   close,
 }: DetailProps) {
   const { m } = useLocale();
+  const visit = useContext(EvidenceContext);
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
@@ -81,6 +83,9 @@ function ScopedDetail({
     setState("loading");
   }
   const back = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (visit && !visit.target) back.current?.focus();
+  }, [visit]);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -117,11 +122,13 @@ function ScopedDetail({
   }, [sessionKey, detail, close]);
   return (
     <section className="timeline" aria-label={m.detail}>
-      <button ref={back} type="button" onClick={close}>
-        {m.back}
+      <button ref={back} type="button" onClick={visit?.back ?? close}>
+        {visit ? m.toDecision : m.back}
       </button>
+      {visit && !visit.target && <p role="alert">{m.originalMissing}</p>}
       {open && typeof state !== "string" && (
         <button
+          hidden={!!visit}
           className="review-trigger"
           type="button"
           onClick={() => {
@@ -136,7 +143,7 @@ function ScopedDetail({
         <SessionSummary
           log={state.log}
           counts={state.commandCounts}
-          onDirectory={onDirectory}
+          onDirectory={visit ? undefined : onDirectory}
         />
       ) : (
         <>
@@ -151,7 +158,11 @@ function ScopedDetail({
       ) : state === "failed" ? (
         <p role="alert">{m.sessionUnavailable}</p>
       ) : state.session.events.length ? (
-        <Timeline replay={state} target={target} onTarget={onTarget} />
+        <Timeline
+          replay={state}
+          target={visit?.target ?? target}
+          onTarget={visit?.onTarget ?? onTarget}
+        />
       ) : (
         <output>{m.noEvents}</output>
       )}
@@ -261,6 +272,19 @@ function displayRows(replay: Replay) {
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
 };
+function revealCitation(button: HTMLButtonElement) {
+  const focus =
+    button.querySelector<HTMLElement>('[data-citation="true"]') ?? button;
+  const viewport = button.closest(".viewport");
+  const oversized =
+    focus.offsetHeight > (viewport?.clientHeight ?? window.innerHeight);
+  focus.scrollIntoView?.({
+    block: oversized ? "start" : "center",
+    inline: "nearest",
+  });
+  if (oversized)
+    viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
 function Timeline({ replay, target, onTarget }: TimelineProps) {
   const { m, number, value } = useLocale();
   const {
@@ -300,8 +324,13 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   );
   const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
+  const alignment = useRef<HTMLButtonElement | null>(null);
+  function releaseAlignment() {
+    alignment.current = null;
+  }
   const pending = useRef<{ index: number; item: number } | null>(null);
   const [sizes, resize] = useState(new Map<number, number>());
+  const measured = useRef(sizes);
   const layout = useMemo(() => {
     const offsets: number[] = [],
       shown: number[] = [];
@@ -432,6 +461,14 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
         )
           box.scrollTop = Math.max(0, y - 12);
         button.focus({ preventScroll: true });
+        if (
+          target &&
+          button.dataset.event === target.event &&
+          button.dataset.item === String(target.item)
+        ) {
+          alignment.current = button;
+          revealCitation(button);
+        }
         setTop(box.scrollTop);
       }
     }
@@ -458,6 +495,18 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
     for (const node of box.querySelectorAll("[data-position]"))
       observer.observe(node);
     return () => observer.disconnect();
+  });
+  // The first jump can be clamped by the estimated list height. Reposition
+  // after measured offsets are committed, until the user takes control.
+  useLayoutEffect(() => {
+    if (measured.current === sizes && target) return;
+    measured.current = sizes;
+    const button = alignment.current;
+    if (!target || !button || document.activeElement !== button) {
+      releaseAlignment();
+      return;
+    }
+    revealCitation(button);
   });
   function toggle(group: number) {
     const next = new Set(folded);
@@ -546,6 +595,10 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       <div
         className={"viewport " + styles.reading}
         ref={viewport}
+        onWheelCapture={releaseAlignment}
+        onPointerDownCapture={releaseAlignment}
+        onKeyDownCapture={releaseAlignment}
+        onTouchMoveCapture={releaseAlignment}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       >
         <ol aria-label={m.timeline} style={{ height: total }}>
@@ -660,6 +713,13 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
                                       n,
                                     ])}
                                     data-chosen={chosen}
+                                    data-citation={
+                                      (active &&
+                                        target?.event === row.event.id &&
+                                        target.item === part &&
+                                        target.option === n) ||
+                                      undefined
+                                    }
                                     className={styles.option}
                                   >
                                     {chosen ? "✓ " : ""}

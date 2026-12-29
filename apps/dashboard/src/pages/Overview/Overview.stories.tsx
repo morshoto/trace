@@ -382,3 +382,47 @@ function recentConversation(mode: Parameters<typeof exchange>[0]): Story {
 }
 export const RecentConversation = recentConversation("normal");
 export const GoalOnly = recentConversation("goal");
+
+import { EvidenceContext } from "../../evidence.js";
+import {
+  replyVisit,
+  requireVisibleReply,
+} from "../../../qa/exchange-example.js";
+
+function evidence(missing: boolean): Story {
+  const client = exchange();
+  const visit = replyVisit(missing, fn());
+  return {
+    parameters: { local: true },
+    render: () => (
+      <EvidenceContext.Provider value={visit}>
+        <Overview
+          indexed={{ ...client, filters: {}, open: fn(), change: fn() }}
+        />
+      </EvidenceContext.Provider>
+    ),
+    play: async ({ canvas }) => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: /harbor/ }),
+      );
+      const list = await canvas.findByRole("list", {
+        name: /Event timeline|イベント履歴/,
+      });
+      const back = canvas.getByRole("button", {
+        name: /Back to decision|判断に戻る/,
+      });
+      if (missing) {
+        await expect(canvas.getByRole("alert")).toBeVisible();
+        await expect(back).toHaveFocus();
+      } else {
+        const reply = within(list).getByRole("button", { name: /午後/ });
+        await expect(reply).toHaveAttribute("data-event", "line9");
+        await expect(reply).toHaveAttribute("data-item", "0");
+        await expect(reply).toHaveFocus();
+        await requireVisibleReply(reply);
+      }
+    },
+  };
+}
+export const EvidenceReply = evidence(false);
+export const MissingEvidence = evidence(true);

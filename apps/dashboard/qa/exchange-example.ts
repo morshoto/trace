@@ -182,3 +182,43 @@ export function exchange(
     }),
   };
 }
+
+import type { EvidenceVisit } from "../src/evidence.js";
+export function replyVisit(missing: boolean, back: () => void): EvidenceVisit {
+  return {
+    back,
+    onTarget: () => {},
+    ...(!missing && {
+      target: {
+        ...harbor,
+        version: 3 as const,
+        event: "line9",
+        item: 0,
+        agent: null,
+        option: null,
+        start: 0,
+        end: 2,
+      },
+    }),
+  };
+}
+
+// ResizeObserver may replace estimated row heights after the first focus.
+export async function requireVisibleReply(reply: HTMLElement) {
+  await document.fonts.ready;
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    ),
+  );
+  const viewport = reply.closest(".viewport")?.getBoundingClientRect();
+  const row = reply.getBoundingClientRect();
+  if (
+    !viewport ||
+    document.activeElement !== reply ||
+    row.top < Math.max(viewport.top, 0) ||
+    row.bottom > Math.min(viewport.bottom, window.innerHeight)
+  ) {
+    throw new Error("Focused reply is outside the visible timeline");
+  }
+}

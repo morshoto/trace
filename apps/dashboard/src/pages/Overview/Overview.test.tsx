@@ -390,3 +390,48 @@ test.each([
     scroll.mockRestore();
   }
 });
+
+import { EvidenceContext } from "../../evidence.js";
+import { replyVisit } from "../../../qa/exchange-example.js";
+
+test.each([
+  false,
+  true,
+])("return from a delayed reply with missing evidence %s", async (missing) => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const back = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <EvidenceContext.Provider value={replyVisit(missing, back)}>
+        <Overview
+          indexed={{
+            ...exchange(),
+            filters: {},
+            open: vi.fn(),
+            change: vi.fn(),
+          }}
+        />
+      </EvidenceContext.Provider>,
+    );
+    await user.click(await screen.findByRole("button", { name: /harbor/ }));
+    await screen.findByRole("list", { name: "Event timeline" });
+    const origin = screen.getByRole("button", { name: "Back to decision" });
+    if (missing) {
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Original evidence is unavailable",
+      );
+      expect(document.activeElement).toBe(origin);
+    } else {
+      expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
+      expect(document.activeElement?.getAttribute("data-item")).toBe("0");
+      expect(document.activeElement?.textContent).toContain("午後");
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+    origin.focus();
+    await user.keyboard("{Enter}");
+    expect(back).toHaveBeenCalledTimes(1);
+  } finally {
+    scroll.mockRestore();
+  }
+});

@@ -106,3 +106,13 @@
     .list button { height: 100%; }
   }
 }
+
+.chip {
+  margin-top: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  border-radius: 1.2rem;
+  &:hover { text-decoration: underline; }
+}
+.options .chip { margin-top: 0; }
