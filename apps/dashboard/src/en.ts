@@ -17,6 +17,9 @@ export const en = {
   shareRevoke: "Revoke approval",
   shareApproved: "Approved for this format",
   shareSave: "Save file",
+  shareCancelled: "Save cancelled. You can try again.",
+  shareWriteError:
+    "Could not save. Check your selection and choose an unused file name.",
   shareSaved: "File saved",
   shareOpen: "Open presentation",
   shareEmpty: "No eligible decisions in this session.",

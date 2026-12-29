@@ -131,13 +131,49 @@ function review(
 }
 export const Redacted = review("redacted");
 export const Mermaid = review("mermaid");
-export const Approved = review("approved");
+export const Approved: Story = {
+  ...review("approved"),
+  args: { write: async () => ({ ok: true, value: "saved" }) },
+};
 export const Stale = review("stale");
 export const Japanese: Story = {
-  ...review("approved"),
+  ...Approved,
   globals: { locale: "ja" },
 };
 export const PresentationReady: Story = {
   ...review("presentation"),
   args: { present: async () => ({ ok: true, value: "saved" }) },
 };
+
+function delivery(result: "saved" | "cancelled" | "denied"): Story {
+  const approved = review("approved");
+  return {
+    args: {
+      write: async () =>
+        result === "denied"
+          ? { ok: false, error: "denied" }
+          : { ok: true, value: result },
+    },
+    play: async (context) => {
+      await approved.play?.(context);
+      const { canvas } = context;
+      await userEvent.click(
+        await canvas.findByRole("button", {
+          name: /^Save file$|^ファイルを保存$/,
+        }),
+      );
+      const outcome =
+        result === "denied"
+          ? await canvas.findByRole("alert")
+          : await canvas.findByText(
+              result === "saved"
+                ? /^File saved$|^ファイルを保存しました$/
+                : /Save cancelled|保存をキャンセル/,
+            );
+      await expect(outcome).toBeVisible();
+    },
+  };
+}
+export const Saved = delivery("saved");
+export const Cancelled = delivery("cancelled");
+export const SaveFailed = delivery("denied");
