@@ -20,6 +20,7 @@
     "locale": "node --test qa/locale.mjs",
     "evidence": "node --test qa/evidence.mjs",
     "goals": "node --test qa/goals.mjs",
+    "agenda": "node --test qa/agenda.mjs",
     "decisions": "node --test qa/decisions.mjs qa/title-parity.mjs",
     "corrections": "node --test qa/corrections.mjs",
     "profile-parity": "node --test qa/profile-parity.mjs",

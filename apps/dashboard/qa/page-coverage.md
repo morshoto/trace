@@ -135,3 +135,12 @@ oneOnOne route (pages-oneonone--default). Check the suggested question,
 session revision, removal action and return control. Neither the session
 key nor selected IDs appear in a URL. Run `sh tests/browser-suite.sh decisions 6`
 from the root to verify source coordinates, keyboard return and session isolation.
+
+### Private 1on1 editor
+
+Run the Decision Review captures above. The oneOnOne destination also covers
+pages-oneonone--choose-session, --memo-only and --saved-memo. Default opens
+the explicitly selected suggestion and its question in editable fields.
+Compare the selected revision, save state, order controls and separation of
+memo and discussion text. Run `sh tests/browser-suite.sh agenda 2` for
+keyboard cancellation, offline restart, correction conflicts and deletion.

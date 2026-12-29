@@ -29,3 +29,62 @@
     margin: 1rem 0 0.35rem;
   }
 }
+
+.page {
+  label {
+    display: grid;
+    gap: 0.45rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    max-width: 100%;
+  }
+  select, button { min-height: 2.75rem; }
+  select { font-weight: 400; }
+  textarea {
+    width: 100%;
+    resize: vertical;
+    border: var(--border);
+    color: var(--ink);
+    background: var(--page);
+    border-radius: 0.65rem;
+    font: inherit;
+    font-weight: 400;
+    padding: 0.75rem;
+  }
+  [role="alert"] {
+    padding: 0.75rem;
+    border-inline-start: 3px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+}
+.editor {
+  display: grid;
+  align-items: start;
+  gap: var(--space);
+  grid-template-columns: minmax(0, 3fr) minmax(19rem, 2fr);
+  > div, li { display: grid; gap: 1rem; }
+  ol { grid-template-columns: minmax(0,1fr); margin: 0; }
+  small { margin: 0; }
+  output { color: var(--muted); font-size: 0.9rem; }
+  @media (max-width: 51rem) {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+.notes {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: 1rem;
+  padding: clamp(1rem,2vw,1.6rem);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  button { min-width: 2.75rem; font-size: 0.875rem; }
+}
+.notes .actions button:first-child:not(:disabled) {
+  color: var(--surface);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
