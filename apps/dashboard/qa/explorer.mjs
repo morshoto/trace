@@ -44,7 +44,7 @@ test("tab reaches every result across 1,000 rows, then previous restores the pag
             { length: Math.min(limit, 1000 - start) },
             (_, i) => ({
               provider: "codex",
-              id: "example-" + (start + i),
+              id: `example-${start + i}`,
               revision: 1,
               count: 1,
               startedAt: null,
@@ -67,25 +67,35 @@ test("tab reaches every result across 1,000 rows, then previous restores the pag
       await open(page);
       await results(page).first().waitFor();
       await page.getByLabel("Through").focus();
+      // Chromium tabs through the native date segments and calendar button.
+      for (
+        let i = 0;
+        i < 5 &&
+        (await page
+          .getByLabel("Through")
+          .evaluate((e) => e === document.activeElement));
+        i++
+      )
+        await page.keyboard.press("Tab");
       const next = page.getByRole("button", { name: "Next page" });
       let seen = 0;
       while (seen < 1000) {
         const size = await results(page).count();
         assert.ok(size > 0 && size <= 100);
         for (let i = 0; i < size; i++) {
-          if (i || !seen) await page.keyboard.press("Tab");
+          if (i) await page.keyboard.press("Tab");
           const row = results(page).nth(i);
           assert.ok(await row.evaluate((e) => e === document.activeElement));
           assert.ok((await row.innerText()).includes("Unknown date"));
           assert.equal(
             await row.locator("strong").innerText(),
-            "example-" + seen++,
+            `example-${seen++}`,
           );
         }
         if (seen < 1000) {
           await next.focus();
           await page.keyboard.press("Enter");
-          await page.getByText("example-" + seen, { exact: true }).waitFor();
+          await page.getByText(`example-${seen}`, { exact: true }).waitFor();
         }
       }
       assert.ok(await next.isDisabled());
