@@ -6,13 +6,29 @@ type Observation = { key: Key; events: { time: number | null }[] };
 const day = 86400000;
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
 export function summarize(samples: Observation[]) {
-  const seen = new Set<string>();
+  const winners = new Map<string, Observation>();
+  const conflicts = new Set<string>();
+  for (const observation of samples) {
+    const { key, events } = observation;
+    const identity = JSON.stringify([key.provider, key.id]);
+    const current = winners.get(identity);
+    if (!current || key.revision > current.key.revision) {
+      winners.set(identity, observation);
+      conflicts.delete(identity);
+    } else if (
+      key.revision === current.key.revision &&
+      (events.length !== current.events.length ||
+        events.some(({ time }, i) => time !== current.events[i].time))
+    ) {
+      conflicts.add(identity);
+    }
+  }
+  // Reject conflicting ordered times only if no newer revision superseded them.
+  if (conflicts.size)
+    throw new Error("Conflicting activity at latest revision");
   const counts = new Map<number, number>();
   let unknown = 0;
-  for (const { key, events } of samples) {
-    const identity = JSON.stringify([key.provider, key.id]);
-    if (seen.has(identity)) continue;
-    seen.add(identity);
+  for (const { events } of winners.values()) {
     for (const { time } of events) {
       if (time === null) {
         unknown++;
@@ -33,7 +49,7 @@ export function summarize(samples: Observation[]) {
     }
     days.push([iso(date), counts.get(date) ?? 0]);
   }
-  return { sessions: seen.size, unknown, days };
+  return { sessions: winners.size, unknown, days };
 }
 
 // Invented chart examples are independent of the 22 replay variants.
