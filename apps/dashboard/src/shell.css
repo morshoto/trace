@@ -71,7 +71,7 @@ main h1 {
 .language {
   max-width: var(--frame-width);
   margin: auto;
-  padding: 0 var(--space) var(--space);
+  padding: 0.5rem var(--space) var(--space);
 }
 .language label {
   display: flex;
@@ -91,4 +91,6 @@ main h1 {
 .language-skip:focus {
   left: var(--space);
   z-index: 1;
+  background: var(--surface);
+  padding: 0.5rem 1rem;
 }

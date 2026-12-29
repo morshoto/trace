@@ -130,13 +130,16 @@ function Frame({ current, settings, local, children }: FrameProps) {
           {settings}
         </div>
       </header>
-      <button
-        type="button"
+      <a
+        href="#trace-language"
         className="language-skip"
-        onClick={() => picker.current?.querySelector("select")?.focus()}
+        onClick={(event) => {
+          event.preventDefault();
+          picker.current?.querySelector("select")?.focus();
+        }}
       >
         {m.language}
-      </button>
+      </a>
       <main key={current}>
         <p className="context">
           {local ? m.localWorkspace : m.syntheticWorkspace}
