@@ -16,6 +16,7 @@ test("route registry resolves every page barrel, including fallback", async () =
   expect(Object.keys(pages).sort()).toEqual([
     "explorer",
     "missing",
+    "oneOnOne",
     "overview",
     "review",
     "session",

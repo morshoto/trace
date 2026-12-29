@@ -487,3 +487,35 @@ test("rejects foreign previews and drops pending topics on session switch", asyn
   await screen.findByText("No decisions found.");
   expect(screen.queryByText("Discuss When?")).toBeNull();
 });
+test("the private 1on1 handoff restores the same selection and trigger on Escape", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const base = exchange();
+    const client: LocalClient = {
+      ...base,
+      review: editable.load,
+      briefing: suggest,
+    };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("harbor"));
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    await user.click(await screen.findByRole("checkbox"));
+    const trigger = await screen.findByRole("button", { name: "Open 1on1" });
+    await user.click(trigger);
+    await screen.findByRole("heading", { name: "1on1", level: 1 });
+    expect(location.hash).toBe("#explorer");
+    await user.keyboard("{Escape}");
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
