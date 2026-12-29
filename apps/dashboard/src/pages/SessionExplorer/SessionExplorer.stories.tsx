@@ -23,6 +23,8 @@ const search: Record<string, SessionSearch> = {
           : [
               {
                 id: "codex-normal",
+                directory: { key: "unknown", label: "Unknown" },
+                executionCount: 0,
                 revision: 1,
                 provider: "codex",
                 count: 3,
@@ -111,14 +113,9 @@ const meta = {
     <SessionExplorer
       key={JSON.stringify([state, initialFilters])}
       initialFilters={initialFilters}
+      facets={state === "Indexed" || !!initialFilters}
       search={search[state]}
-      detail={
-        state === "Long"
-          ? history
-          : state === "Indexed"
-            ? undefined
-            : demoDetail
-      }
+      detail={state === "Long" ? history : demoDetail}
     />
   ),
 } satisfies Meta<Args>;
@@ -193,3 +190,79 @@ export const ToolResult: Story = {
 };
 
 export const Japanese: Story = { globals: { locale: "ja" } };
+
+import { browse, inspectProject, project } from "../../../qa/facet-example.js";
+export const DirectoryPreview: Story = {
+  parameters: { local: true },
+  render: () => (
+    <SessionExplorer facets search={browse} detail={inspectProject} />
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.hover(await canvas.findByRole("button", { name: /調査/ }));
+    await expect(
+      await canvas.findByText("確認", { selector: "blockquote" }),
+    ).toBeVisible();
+  },
+};
+export const IncomingHour: Story = {
+  parameters: { local: true },
+  render: () => (
+    <SessionExplorer
+      facets
+      search={browse}
+      detail={inspectProject}
+      initialFilters={{
+        hour: 5,
+        directory: project.directory?.key,
+        dateMode: "activity",
+        from: "2026-11-01",
+        to: "2026-11-01",
+      }}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: /Preview session 1|プレビューを開く 1/,
+      }),
+    );
+    await expect(
+      canvas.getByRole("button", { name: /Open session|セッションを開く/ }),
+    ).toHaveFocus();
+  },
+};
+export const MissingPreview: Story = {
+  parameters: { local: true },
+  render: () => (
+    <SessionExplorer
+      facets
+      search={async () => ({
+        ok: true,
+        value: {
+          directories: [{ key: "unknown", label: "Unknown" }],
+          items: [
+            {
+              ...project,
+              label: longId,
+              labelSource: "derived",
+              directory: { key: "unknown", label: "Unknown" },
+              executionCount: null,
+              startedAt: null,
+            },
+          ],
+          partial: false,
+          cursor: null,
+        },
+      })}
+      detail={async () => ({ ok: false, error: "missing" })}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.hover(
+      await canvas.findByRole("button", { name: /repeated-session/ }),
+    );
+    await expect(
+      await canvas.findByText(/Preview unavailable|プレビューを表示できません/),
+    ).toBeVisible();
+  },
+};
