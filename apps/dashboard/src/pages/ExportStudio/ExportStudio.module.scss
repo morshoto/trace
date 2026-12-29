@@ -9,7 +9,9 @@
   textarea {width:100%;resize:vertical;min-height:3rem;border:var(--border);border-radius:.6rem;font:inherit;font-weight:400;color:var(--ink);background:var(--page);padding:.7rem;}
   small {color:var(--muted);font-size:.875rem;}
   li {margin-block:.75rem;white-space:pre-wrap;}
-  ol {padding-inline-start:1.5rem;}
+  ol {padding-inline-start:1.5rem;margin:0;}
+  button:disabled {cursor:not-allowed;color:var(--muted);background:var(--page);}
+  select {font-weight:400;}
   output {font-weight:600;color:var(--accent);}
   .primary:not(:disabled){background:var(--accent);color:var(--surface);border-color:var(--accent);font-weight:600;}
 }

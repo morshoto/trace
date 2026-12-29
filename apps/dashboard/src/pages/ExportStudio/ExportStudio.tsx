@@ -81,9 +81,28 @@ function Studio({
       const value = result.value;
       if (value.type === "options")
         setChoices(value.choices.map((c) => ({ ...c, checked: false })));
-      else if (value.type === "preview" && value.preview.format === format)
+      else if (value.type === "preview" && value.preview.format === format) {
+        // Mirror the checked prose in the editor too. The private source stays unchanged.
+        const { items } = value.preview.projection;
+        if (
+          items.length !== selected.length ||
+          items.some((item) => "question" in item === diagram)
+        )
+          throw Error();
+        let index = 0;
+        setChoices(
+          choices.map((choice) => {
+            if (!choice.checked) return choice;
+            const item = items[index++];
+            return {
+              ...choice,
+              topic: item.topic,
+              question: "question" in item ? item.question : choice.question,
+            };
+          }),
+        );
         show(value.preview);
-      else if (value.type === "approve" && value.receipt.format === format)
+      } else if (value.type === "approve" && value.receipt.format === format)
         approve(value.receipt);
       else throw Error();
       setStatus("ready");
