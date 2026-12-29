@@ -1,3 +1,4 @@
+import type { LocalClient, Send } from "./bridge.js";
 import { Explorer } from "./explorer.js";
 import { demoSearch } from "./demo-search.js";
 import { Checkpoint } from "./checkpoint.js";
@@ -22,34 +23,54 @@ import { Shell } from "./shell.js";
 const root = document.getElementById("root");
 if (!root) throw new Error("Dashboard root missing");
 document.documentElement.dataset.theme = readPreference();
+const host = window as Window & {
+  traceRequest?: Send;
+  traceLocal?: LocalClient;
+};
+const send = host.traceRequest;
+if (send)
+  host.traceLocal = {
+    search: (query) => send({ op: "search", query }),
+    detail: (key) => send({ op: "detail", key }),
+  };
+const local = host.traceLocal;
 createRoot(root).render(
-  <Shell
-    explorer={
-      <Explorer
-        search={
-          __QA__
-            ? (query) =>
-                (
-                  (window as Window & { searchProbe?: typeof demoSearch })
-                    .searchProbe ?? demoSearch
-                )(query)
-            : demoSearch
-        }
-      />
-    }
-    session={
-      <Checkpoint
-        wait={__QA__ ? waitForProbe : undefined}
-        rows={__SYNTHETIC_CASES__}
-      />
-    }
-    overview={
-      <>
-        <Activity samples={demo} />
-        <a href="#explorer">Session Explorer</a> ·{" "}
-        <a href="#session">Open session sample</a>
-      </>
-    }
-    settings={<ThemePicker />}
-  />,
+  local ? (
+    <Shell
+      local
+      settings={<ThemePicker />}
+      explorer={<Explorer {...local} />}
+      overview={<a href="#explorer">Session Explorer</a>}
+    />
+  ) : (
+    <Shell
+      explorer={
+        <Explorer
+          search={
+            __QA__
+              ? (query) =>
+                  (
+                    (window as Window & { searchProbe?: typeof demoSearch })
+                      .searchProbe ?? demoSearch
+                  )(query)
+              : demoSearch
+          }
+        />
+      }
+      session={
+        <Checkpoint
+          wait={__QA__ ? waitForProbe : undefined}
+          rows={__SYNTHETIC_CASES__}
+        />
+      }
+      overview={
+        <>
+          <Activity samples={demo} />
+          <a href="#explorer">Session Explorer</a> ·{" "}
+          <a href="#session">Open session sample</a>
+        </>
+      }
+      settings={<ThemePicker />}
+    />
+  ),
 );

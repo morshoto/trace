@@ -1,0 +1,136 @@
+import { Worker } from "node:worker_threads";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser } from "playwright";
+import type { Request, dispatch } from "./bridge.js";
+
+type Response =
+  | Awaited<ReturnType<typeof dispatch>>
+  | { ok: false; error: "stale" };
+
+export async function startWorker(cache: string, root: string) {
+  const worker = new Worker(new URL("./worker.js", import.meta.url), {
+    workerData: { cache, root },
+  });
+  const pending = new Map<number, (response: Response) => void>();
+  let sequence = 0;
+  let closing: Promise<number> | undefined;
+  const stale = { ok: false, error: "stale" } as const;
+  function close() {
+    if (!closing) {
+      closing = worker.terminate();
+      for (const resolve of pending.values()) resolve(stale);
+      pending.clear();
+    }
+    return closing;
+  }
+  const stopped = new Promise<void>((resolve) =>
+    worker.once("exit", () => {
+      close();
+      resolve();
+    }),
+  );
+  worker.on("error", close);
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(close, 30000);
+    worker.on("message", ({ ready, id, result }) => {
+      if (ready) {
+        clearTimeout(timer);
+        resolve();
+        return;
+      }
+      pending.get(id)?.(result);
+      pending.delete(id);
+    });
+    stopped.then(() => {
+      clearTimeout(timer);
+      reject(Error("Worker unavailable"));
+    });
+  });
+  function request(input: Request): Promise<Response> {
+    if (closing) return Promise.resolve(stale);
+    return new Promise((resolve) => {
+      const id = ++sequence;
+      pending.set(id, resolve);
+      try {
+        worker.postMessage({ id, input });
+      } catch {
+        pending.delete(id);
+        resolve({ ok: false, error: "invalid" });
+      }
+    });
+  }
+  return { request, close, stopped };
+}
+
+// A synthetic origin lets Chromium load ES modules without a listening socket.
+const origin = "https://trace.invalid";
+export async function openDashboard(
+  cache: string,
+  root: string,
+  headless = false,
+) {
+  const worker = await startWorker(cache, root);
+  let browser: Browser | undefined;
+  let cleanup: Promise<void> | undefined;
+  function close() {
+    cleanup ??= Promise.all([worker.close(), browser?.close()]).then(() => {});
+    return cleanup;
+  }
+  try {
+    browser = await chromium.launch({
+      headless,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+    });
+    const context = await browser.newContext({
+      offline: true,
+      serviceWorkers: "block",
+      acceptDownloads: false,
+    });
+    await context.routeWebSocket("**/*", (socket) => socket.close());
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (
+        request.method() !== "GET" ||
+        url.origin !== origin ||
+        url.search ||
+        !(
+          url.pathname === "/" ||
+          /^\/assets\/[\w.-]+\.(js|css|woff2)$/.test(url.pathname)
+        )
+      )
+        return route.abort();
+      const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+      await route.fulfill({
+        path: fileURLToPath(new URL("./web/" + name, import.meta.url)),
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Security-Policy":
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        },
+      });
+    });
+    const page = await context.newPage();
+    await page.exposeBinding("traceRequest", ({ frame }, input: Request) => {
+      if (
+        frame !== page.mainFrame() ||
+        frame.url().split("#")[0] !== origin + "/"
+      )
+        return { ok: false, error: "denied" };
+      return worker.request(input);
+    });
+    const closed = Promise.race([
+      worker.stopped,
+      new Promise<void>((resolve) => page.once("close", () => resolve())),
+    ]).then(close);
+    await page.goto(origin + "/#explorer");
+    await page
+      .getByRole("region", { name: "Search sessions" })
+      .waitFor({ timeout: 10000 });
+    return { page, close, closed };
+  } catch {
+    await close();
+    throw Error("Dashboard unavailable");
+  }
+}
