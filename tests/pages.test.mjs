@@ -114,3 +114,22 @@ test("a catalog entry for another component cannot cover a route", () => {
       error.message.includes(`${page}.stories.tsx`),
   );
 });
+
+test("each barrel exposes both the page and its public props", (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), "trace-exports-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const copy = join(tmp, "pages");
+  cpSync(original, copy, { recursive: true });
+  for (const { page, route } of inventory(copy)) {
+    const path = join(copy, page, "index.ts");
+    const source = readFileSync(path);
+    for (const only of [page, `type ${page}Props`]) {
+      writeFileSync(path, `export { ${only} } from "./${page}.js";`);
+      assert.throws(
+        () => inventory(copy),
+        new RegExp(`${route}.*${page}/index.ts`),
+      );
+    }
+    writeFileSync(path, source);
+  }
+});
