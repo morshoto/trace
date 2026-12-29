@@ -91,3 +91,15 @@
    thead th:first-child {width:39%;}
  }
 }
+.history {
+ margin-block:2rem;
+ ol {list-style:none;padding:0;}
+ li {border-top:var(--border);padding-block:1rem;}
+ li > div {display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1rem;}
+ b {margin-inline-start:auto;}
+ p,details {margin-block:.4rem;color:var(--muted);font-size:.9rem;}
+ summary {cursor:pointer;width:fit-content;padding-block:.45rem;}
+ code {white-space:normal;overflow-wrap:anywhere;}
+ button {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+ button[aria-pressed="true"] {font-weight:700;text-decoration:underline;text-underline-offset:.2em;}
+}

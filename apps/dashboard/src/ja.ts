@@ -2,6 +2,33 @@ import type { en } from "./en.js";
 
 const number = new Intl.NumberFormat("ja").format;
 export const ja = {
+  runHistory: "評価履歴",
+  runEmpty: "評価履歴はありません。",
+  runModel: "評価モデル",
+  runInspect: "スコアを表示",
+  runUnavailable: "この版の根拠は確認できません。",
+  runPrevious: "前回の結果との差",
+  runDifferent: "比較対象外",
+  runPolicy: "プロファイルまたは評価モデルが変更されました",
+  runScope: "記録または修正内容が変更されました",
+  runCoverage: "評価範囲が異なるか、根拠が不足しています",
+  runProvenance: "評価の詳細",
+  runPrompt: "プロンプトのハッシュ",
+  runConfig: "設定のハッシュ",
+  runCorrection: "修正の版",
+  runState: {
+    complete: "完了",
+    insufficient: "根拠不足",
+    cancelled: "キャンセル済み",
+    superseded: "新しい評価に置換済み",
+    running: "実行中",
+    failed: "失敗",
+  },
+  runMode: {
+    cache: "保存済みの結果",
+    reuse: "根拠を再利用",
+    fresh: "新規抽出",
+  },
   editReason: "理由を編集",
   originalReason: "元の理由",
   correctedReason: "修正後の理由",
