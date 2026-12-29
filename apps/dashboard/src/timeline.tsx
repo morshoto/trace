@@ -311,6 +311,10 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   );
   const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
+  const alignment = useRef<HTMLButtonElement | null>(null);
+  function releaseAlignment() {
+    alignment.current = null;
+  }
   const pending = useRef<{ index: number; item: number } | null>(null);
   const [sizes, resize] = useState(new Map<number, number>());
   const layout = useMemo(() => {
@@ -443,8 +447,14 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
         )
           box.scrollTop = Math.max(0, y - 12);
         button.focus({ preventScroll: true });
-        if (target)
+        if (
+          target &&
+          button.dataset.event === target.event &&
+          button.dataset.item === String(target.item)
+        ) {
+          alignment.current = button;
           button.scrollIntoView?.({ block: "center", inline: "nearest" });
+        }
         setTop(box.scrollTop);
       }
     }
@@ -472,6 +482,16 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       observer.observe(node);
     return () => observer.disconnect();
   });
+  // The first jump can be clamped by the estimated list height. Reposition
+  // after measured offsets are committed, until the user takes control.
+  useLayoutEffect(() => {
+    const button = alignment.current;
+    if (!target || !button || document.activeElement !== button) {
+      releaseAlignment();
+      return;
+    }
+    button.scrollIntoView?.({ block: "center", inline: "nearest" });
+  }, [sizes, target]);
   function toggle(group: number) {
     const next = new Set(folded);
     if (next.has(group)) next.delete(group);
@@ -559,6 +579,10 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
       <div
         className={"viewport " + styles.reading}
         ref={viewport}
+        onWheelCapture={releaseAlignment}
+        onPointerDownCapture={releaseAlignment}
+        onKeyDownCapture={releaseAlignment}
+        onTouchMoveCapture={releaseAlignment}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       >
         <ol aria-label={m.timeline} style={{ height: total }}>
