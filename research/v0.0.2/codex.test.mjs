@@ -57,3 +57,19 @@ test('missing identity cannot merge into a named session', () => {
   assert.equal(result.events.length,0)
   assert.ok(result.gaps.length)
 })
+
+test('subagent ancestry and uncertain authorship survive replay',()=>{
+  const child = row('session_meta',{id:'child',source:{subagent:{thread_spawn:{parent_thread_id:'A'}}}})
+  const result = replayLines(child,user)
+  assert.equal(result.parent,'A')
+  assert.notEqual(result.events[0].actor,'user')
+})
+test('different sessions with equal text remain distinct',()=>{
+  const result = replayLines(meta,user,row('session_meta',{id:'B'}),user)
+  assert.deepEqual(result.events.map(e=>e.session),['A','B'])
+})
+test('unknown record shapes signal a gap without guessing a speaker',()=>{
+  const result = replayLines(meta,row('future',{role:'user'}),user)
+  assert.equal(result.gaps.length,1)
+  assert.equal(result.events.length,1)
+})
