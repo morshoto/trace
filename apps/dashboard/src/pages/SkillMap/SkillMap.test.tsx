@@ -113,7 +113,7 @@ test("long rubric labels span the table rather than a narrow score column", asyn
   expect(header.getAttribute("colspan")).toBe("3");
 });
 
-import { historyExample } from "../../../qa/history-example.js";
+import { historyExample } from "../../../qa/skill-example.js";
 import { EvaluationHistory } from "./EvaluationHistory.js";
 
 test("history compares consecutive comparable successes and selects by keyboard without evaluating", async () => {
@@ -233,7 +233,9 @@ if (!HTMLDialogElement.prototype.showModal) {
     this.open = false;
   };
 }
+
 import { evaluationFixture } from "../../../qa/evaluation-example.js";
+
 test("selecting or opening the dialog never invokes an evaluator and failure preserves the applied profile", async () => {
   const fixture = evaluationFixture("failed");
   const user = userEvent.setup();
@@ -281,7 +283,8 @@ test("a pending evaluation cancels and cannot publish into a different session",
   expect(screen.queryByRole("meter")).toBeNull();
 });
 
-import { historyView } from "../../../qa/history-example.js";
+import { historyView } from "../../../qa/skill-example.js";
+
 test("reopening restores runs and historical selection with no new evaluation", async () => {
   const view = historyView("history");
   const client = vi.fn(async () => ({ ok: true as const, value: view }));

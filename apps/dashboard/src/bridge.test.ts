@@ -1,6 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { createClient, type Key } from "../../../contracts/v2/client.mjs";
-import { readFileSync } from "node:fs";
 import {
   claudeReader,
   codexReader,
@@ -263,8 +263,9 @@ test("evaluation forwards only bound requests and refuses cross-session history"
   ).toBe(false);
 });
 
-import { historyExample } from "../qa/history-example.js";
+import { historyExample } from "../qa/skill-example.js";
 import type { RunRecord } from "./evaluation.js";
+
 test("the history bridge admits only citation-free projections of earlier revisions of the same session", async () => {
   const run = historyExample();
   const key = { ...run.key, revision: 3 };

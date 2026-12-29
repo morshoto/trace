@@ -1,17 +1,18 @@
-import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type {
+  Choice,
   EvaluationClient,
   EvaluationView,
-  Choice,
   RunRecord,
   Stage,
 } from "../../evaluation.js";
-import { sameKey } from "../../review.js";
-import { validSkills, type SkillReport } from "../../skills.js";
 import { useLocale } from "../../locale.js";
+import { sameKey } from "../../review.js";
+import { type SkillReport, validSkills } from "../../skills.js";
 import { SkillChart, type SkillMapProps } from "./SkillMap.js";
 import styles from "./SkillMap.module.scss";
+
 type Props = Pick<
   SkillMapProps,
   "sessionKey" | "log" | "onEvidence" | "renderHistory"
@@ -288,9 +289,7 @@ export function Evaluation({
           )}
         </section>
       )}
-      {report && !applied?.evidenceAvailable && (
-        <output>{m.evalStale}</output>
-      )}
+      {report && !applied?.evidenceAvailable && <output>{m.evalStale}</output>}
       {valid && report && applied?.evidenceAvailable && (
         <form
           className={styles.weights}

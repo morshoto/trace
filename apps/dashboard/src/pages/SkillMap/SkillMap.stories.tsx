@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, expect, fn } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import { skillsExample } from "../../../qa/skill-example.js";
 import { SkillMap } from "./index.js";
 
@@ -66,7 +66,7 @@ export const Unavailable: Story = {
   },
 };
 
-import { type HistoryCase, historyView } from "../../../qa/history-example.js";
+import { type HistoryCase, historyView } from "../../../qa/skill-example.js";
 
 function historical(mode: HistoryCase): Story {
   const value = historyView(mode);
@@ -85,7 +85,9 @@ export const History = historical("history");
 export const ChangedPolicy = historical("changed-policy");
 export const StaleHistory = historical("stale-history");
 export const EmptyHistory = historical("empty-history");
+
 import { normalEvaluation } from "../../../qa/evaluation-example.js";
+
 function evaluationStory(
   mode: "ready" | "complete" | "failed" | "pending",
   action?: "confirm" | "weights" | "run",

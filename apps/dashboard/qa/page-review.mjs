@@ -267,7 +267,7 @@ async function review() {
               .first()
               .click();
             if (variant.includes("history") || variant === "changed-policy") {
-              const { historyView } = await import("./history-example.ts");
+              const { historyView } = await import("./skill-example.ts");
               await live.evaluate((value) => {
                 window.traceLocal.evaluation = async (_key, action) => {
                   if (action.type !== "open") throw Error("Read-only history");
