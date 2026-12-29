@@ -112,10 +112,12 @@ function SessionMap({
 }
 export function SkillChart({
   headingRef,
+  controls,
   report,
   onEvidence,
 }: {
   headingRef?: React.Ref<HTMLHeadingElement>;
+  controls?: ReactNode;
   report?: SkillReport;
   onEvidence: SkillMapProps["onEvidence"];
 }) {
@@ -207,6 +209,7 @@ export function SkillChart({
         </figure>
         <p className={styles.note}>{m.skillCalculation}</p>
       </div>
+      {controls}
       <table>
         <caption>{m.skillEvidence}</caption>
         <thead>
