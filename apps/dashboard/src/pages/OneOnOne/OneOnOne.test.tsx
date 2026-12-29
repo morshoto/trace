@@ -195,3 +195,32 @@ test("blocked sources require removal and explicit review, saved text survives u
   ).toBeTruthy();
   expect(local.editBriefing).not.toHaveBeenCalled();
 });
+
+import { Shell, route } from "../../shell.js";
+import { exchange } from "../../../qa/exchange-example.js";
+test("dedicated local destination guards a memo before navigating away", async () => {
+  const prior = location.hash;
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  try {
+    location.hash = "#oneOnOne";
+    const user = userEvent.setup();
+    const local = { ...exchange(), ...client() };
+    render(<Shell local={local} explorer={() => local} />);
+    expect(route(location.hash)).toBe("oneOnOne");
+    expect(
+      screen.getByRole("link", { name: "1on1" }).getAttribute("aria-current"),
+    ).toBe("page");
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Session" }),
+      await screen.findByRole("option", { name: /harbor/ }),
+    );
+    await user.type(await screen.findByLabelText("Private memo"), "unsaved");
+    await user.click(screen.getByRole("link", { name: "Overview" }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(screen.getByDisplayValue("unsaved")).toBeTruthy();
+    expect(location.hash).toBe("#oneOnOne");
+  } finally {
+    confirm.mockRestore();
+    location.hash = prior;
+  }
+});
