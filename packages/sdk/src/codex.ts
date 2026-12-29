@@ -20,13 +20,13 @@ function inherited(row: ReturnType<typeof record>) {
   );
 }
 
-function text(output: unknown) {
+function text(output: unknown, format = "input_text") {
   if (typeof output === "string") return output;
   if (
     Array.isArray(output) &&
     output.length &&
     output.every(
-      (block) => block?.type === "input_text" && typeof block.text === "string",
+      (block) => block?.type === format && typeof block.text === "string",
     )
   )
     return output.map((block) => block.text).join("\n");
@@ -50,6 +50,44 @@ function repeatsHistory(
         timestamp(rows[start + j]?.timestamp) !== null,
     )
   );
+}
+
+function mirrorKey(
+  row: ReturnType<typeof record>,
+  role: string,
+  value: string,
+) {
+  return JSON.stringify([row.agentId ?? row.payload.agentId, role, value]);
+}
+
+// A semantic observation replaces at most one matching transport observation
+// in its own segment. Equal messages within either channel remain distinct.
+function semanticCounts(
+  rows: ReturnType<typeof record>[],
+  start: number,
+  end: number,
+) {
+  const counts = new Map<string, number>();
+  for (let i = start; i < end; i++) {
+    const row = rows[i];
+    const body = row?.payload;
+    if (
+      row?.type !== "event_msg" ||
+      typeof body?.message !== "string" ||
+      !body.message
+    )
+      continue;
+    const role =
+      body.type === "user_message"
+        ? "user"
+        : body.type === "agent_message"
+          ? "assistant"
+          : undefined;
+    if (!role) continue;
+    const key = mirrorKey(row, role, body.message);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
 }
 
 export const codexReader: Reader = {
@@ -80,6 +118,7 @@ export const codexReader: Reader = {
       let segment = 0;
       let supported = false;
       let firstEvent = 0;
+      let mirrors = new Map<string, number>();
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const body = row?.payload;
@@ -115,6 +154,7 @@ export const codexReader: Reader = {
           );
           if (repeatsHistory(history, lines, rows, i + 1, end))
             i += history.length;
+          mirrors = semanticCounts(rows, i + 1, end);
           continue;
         }
         const agent = row?.agentId ?? body?.agentId;
@@ -184,6 +224,34 @@ export const codexReader: Reader = {
                 ? "context"
                 : "developer";
           event = { ...base, kind: "message", speaker, text: body.message };
+        } else if (
+          supported &&
+          row?.type === "response_item" &&
+          body?.type === "message" &&
+          ["user", "assistant", "system", "developer"].includes(body.role) &&
+          Array.isArray(body.content) &&
+          text(
+            body.content,
+            body.role === "assistant" ? "output_text" : "input_text",
+          )
+        ) {
+          const value = text(
+            body.content,
+            body.role === "assistant" ? "output_text" : "input_text",
+          ) as string;
+          const key = mirrorKey(row, body.role, value);
+          const remaining = mirrors.get(key) ?? 0;
+          if (remaining > 0) {
+            mirrors.set(key, remaining - 1);
+            continue;
+          }
+          const speaker =
+            body.role === "assistant"
+              ? "assistant"
+              : body.role === "user" && !child && !inherited(row)
+                ? "unknown"
+                : "context";
+          event = { ...base, kind: "message", speaker, text: value };
         } else if (
           supported &&
           row?.type === "response_item" &&
