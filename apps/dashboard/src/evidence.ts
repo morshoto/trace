@@ -3,6 +3,7 @@ import type { EvidenceSpan, ReplayV3 } from "@trace-internal/sdk";
 import { sameKey, type Citation } from "./review.js";
 
 export type EvidenceVisit = {
+  fromSkills?: boolean;
   target?: EvidenceSpan;
   onTarget: (found: boolean) => void;
   back: () => void;

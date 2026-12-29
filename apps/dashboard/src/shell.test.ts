@@ -19,6 +19,7 @@ test("route registry resolves every page barrel, including fallback", async () =
     "overview",
     "review",
     "session",
+    "skills",
   ]);
   for (const [hash, name] of [
     ["#overview", "Overview"],
