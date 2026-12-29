@@ -84,3 +84,12 @@ test("late loaders cannot replace a new session", async () => {
   expect(await screen.findByText("Trace default")).toBeTruthy();
   expect(screen.queryByText(report.profileLabel)).toBeNull();
 });
+test("a scored axis opens its first citation from the keyboard",async()=>{
+ const onEvidence=vi.fn()
+ render(<SkillMap {...base} onEvidence={onEvidence} load={async()=>({ok:true,value:report})}/>)
+ const chart=await screen.findByRole("figure")
+ const axis=within(chart).getByRole("button",{name:/日程の明示/})
+ axis.focus()
+ await userEvent.keyboard("{Enter}")
+ expect(onEvidence).toHaveBeenCalledExactlyOnceWith(report.metrics[0].evidence[0])
+})
