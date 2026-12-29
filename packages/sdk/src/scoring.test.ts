@@ -475,3 +475,25 @@ test("custom choice criteria use the team scale without guessing semantics from 
     metrics: [{ id: "selection", evidence: [choice.span] }],
   });
 });
+
+test("fractional weights preserve exact endpoints and tiny observed scores", () => {
+  const { profile, observations, evaluate } = setup();
+  profile.metrics[0].weight = 0.69;
+  observations[1].score = 100;
+  const scored = evaluate();
+  expect(scored.total).toBe(100);
+  expect(reweightScores(scored, { risk: 0.69, validation: 0 }).total).toBe(100);
+  observations[0].score = 100;
+  observations[0].evidence = observations[1].evidence;
+  expect(reweightScores(evaluate(), { risk: 1, validation: 3 }).total).toBe(
+    100,
+  );
+  observations[1].score = 0.25;
+  observations[0].score = 0.75;
+  expect(
+    reweightScores(evaluate(), {
+      risk: Number.MIN_VALUE,
+      validation: Number.MIN_VALUE,
+    }),
+  ).toMatchObject({ total: 0.5, coverage: 1 });
+});
