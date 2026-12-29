@@ -7,3 +7,7 @@ Open any valid review privately. Append attempts in lifecycle order. No attempts
 ## Activity v2
 
 Pair a v1 session with activity(session) on migration. Verify provider, ID, revision and ordered event IDs on every read. Use ordered synthetic source event timestamps only, as integer UTC epoch milliseconds in the JavaScript Date range or null. The first event establishes start. Last activity is the maximum observed time. Group by UTC day, keeping null separate. Never infer dates from import, file or evaluation clocks. Replay order wins over ties and clock skew. On an append with increased revision retain earlier evidence, accept previously missing observations and reject conflicting values.
+
+## Capability v2
+
+Both consumers call capability(session). Reject unsupported malformed, conflicting or caller-flagged records. View-only reasons are version (unknown or unverified), child, tool, ambiguous (including gaps) and unverified content. Only exact normalized matches to the two frozen normal synthetic controls are supported. This conservative allowlist is for offline fixtures only. Inspect historical results separately. Always call evaluate(session, scorer) for new runs. It checks before invoking a trusted local scorer and validates evidence after return.
