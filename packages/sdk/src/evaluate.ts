@@ -37,6 +37,7 @@ export type PreparedEvaluation = ReturnType<typeof loadProfile> & {
   correctionRevision: number;
   correctionScope: string;
   extraction: "hit" | "miss";
+  validate(scores: SkillScores): void;
   guard(): void;
   check(): Promise<void>;
   run(signal?: AbortSignal): Promise<SkillScores>;
@@ -69,7 +70,10 @@ export const localRubric: LocalEvaluator = {
         isDeepStrictEqual(anchors, decision?.anchors)
       ) {
         const choice = evidence.find(
-          (e) => e.text === "I chose to test the boundary.",
+          (e) =>
+            e.kind !== "choice" &&
+            /^I chose to [a-z]+(?: [a-z]+){1,16}\.$/u.test(e.text) &&
+            !/\b(if|unless|not|never|but|maybe|or|because)\b/u.test(e.text),
         );
         if (choice)
           return {
@@ -131,9 +135,8 @@ export async function prepareEvaluation(
   const store = correctionStore(cache, root, read.value);
   const { overlay, source, replay, extractor } = store;
   const analysis = await analyzeSession(cache, root, key);
-  const evidence = scoringEvidence(log, overlay).map(
-    ({ span: _, ...item }) => item,
-  );
+  const candidates = scoringEvidence(log, overlay);
+  const evidence = candidates.map(({ span: _, ...item }) => item);
   const payload: EvaluationPayload = {
     prompt: profile.prompt,
     metrics: profile.metrics.map(({ weight: _, ...metric }) => metric),
@@ -156,6 +159,20 @@ export async function prepareEvaluation(
     guard();
   }
   await check();
+  function validate(scores: SkillScores) {
+    const rows = scores.metrics.map(({ id, score, explanation, evidence }) => ({
+      id,
+      score,
+      explanation,
+      evidence: evidence.map((span) => {
+        const match = candidates.find((c) => isDeepStrictEqual(c.span, span));
+        if (!match) throw Error("Ineligible stored evidence");
+        return match.id;
+      }),
+    }));
+    if (!isDeepStrictEqual(scoreProfile(profile, log, overlay, rows), scores))
+      throw Error("Inconsistent stored scores");
+  }
   async function run(signal?: AbortSignal) {
     await check();
     signal?.throwIfAborted();
@@ -206,6 +223,7 @@ export async function prepareEvaluation(
     correctionScope: overlay.scope,
     extraction: analysis.cache,
     guard,
+    validate,
     check,
     run,
   };
