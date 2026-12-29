@@ -30,11 +30,22 @@ exact repeats of an agent-scoped event ID. A partial overlap without IDs
 cannot prove a replay. Keep separate positions and do not infer chronology
 across files. Identical text alone never identifies a replayed segment.
 
-Only semantic event_msg user messages can supply developer attribution.
-Typed assistant output_text is visible. Transport-only user input_text
-has unknown authorship, while system and developer instructions are
-context. Within one segment a semantic message replaces at most one
-matching transport mirror with the same agent, provider ID, role and text. Without
+Semantic event_msg user messages can supply developer attribution. For
+0.169.1 segments, a main-actor response_item user message can also qualify.
+The [writer](https://github.com/openai/codex/blob/c376cf7396eff83ce4c6ac61b9553df142e7a0be/codex-rs/core/src/session/mod.rs#L3994-L4019)
+aligns each input_text block with a classification and [origin](https://github.com/openai/codex/blob/c376cf7396eff83ce4c6ac61b9553df142e7a0be/codex-rs/protocol/src/models/item_metadata.rs#L54-L86).
+Under payload.internal_chat_message_metadata_passthrough, require one
+content_item_kinds entry of `user.text` and one content_item_metadata
+entry of `{"provenance":{"type":"user"}}` per block, in order. Missing
+origin, unmatched lengths, legacy defaults and extra provenance fields
+cannot establish authorship. Omit mixed classifications, hidden phases,
+encrypted material and instruction, harness or tool content. Other
+versions retain the earlier transport attribution rules.
+
+Typed assistant output_text is visible. System and developer instructions
+are context. Within one segment a semantic message replaces at most one
+matching transport mirror with the same agent, inheritance status,
+provider ID, role and text. Without
 provider IDs, identical cross-channel observations may be ambiguous.
 Unrecognized rows and malformed lines leave gaps.
 Compaction leaves a compacted gap. Metadata, child and unfamiliar source
