@@ -217,6 +217,7 @@ test("a new revision or same-key source replacement never inherits notes or appr
   const first = await save(await read());
   writeFileSync(file, src.replace("When?", "Time?"));
   await expect(read()).rejects.toThrow();
+  await expect(save(first)).rejects.toBeInstanceOf(BriefingConflict);
   sync();
   expect(await read()).toMatchObject({
     saved: false,
@@ -232,6 +233,7 @@ test("a new revision or same-key source replacement never inherits notes or appr
     draft: { memo: "" },
   });
   await expect(read()).rejects.toThrow();
+  await expect(save(first)).rejects.toBeInstanceOf(BriefingConflict);
 });
 
 test("reject implicit, unselected, foreign, blank, duplicate and injected topic data", async () => {
