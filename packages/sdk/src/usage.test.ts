@@ -65,3 +65,83 @@ test("unmeasured turns reduce coverage without turning into zero samples", () =>
   expect(result.log?.usage).toMatchObject({ coverage: "partial", output: 4 });
   expect(result.log?.usage?.samples).toHaveLength(2);
 });
+
+test("mirrors with the same turn and partial cumulative totals are counted once", () => {
+  const record = {
+    type: "token_usage_record",
+    timestamp: 2,
+    payload: {
+      turn_id: "t1",
+      model: "sample-x",
+      usage: {
+        input_tokens: 6,
+        cached_input_tokens: 2,
+        output_tokens: 4,
+        total_tokens: 10,
+      },
+    },
+  };
+  const mirror = {
+    type: "event_msg",
+    timestamp: 1,
+    payload: {
+      type: "token_count",
+      turn_id: "t1",
+      info: { total_token_usage: { total_tokens: 10 } },
+    },
+  };
+  const usage = inspect([header, mirror, record]).log?.usage;
+  expect(usage).toMatchObject({
+    input: 6,
+    cachedInput: 2,
+    output: 4,
+    total: 10,
+    models: [{ model: "sample-x" }],
+  });
+  expect(usage?.samples).toHaveLength(1);
+});
+test("invalid aggregate overflow does not destroy the legacy session", () => {
+  const rows = [header, assistant, record(Number.MAX_SAFE_INTEGER), record(1)];
+  const result = inspect(rows);
+  expect(result.log?.usage).toMatchObject({
+    coverage: "unknown",
+    output: null,
+    samples: [],
+    bins: [],
+  });
+  expect(result.session.events[0].kind).toBe("message");
+});
+test("a child UUID cannot claim the main turn's measurement", () => {
+  const main = fixtures[4].records[0];
+  const child = { ...main, agentId: "child" };
+  const usage = inspect([child, main], "claude").log?.usage;
+  expect(usage?.samples).toEqual([{ event: "a_", time: 0, output: 4 }]);
+  expect(usage?.models).toEqual([{ event: "a_", model: "model-c" }]);
+});
+test("adjacent mirrored last-usage rows keep one sample per observation", () => {
+  const values = {
+    input_tokens: 4,
+    cached_input_tokens: 1,
+    output_tokens: 2,
+    total_tokens: 6,
+  };
+  const src = {
+    type: "token_usage_record",
+    timestamp: 2,
+    payload: { usage: values },
+  };
+  const paired = {
+    type: "event_msg",
+    timestamp: 2,
+    payload: { type: "token_count", info: { last_token_usage: values } },
+  };
+  const usage = inspect([header, assistant, src, paired, src, paired]).log
+    ?.usage;
+  expect(usage).toMatchObject({
+    input: 8,
+    cachedInput: 2,
+    output: 4,
+    total: 12,
+  });
+  expect(usage?.samples).toHaveLength(2);
+});

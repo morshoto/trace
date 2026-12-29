@@ -1,0 +1,75 @@
+[
+  {
+    "id": "exec_line4",
+    "event": "line4",
+    "time": 15,
+    "kind": "shell",
+    "names": [
+      "git",
+      "rg"
+    ],
+    "match": "heuristic",
+    "exit": 1,
+    "durationMs": 1125,
+    "skills": []
+  },
+  {
+    "id": "exec_line7",
+    "event": "line7",
+    "time": 21,
+    "kind": "mcp",
+    "names": [],
+    "match": "unknown",
+    "exit": null,
+    "durationMs": null,
+    "skills": []
+  },
+  {
+    "id": "exec_line9",
+    "event": "line9",
+    "time": 31,
+    "kind": "wrapper",
+    "names": [],
+    "match": "unknown",
+    "exit": null,
+    "durationMs": null,
+    "skills": []
+  },
+  {
+    "id": "exec_line12",
+    "event": "line12",
+    "time": 45,
+    "kind": "shell",
+    "names": [
+      "cat"
+    ],
+    "match": "heuristic",
+    "exit": 2,
+    "durationMs": null,
+    "skills": [
+      {
+        "name": "alpha",
+        "pattern": true
+      },
+      {
+        "name": "beta",
+        "pattern": true
+      },
+      {
+        "name": null,
+        "pattern": true
+      }
+    ]
+  },
+  {
+    "id": "exec_line14",
+    "event": "line14",
+    "time": 51,
+    "kind": "shell",
+    "names": [],
+    "match": "unknown",
+    "exit": null,
+    "durationMs": null,
+    "skills": []
+  }
+]

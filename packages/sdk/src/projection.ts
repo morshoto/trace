@@ -1,4 +1,5 @@
 import { facets } from "./facets.js";
+import { executions } from "./executions.js";
 import { usage } from "./usage.js";
 import type { Activity, Session, ReplayDetail, Reader } from "./ports.js";
 import { legacyReplay, readReplay } from "./replay-v3.js";
@@ -8,7 +9,7 @@ import { logEvents } from "./codex-log.js";
 export type ProjectionRow = {
   line: number;
   segment: number;
-  raw: Record<string, any> | null;
+  raw: Record<string, unknown> | null;
   supported: boolean;
   child: boolean;
 };
@@ -33,6 +34,7 @@ export function project(
   const log = legacyReplay(input.session, input.activity);
   if (input.session.provider === "codex")
     log.events = logEvents(input, log.events);
+  log.executions = executions(input);
   log.usage = usage(input);
   const { directory, title } = facets(input);
   log.directory = directory;
