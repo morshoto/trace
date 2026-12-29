@@ -19,7 +19,10 @@ revision causes refusal.
 ## Resume and attribution
 
 A session_meta starts a segment. Use the payload revision, envelope
-revision or next ordinal, in that order. Preserve the first physical line
+revision or next ordinal, in that order. A 0.169.1 stream with no explicit
+revision uses the count of non-replayed rows including segment headers.
+This detects appends. A same-length rewrite still requires a source
+fingerprint check by the index. Preserve the first physical line
 (one-based across the file) and segment ordinal of each event. Skip exact
 segment copies including their metadata. Across distinct segments collapse
 a byte-identical, fully timestamped replay of the entire prior history and

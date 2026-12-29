@@ -75,6 +75,7 @@ export const codexReader: Reader = {
       const identities = new Map<string, string>();
       const segments = new Set<string>();
       const history: string[] = [];
+      let deriveRevision = meta.cli_version === "0.169.1";
       let child = false;
       let segment = 0;
       let supported = false;
@@ -101,6 +102,8 @@ export const codexReader: Reader = {
               return { ok: false, error: "conflict" };
             session.revision = next;
           }
+          if (body.revision != null || row.revision != null)
+            deriveRevision = false;
           segment++;
           firstEvent = session.events.length;
           child ||= inherited(row);
@@ -114,7 +117,6 @@ export const codexReader: Reader = {
             i += history.length;
           continue;
         }
-        history.push(lines[i]);
         const agent = row?.agentId ?? body?.agentId;
         const providerId = row?.id ?? body?.id;
         if (identifier(providerId)) {
@@ -126,6 +128,7 @@ export const codexReader: Reader = {
           }
           identities.set(key, lines[i]);
         }
+        history.push(lines[i]);
         const source = {
           segment,
           line: i + 1,
@@ -220,6 +223,7 @@ export const codexReader: Reader = {
         session.events.push(event);
         times.push(timestamp(row?.timestamp));
       }
+      if (deriveRevision) session.revision = history.length + segment;
       return {
         ...finish(session, times),
         ...(details.length ? { details } : {}),
