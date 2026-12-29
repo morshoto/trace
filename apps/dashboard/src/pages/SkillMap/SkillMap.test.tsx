@@ -166,8 +166,9 @@ test.each([
 ])("history suppresses deltas for different %s", (field) => {
   const earlier = historyExample(1, 20),
     applied = historyExample(2);
-  if (field === "coverage") earlier.scores!.coverage = 0.5;
-  else if (field === "axes") earlier.scores!.metrics.reverse();
+  if (!earlier.scores) throw Error();
+  if (field === "coverage") earlier.scores.coverage = 0.5;
+  else if (field === "axes") earlier.scores.metrics.reverse();
   else if (field === "stale") earlier.evidenceAvailable = false;
   else
     Object.assign(earlier, {

@@ -68,6 +68,14 @@ export function EvaluationHistory({
     ({ key }) =>
       key.provider === sessionKey.provider && key.id === sessionKey.id,
   );
+  const previousById = new Map<string, Run>();
+  let prior: Run | undefined;
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const run = runs[i];
+    if (!run.scores) continue;
+    if (prior) previousById.set(run.id, prior);
+    prior = run;
+  }
   const stamp = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -86,11 +94,15 @@ export function EvaluationHistory({
       <h2 id={heading}>{m.runHistory}</h2>
       {!runs.length && <p>{m.runEmpty}</p>}
       <ol>
-        {runs.map((run, i) => {
+        {runs.map((run) => {
           const { profile, key, scores } = run;
           const available = run.evidenceAvailable && sameKey(key, sessionKey);
-          const previous = scores && runs.slice(i + 1).find((r) => r.scores);
-          const change = previous ? difference(run, previous) : null;
+          const previous = previousById.get(run.id);
+          const change = previous
+            ? available
+              ? difference(run, previous)
+              : "runScope"
+            : null;
           return (
             <li key={run.id}>
               <div>
