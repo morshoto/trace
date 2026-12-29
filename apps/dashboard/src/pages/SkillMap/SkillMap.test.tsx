@@ -110,3 +110,92 @@ test("long rubric labels span the table rather than a narrow score column", asyn
   });
   expect(header.getAttribute("colspan")).toBe("3");
 });
+// jsdom does not implement modal dialog methods. Native focus and Escape are checked in Chromium.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+}
+import { evaluationFixture } from "../../../qa/evaluation-example.js";
+test("selecting or opening the dialog never invokes an evaluator and failure preserves the applied profile", async () => {
+  const fixture = evaluationFixture("failed");
+  const user = userEvent.setup();
+  render(<SkillMap {...base} evaluation={fixture.client} />);
+  await user.selectOptions(await screen.findByLabelText("Profile"), "team");
+  await user.click(screen.getByRole("button", { name: "Evaluate" }));
+  const dialog = screen.getByRole("dialog");
+  for (const text of ["harbor", "2.1", "local-rubric-v1"])
+    expect(dialog.textContent).toContain(text);
+  expect(fixture.calls).toEqual(["open"]);
+  await user.click(
+    within(dialog).getByRole("button", { name: "Run evaluation" }),
+  );
+  expect((await screen.findByRole("alert")).textContent).toContain("previous");
+  expect(fixture.calls).toEqual(["open", "run"]);
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("80");
+});
+test("redrawing weight is local and leaves the original report untouched", async () => {
+  const fixture = evaluationFixture("ready");
+  const user = userEvent.setup();
+  render(<SkillMap {...base} evaluation={fixture.client} />);
+  const weight = await screen.findByLabelText("Weight · 日程の明示");
+  await user.clear(weight);
+  await user.type(weight, "10");
+  await user.click(screen.getByRole("button", { name: "Apply weights" }));
+  expect(await screen.findByText("20%", { selector: "dd" })).toBeTruthy();
+  expect(fixture.calls).toEqual(["open", "weights"]);
+  expect(fixture.view.reports[0].report?.coverage).toBe(0.6);
+});
+test("a pending evaluation cancels and cannot publish into a different session", async () => {
+  const fixture = evaluationFixture("pending");
+  const user = userEvent.setup();
+  const app = render(<SkillMap {...base} evaluation={fixture.client} />);
+  await user.click(await screen.findByRole("button", { name: "Evaluate" }));
+  await user.click(screen.getByRole("button", { name: "Run evaluation" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Cancel active evaluation" }),
+  );
+  expect(fixture.calls).toContain("cancel");
+  app.rerender(
+    <SkillMap {...base} sessionKey={{ ...report.key, revision: 5 }} />,
+  );
+  fixture.finish();
+  expect(await screen.findByText("Trace default")).toBeTruthy();
+  expect(screen.queryByRole("meter")).toBeNull();
+});
+test("a different job completing first never becomes the confirmed result", async () => {
+  const f = evaluationFixture("ready");
+  const conflicting = {
+    ...f.view.reports[0],
+    id: "6a246cd2-ca75-4566-8660-000000000004",
+    profile: { ...f.view.reports[0].profile, label: "Foreign winner" },
+  };
+  const client: typeof f.client = (key, action) =>
+    action.type === "run"
+      ? Promise.resolve({
+          ok: true,
+          value: {
+            ...f.view,
+            reports: [conflicting, ...f.view.reports],
+            resultId: f.view.reports[0].id,
+          },
+        })
+      : f.client(key, action);
+  render(<SkillMap {...base} evaluation={client} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Evaluate" }));
+  await user.click(screen.getByRole("button", { name: "Run evaluation" }));
+  await screen.findByText("Evaluation complete.");
+  expect(screen.queryByText(/Foreign winner/)).toBeNull();
+});
+test("the result precedes the weight editor so the chart stays easy to reach", async () => {
+  render(<SkillMap {...base} evaluation={evaluationFixture("ready").client} />);
+  const chart = await screen.findByRole("figure");
+  const editor = screen.getByRole("group", { name: "Adjust weights locally" });
+  expect(
+    chart.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

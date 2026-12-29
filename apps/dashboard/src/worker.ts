@@ -1,3 +1,4 @@
+import { evaluationWorker } from "./evaluation-worker.js";
 import { reviewSession } from "./review-worker.js";
 import { parentPort, workerData } from "node:worker_threads";
 import {
@@ -12,6 +13,12 @@ import { dispatch, type Request, type LocalClient } from "./bridge.js";
 const port = parentPort;
 if (!port) throw Error("Worker only");
 const browser = createSessionBrowser(workerData.cache, workerData.root);
+const evaluation = evaluationWorker(
+  workerData.cache,
+  workerData.root,
+  browser.inspect,
+  workerData.profileFile,
+);
 const stats: LocalClient["stats"] = async (filters) => {
   if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
   // Keep statistics on the worker's pinned snapshot, including during a resync.
@@ -30,6 +37,7 @@ port.on("message", async ({ id, input }: { id: number; input: Request }) => {
     result: await dispatch(
       {
         ...browser,
+        evaluation,
         stats,
         save: async (key, edit) => {
           const check = await browser.inspect(key);

@@ -8,9 +8,13 @@ type Response =
   | Awaited<ReturnType<typeof dispatch>>
   | { ok: false; error: "stale" };
 
-export async function startWorker(cache: string, root: string) {
+export async function startWorker(
+  cache: string,
+  root: string,
+  profileFile?: string,
+) {
   const worker = new Worker(new URL("./worker.js", import.meta.url), {
-    workerData: { cache, root },
+    workerData: { cache, root, profileFile },
   });
   const pending = new Map<number, (response: Response) => void>();
   let sequence = 0;
@@ -69,8 +73,9 @@ export async function openDashboard(
   cache: string,
   root: string,
   headless = false,
+  profileFile?: string,
 ) {
-  const worker = await startWorker(cache, root);
+  const worker = await startWorker(cache, root, profileFile);
   let browser: Browser | undefined;
   let cleanup: Promise<void> | undefined;
   function close() {

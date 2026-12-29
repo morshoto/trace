@@ -236,3 +236,29 @@ test("match only supported confirmations before sending scoped evidence", async 
     },
   });
 });
+
+test("evaluation forwards only bound requests and refuses cross-session history", async () => {
+  const key = { provider: "codex" as const, id: "codex-normal", revision: 1 };
+  const input = { op: "evaluation", key, action: { type: "open" } };
+  let calls = 0;
+  const client = {
+    ...browser,
+    evaluation: async () => {
+      calls++;
+      return { ok: true as const, value: { key, choices: [], reports: [] } };
+    },
+  };
+  expect((await dispatch(client, input)).ok).toBe(true);
+  for (const action of [
+    { type: "open", profileFile: "omitted" },
+    { type: "run", slot: "team" },
+    { type: "cancel", job: "wrong" },
+    { type: "weights", id: "missing", weights: { x: 2 } },
+  ]) {
+    expect((await dispatch(client, { ...input, action })).ok).toBe(false);
+  }
+  expect(calls).toBe(1);
+  expect(
+    (await dispatch(client, { ...input, key: { ...key, revision: 2 } })).ok,
+  ).toBe(false);
+});
