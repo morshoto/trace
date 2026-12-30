@@ -165,3 +165,26 @@ test("malformed responses, cancellation and revoked policy preserve the prior re
     good,
   ]);
 });
+test("local results cannot supply Codex cache hits or erase destination provenance", async ({
+  onTestFinished,
+}) => {
+  const { dir, cache, root, send, preview, options } = setup();
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  await runEvaluation(cache, root, key, {
+    ...options,
+    evaluator: { ...localRubric, model },
+  });
+  const confirmed = async () =>
+    runEvaluation(cache, root, key, {
+      ...options,
+      confirmation: (await preview()).confirmation,
+    });
+  const first = await confirmed();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(first).toMatchObject({
+    destination: "https://api.openai.com/v1/responses",
+    model,
+  });
+  expect((await confirmed()).mode).toBe("cache");
+  expect(send).toHaveBeenCalledTimes(1);
+});
