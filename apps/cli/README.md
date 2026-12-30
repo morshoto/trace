@@ -268,7 +268,7 @@ There is no automatic fallback.
 
 Keep external evaluation disabled unless team policy permits a specific
 Codex model. The trusted launch environment must supply
-`TRACE_CODEX_POLICY=allow`, `TRACE_CODEX_MODEL` (exact Codex model ID)
+`TRACE_CODEX_POLICY=allow`, `TRACE_CODEX_MODEL` (exact Codex model ID, including the Sol catalog IDs gpt-6.2-sol, gpt-6.1-sol, gpt-6-sol and gpt-5.6-sol)
 and `TRACE_CODEX_API_KEY` through a private credential manager. Never pass
 the key as an argument or include it in fixtures. The adapter uses only
 the OpenAI Responses API at `https://api.openai.com/v1/responses` with

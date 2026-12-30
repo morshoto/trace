@@ -10,6 +10,12 @@ export type CodexEvaluator = Readonly<{
   model: string;
   destination: typeof destination;
 }>;
+const solModels = new Set([
+  "gpt-6.2-sol",
+  "gpt-6.1-sol",
+  "gpt-6-sol",
+  "gpt-5.6-sol",
+]);
 const configured = new WeakSet<CodexEvaluator>();
 export function codexEvaluator(): CodexEvaluator | undefined {
   const model = process.env.TRACE_CODEX_MODEL;
@@ -17,7 +23,8 @@ export function codexEvaluator(): CodexEvaluator | undefined {
     process.env.TRACE_CODEX_POLICY !== "allow" ||
     !process.env.TRACE_CODEX_API_KEY?.trim() ||
     !model ||
-    !/^gpt-[0-9]+(?:\.[0-9]+)?-codex(?:-[a-z0-9-]+)?$/.test(model) ||
+    (!solModels.has(model) &&
+      !/^gpt-[0-9]+(?:\.[0-9]+)?-codex(?:-[a-z0-9-]+)?$/.test(model)) ||
     model.length > 96 ||
     process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0"
   )
