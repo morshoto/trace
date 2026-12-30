@@ -310,8 +310,12 @@ test("preflight neither warms extraction nor invokes a model", async () => {
   });
   expect(history()).toEqual([]);
   expect(evaluator.evaluate).not.toHaveBeenCalled();
-  expect(await run({ profileFile })).toMatchObject({
-    ...preview,
+  const { payload, ...metadata } = preview;
+  expect(payload.evidence).toHaveLength(1);
+  const result = await run({ profileFile });
+  expect(result).not.toHaveProperty("payload");
+  expect(result).toMatchObject({
+    ...metadata,
     mode: "fresh",
   });
 });

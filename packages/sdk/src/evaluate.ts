@@ -1,3 +1,4 @@
+import { checkCodex, consent, type CodexEvaluator } from "./codex-evaluator.js";
 import { isDeepStrictEqual } from "node:util";
 import { evaluate } from "../../../contracts/v2/eligibility.mjs";
 import { analyzeSession } from "./analysis.js";
@@ -25,11 +26,13 @@ export type LocalEvaluator = {
 };
 export type EvaluationOptions = {
   profileFile?: string;
-  evaluator: LocalEvaluator;
+  evaluator: LocalEvaluator | CodexEvaluator;
+  confirmation?: string;
 };
 export type PreparedEvaluation = ReturnType<typeof loadProfile> & {
   key: Key;
   model: string;
+  destination?: CodexEvaluator["destination"];
   source: string;
   replay: string;
   extractor: string;
@@ -101,7 +104,9 @@ async function inputs(
 ) {
   const key = { ...selection };
   const { profileFile, evaluator } = options;
-  if (
+  const mode = evaluator?.mode;
+  if (evaluator?.mode === "codex") checkCodex(evaluator);
+  else if (
     evaluator?.mode !== "local" ||
     typeof evaluator.evaluate !== "function" ||
     typeof evaluator.model !== "string" ||
@@ -109,7 +114,8 @@ async function inputs(
   )
     throw Error("Select a local evaluator");
   const { model } = evaluator;
-  const invoke = evaluator.evaluate.bind(evaluator);
+  const local =
+    evaluator.mode === "local" ? evaluator.evaluate.bind(evaluator) : undefined;
   const browser = createSessionBrowser(cache, root);
   const read = await browser.inspect(key);
   if (!read.ok || !read.value.log)
@@ -132,12 +138,13 @@ async function inputs(
   const { overlay, source, replay, extractor, check: checkStore } = store;
   function guard() {
     checkStore();
+    if (evaluator.mode === "codex") checkCodex(evaluator);
     const current = loadProfile(profileFile);
     if (
       current.configHash !== configHash ||
       current.promptHash !== promptHash ||
       evaluator.model !== model ||
-      evaluator.mode !== "local"
+      evaluator.mode !== mode
     )
       throw Error("Stale evaluation");
   }
@@ -156,6 +163,23 @@ async function inputs(
     correctionRevision: overlay.revision,
     correctionScope: overlay.scope,
   };
+  const payload: EvaluationPayload = {
+    prompt: profile.prompt,
+    metrics: profile.metrics.map(({ weight: _, ...metric }) => metric),
+    evidence: candidates.map(({ span: _, ...item }) => item),
+  };
+  const { id, label, version } = profile;
+  const view = {
+    ...metadata,
+    profile: { id, label, version },
+    promptHash,
+    configHash,
+    payload,
+  };
+  const remote =
+    evaluator.mode === "codex"
+      ? consent(cache, root, evaluator, view, guard)
+      : undefined;
   return {
     metadata,
     loaded,
@@ -164,33 +188,27 @@ async function inputs(
     session,
     log,
     overlay,
-    invoke,
+    local,
     candidates,
+    view,
+    remote,
   };
 }
 
+type Preview = Awaited<ReturnType<typeof inputs>>["view"];
+export type CodexPreview = Preview & {
+  destination: string;
+  confirmation: string;
+};
 export async function previewEvaluation(
   cache: string,
   root: string,
   key: Key,
   options: EvaluationOptions,
-) {
-  const {
-    metadata,
-    loaded: {
-      profile: { id, label, version },
-      promptHash,
-      configHash,
-    },
-  } = await inputs(cache, root, key, options);
-  return {
-    ...metadata,
-    profile: { id, label, version },
-    promptHash,
-    configHash,
-  };
+): Promise<Preview | CodexPreview> {
+  const { view, remote } = await inputs(cache, root, key, options);
+  return remote ? { ...view, ...remote.preview() } : view;
 }
-
 export async function prepareEvaluation(
   cache: string,
   root: string,
@@ -205,19 +223,20 @@ export async function prepareEvaluation(
     session,
     log,
     overlay,
-    invoke,
+    local,
+    remote,
+    view,
     candidates,
   } = await inputs(cache, root, selection, options);
   const { profile, configHash, promptHash } = loaded;
   const { key, model } = metadata;
+  const selected = remote ? remote.consume(options.confirmation) : local;
+  if (!selected || (!remote && options.confirmation !== undefined))
+    throw Error("Invalid evaluator");
+  const invoke = selected;
   const analysis = await analyzeSession(cache, root, key);
-
-  const evidence = candidates.map(({ span: _, ...item }) => item);
-  const payload: EvaluationPayload = {
-    prompt: profile.prompt,
-    metrics: profile.metrics.map(({ weight: _, ...metric }) => metric),
-    evidence,
-  };
+  const { payload } = view;
+  const { evidence } = payload;
   await check();
   function validate(scores: SkillScores) {
     const rows = scores.metrics.map(({ id, score, explanation, evidence }) => ({
@@ -242,7 +261,9 @@ export async function prepareEvaluation(
         claims = await invoke(structuredClone(payload), signal);
       } catch {
         signal?.throwIfAborted();
-        throw Error("Local evaluation failed");
+        throw Error(
+          remote ? "Codex evaluation failed" : "Local evaluation failed",
+        );
       }
     }
     await check();
@@ -275,6 +296,9 @@ export async function prepareEvaluation(
   }
   return {
     ...structuredClone(loaded),
+    ...(remote && options.evaluator.mode === "codex"
+      ? { destination: options.evaluator.destination }
+      : {}),
     ...metadata,
     extraction: analysis.cache,
     guard,

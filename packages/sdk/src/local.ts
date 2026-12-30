@@ -88,7 +88,12 @@ export function localIndex(
     replace: (rows) => sanitized(() => index.replace(rows)),
   };
 }
-type Kind = "analysis" | "corrections" | "evaluations" | "briefings";
+type Kind =
+  | "consent"
+  | "analysis"
+  | "corrections"
+  | "evaluations"
+  | "briefings";
 type AnalysisFile = {
   read(): string | undefined;
   write(bytes: string): void;
