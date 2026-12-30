@@ -223,3 +223,50 @@ test("private launch capabilities never survive in a shared tab", async (t) => {
     false,
   );
 });
+test("revocation aborts a pending write and a receipt cannot deliver twice",async t=>{
+ const {root,cache}=await workspace(t);
+ copyFileSync(new URL("../../../fixtures/synthetic/v3/codex-log.jsonl",import.meta.url),join(root,"codex-log.jsonl"));
+ syncSessions(cache,root);
+ const app=await serveDashboard(cache,root);
+ t.after(app.close);
+ const browser=await chromium.launch();
+ t.after(()=>browser.close());
+ const page=await browser.newPage({locale:"en"});
+ page.setDefaultTimeout(5000);
+ await page.goto(app.url);
+ const button=name=>page.getByRole("button",{name,exact:true});
+ await page.getByRole("button",{name:/harbor/}).first().click();
+ await button("Export").click();
+ await page.getByRole("checkbox").first().check();
+ await page.evaluate(()=>{
+ window.commits=0;
+ window.aborts=0;
+ window.showSaveFilePicker=async()=>({
+ getFile:async()=>({size:0}),
+ createWritable:async()=>({
+ write:()=>new Promise(resolve=>{window.finish=resolve}),
+ abort:async()=>{window.aborts++},
+ close:async()=>{window.commits++}
+ })
+ });
+ const write=window.traceLocal.writeShare;
+ window.traceLocal.writeShare=(key,receipt)=>{window.replay=()=>write(key,receipt);return write(key,receipt)};
+ });
+ for(const revoke of [true,false]){
+ await button("Review preview").click();
+ await button("Approve preview").click();
+ await button("Save file").click();
+ await page.waitForFunction(()=>!!window.finish);
+ if(revoke)await button("Revoke approval").click();
+ await page.evaluate(()=>{window.finish();delete window.finish});
+ if(revoke){
+ await page.waitForFunction(()=>window.aborts+window.commits>0);
+ assert.equal(await page.evaluate(()=>window.commits),0);
+ }else{
+ await page.getByText("File saved",{exact:true}).waitFor();
+ assert.equal(await button("Save file").count(),0);
+ assert.equal(await page.evaluate(async()=>(await window.replay()).ok),false);
+ assert.equal(await page.evaluate(()=>window.commits),1);
+ }
+ }
+});
