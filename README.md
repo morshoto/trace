@@ -33,7 +33,26 @@ with `export PATH="$HOME/.nix-profile/bin:$PATH"` if that profile provides
 the pinned version. Open a fresh shell after changing your version manager.
 The workspace enforces the exact Node pin for installs and package scripts.
 
-Confirm the two versions above, then run the following from the project root.
+## Open the full dashboard
+
+After activating Node 22.24.0, run these commands from the project root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+You can also run `pnpm run dev` from `apps/dashboard` after installation.
+Trace opens your default browser on loopback with a fresh synthetic workspace,
+the local worker and Vite hot reload. If the browser stays closed, use the
+private launch link printed in your terminal. Never share the link or log it.
+Stop with Ctrl+C. Use `pnpm dev:demo` for the frontend-only sample, or
+`pnpm storybook` for components. See [dashboard options](apps/dashboard/README.md)
+for explicit input, browser requirements and troubleshooting.
+
+## Verify the workspace
+
+Run the following from the project root.
 
 <!-- checks:start -->
 ```sh

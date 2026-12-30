@@ -3,14 +3,30 @@
 From the repository root with Node 22.24.0 and pnpm 10.28.0, run
 `pnpm install --frozen-lockfile` once with registry access. Then disconnect.
 
-- Develop with `pnpm --filter @trace-internal/dashboard dev`.
-- Build with `pnpm build`. Browser assets go to `apps/dashboard/dist/web`.
-- Run `pnpm --filter @trace-internal/dashboard preview` and open the
-  printed loopback URL. Reload while disconnected. Stop with Ctrl+C.
+Run `pnpm dev` from the root or `pnpm run dev` here. The script builds the
+SDK, worker and presentation, indexes disposable synthetic records, and opens
+Explorer in your default browser. Try **harbor** for a decision and export.
+Use the full private launch link, including its fragment. A bare URL in a new
+tab has no access. Reload retains access in the current tab. Opening another
+connection retires prior approvals. Keep the terminal open. Ctrl+C shuts down
+the server and removes its temporary workspace. Restart for worker changes.
 
-Both servers bind to 127.0.0.1. Preview serves static assets only.
-The page uses bundled scripts and system fonts. Synthetic inputs only.
-The separate dist/index.js entry keeps the workspace SDK import check.
+- `pnpm dev -- --no-open --port 0` prints a private link on an available port.
+  The default is 5173 on 127.0.0.1.
+- `pnpm dev -- --root DIR --cache OTHER_DIR --profile FILE` indexes an explicitly
+  authorized source using a separate persistent cache. The profile is optional.
+  Keep all private files outside the repository. Development disables Codex.
+- `pnpm dev:demo` and `pnpm preview` (after build, from this directory) are
+  standalone sample views. `pnpm storybook` opens the component catalog.
+- Run `pnpm build` at the root for production assets. With Playwright Chromium
+  provisioned, run `sh tests/browser-suite.sh browser-local 9` at the root.
+  For cross-engine QA install Playwright Firefox and WebKit too and run
+  `TRACE_MATRIX=all node --test apps/dashboard/qa/browser-parity.mjs`.
+
+Use a trusted browser profile. Extensions, browser sync and saved downloads
+are outside Trace's control. Do not forward the port or copy the private
+link to chat, screenshots or shared logs. If a connection fails, restart the
+command and open its new link. Never reuse an earlier link after restart.
 
 ## Shell visual checks
 
@@ -373,17 +389,21 @@ of long labels, check the image dimensions and reject auxiliary chunks.
 
 Open an indexed session and choose **Export** in the transcript toolbar.
 Select topics, review their exact text for the selected format and choose
-**Approve preview**, then **Save file**. The host asks for a destination.
-A cancelled dialog can be reopened. For a failed save, check the selection,
-approve again and choose a new file name. Trace never overwrites a file,
-even when a system dialog offers replacement.
+**Approve preview**, then **Save file**. Choose a new file name. A supporting
+browser opens its local picker and reports cancellation or completion. A
+picker may create an empty file before rendering. Trace refuses a nonempty
+file. Other browsers handle a download and Trace reports only the request.
+Check the browser download list for completion. No destination path goes to
+the worker. PNG rendering requires the pinned Playwright Chromium build.
 
-The host uses the local macOS file chooser, Windows PowerShell with
-Windows Forms, or Zenity on Linux. Missing tools or a destination without
-hard-link support prevent saving. The browser passes only the session key
-and a live receipt. It cannot supply a path or file contents. In headless
-tests, the host substitutes a temporary destination or a cancellation for
-the system dialog. No native dialog is launched in headless mode by default.
+Allow popups to open an isolated presentation. It receives only the approved
+projection using its own short-lived link on another loopback origin. Revoke
+before leaving. The viewer checks for revocation periodically, so keep it
+visible and verify closure before switching to private material. A suspended
+browser may delay the check. Never share the whole desktop.
+
+The headless compatibility launcher uses an injected picker for tests.
+The CLI uses exclusive file creation.
 
 The CLI and dashboard use the [same four writers](../cli/README.md#review-and-save-a-local-file).
 Revoke approval or leave Studio to cancel an active review. Files already

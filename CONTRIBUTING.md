@@ -43,6 +43,12 @@ derived data under .trace/ and credentials outside Git. Check paths with
 forced additions. If sensitive data slips in, stop sharing, notify the
 maintainer privately and rotate exposed credentials.
 
+## Connected development
+
+After the frozen install, run `pnpm dev` at the root or in `apps/dashboard`.
+Keep launch links private. Use `pnpm dev:demo` for disconnected fixtures.
+Verify both transports with the [dashboard checks](apps/dashboard/README.md).
+
 ## Dashboard page catalog
 
 Use the [NotFound page](apps/dashboard/src/pages/NotFound/) as a working

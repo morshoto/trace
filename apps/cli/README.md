@@ -60,12 +60,11 @@ selection exits 1. Re-sync before retrying. Use a fresh sync for v2 caches.
 
 ## Open an indexed workspace offline
 
-Install the pinned Chromium build during setup. Run the following from
+Run the following from
 the workspace root with Node 22.24.0 and pnpm 10.28.0.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @trace-internal/dashboard exec playwright install chromium
 pnpm build
 dir=$(mktemp -d)
 mkdir "$dir/input"
@@ -74,12 +73,13 @@ node apps/cli/dist/index.js sync --root "$dir/input" --cache "$dir/.trace"
 node apps/cli/dist/index.js dashboard --root "$dir/input" --cache "$dir/.trace"
 ```
 
-The command opens Session Explorer in a temporary Chromium profile.
-Close its window or stop the command with Ctrl+C. Add `--headless` for
-automation. Wait for `Dashboard ready.` before sending SIGTERM.
-The launcher needs the built dashboard and the workspace Playwright
-installation. No HTTP listener, browser extension or provider credentials
-are needed. The static Vite preview remains a separate synthetic demo.
+The command opens Session Explorer in your default browser. Keep the private launch link
+in the terminal confidential. Use `--no-open` to open it yourself or
+`--port 5173` to select a port. The default port is assigned by the OS.
+Use Ctrl+C to stop the loopback listener even after closing the tab.
+`--headless` uses the isolated Playwright compatibility launcher for automation
+and cannot be combined with either switch. Wait for `Dashboard ready.` before
+sending SIGTERM. Only headless use and PNG rendering need Playwright Chromium.
 
 The worker reads only the chosen index snapshot and source root. After
 sync, close and reopen the dashboard to load a changed snapshot. An empty

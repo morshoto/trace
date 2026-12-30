@@ -1,10 +1,12 @@
 # Local dashboard bridge
 
 Run the [CLI example](../cli/README.md#open-an-indexed-workspace-offline).
-The launcher intercepts packaged asset reads for a synthetic origin in
-offline Chromium. Other requests are blocked. Only the dashboard main
-frame can reach the Playwright binding. The worker receives its root and
-cache once from the host. The page cannot supply either path.
+The default launcher serves the built application on 127.0.0.1 and opens
+the private launch link. Vite uses the same API in development. See
+[Browser transport v1](../../docs/TRD.md#browser-transport-v1). Only the
+headless compatibility launcher uses Playwright bindings and the synthetic
+origin. Both pass the chosen root and cache to the worker at startup. The
+page cannot change them.
 
 The read-only bridge uses v2 Result and Key. A list request returns one
 key and an opaque cursor. Follow that cursor within the same snapshot.

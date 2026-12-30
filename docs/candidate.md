@@ -1,22 +1,22 @@
 # Try Trace offline
 
-This walkthrough uses the private trace-mentor 0.0.10 archive and invented
+This walkthrough uses the private trace-mentor 0.0.11 archive and invented
 records. No registry release, account or provider login is required. Work in
 a new, empty directory outside any checkout. Use a POSIX shell, Node.js
-22.24.0, npm and a desktop with the Chromium build for Playwright 1.64.1.
-Installed platform coverage is tracked in [#148](https://github.com/morshoto/trace/issues/148).
+22.24.0, npm and a trusted desktop browser. This version needs its own
+independently verified digest. The earlier v0.0.10 freeze does not apply.
 
 ## Check the archive and install locally
 
 Obtain the archive privately from the build owner. Put it in the empty
 directory. Compare the complete SHA-256 printed below with the independent
-[#145 record](https://github.com/morshoto/trace/issues/145) for the intended
+build owner’s freeze record for the intended
 commit. Stop if the record is missing or the digest differs.
 
 ```sh
 node --version
 npm --version
-node -e 'console.log(require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync("trace-mentor-0.0.10.tgz")).digest("hex"))'
+node -e 'console.log(require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync("trace-mentor-0.0.11.tgz")).digest("hex"))'
 ```
 
 After verification, stay in this directory and shell for all steps.
@@ -24,15 +24,16 @@ After verification, stay in this directory and shell for all steps.
 ```sh
 umask 077
 unset NODE_PATH TRACE_CODEX_POLICY TRACE_CODEX_MODEL TRACE_CODEX_API_KEY
-npm install --offline --ignore-scripts --no-audit --no-fund ./trace-mentor-0.0.10.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund ./trace-mentor-0.0.11.tgz
 trace() { ./node_modules/.bin/trace-mentor "$@"; }
 trace --version
 trace help
 node node_modules/trace-mentor/node_modules/playwright/cli.js --version
 ```
 
-Expect trace-mentor 0.0.10 and Playwright 1.64.1. The archive includes
-Playwright but omits the browser binary. If Chromium is missing, arrange
+Expect trace-mentor 0.0.11 and Playwright 1.64.1. The archive includes
+Playwright but omits its Chromium binary. Only PNG export and headless
+automation need it. If you intend to use either feature, arrange
 separate provisioning before offline use. The optional command below
 downloads browser files and needs network access. Skip it on a provisioned
 machine. Never run a download as part of the offline audit.
@@ -126,13 +127,16 @@ require a new evaluation.
 trace dashboard --root "$PWD/input" --cache "$PWD/.trace" --profile garden.yaml
 ```
 
-Wait for `Dashboard ready.` Open garden-a in Explorer. Compare the assistant
+Wait for `Dashboard ready.` The default browser opens a private launch link.
+Keep this link secret. Add `--no-open` to open it manually or `--port 5173`
+to choose the loopback port. A new tab without the full link cannot connect.
+Open garden-a in Explorer. Compare the assistant
 proposal with the developer statement. In Skill Map, follow the scored axis
 back to its evidence, return and select Team. Keep the evaluator on this
 device. Choose Evaluate, review the destination and exact input, then cancel.
 History should remain unchanged. Run only after reviewing a new preview.
 In Growth, check that rerunning the same revision adds no second observation
-to the same group. Close the window or press Ctrl+C before syncing again.
+to the same group. Stop the command with Ctrl+C before syncing again.
 
 The supported layouts here are synthetic Codex 0.169.1 and Claude Code
 2.1.231 examples. Unknown versions, ambiguous attribution, unresolved
@@ -141,7 +145,7 @@ scoring. Correct the source selection or resync after a source change,
 then reopen the dashboard. Never rewrite a record to force eligibility.
 Partial sync exits 3. Check warnings and resolve missing input before
 proceeding. For a root mismatch choose a fresh cache. For an unavailable
-dashboard check Node, the Chromium installation and the selected index.
+dashboard check Node, the port and the selected index. Reopen the latest private link.
 
 ## Keep evaluation and sharing separate
 
