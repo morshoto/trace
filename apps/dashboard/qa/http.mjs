@@ -22,6 +22,19 @@ export async function workspace(t) {
   syncSessions(cache, root);
   return { root, cache };
 }
+test("a busy port fails cleanly and permits retry", async (t) => {
+  const { root, cache } = await workspace(t);
+  const first = await serveDashboard(cache, root);
+  t.after(first.close);
+  const port = Number(new URL(first.url).port);
+  await assert.rejects(serveDashboard(cache, root, undefined, port), {
+    code: "EADDRINUSE",
+  });
+  await first.close();
+  const retry = await serveDashboard(cache, root, undefined, port);
+  await retry.close();
+});
+
 test("loopback accepts only authenticated same-origin worker requests", async (t) => {
   const { root, cache } = await workspace(t);
   const app = await serveDashboard(cache, root);
@@ -85,6 +98,9 @@ test("ordinary browser connects, refreshes and fails closed", async (t) => {
   const second = await browser.newPage();
   await second.goto(new URL(app.url).origin);
   await second.getByRole("alert").waitFor({ timeout: 3000 });
+  await second.goto(app.url);
+  await second.locator('nav a[href="#growth"]').waitFor({ timeout: 2000 });
+  assert.equal(new URL(second.url()).hash, "#explorer");
   await app.close();
   await page.evaluate(() => window.traceLocal.search({ limit: 2 }));
   await page.getByRole("alert").waitFor();
