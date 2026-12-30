@@ -70,10 +70,11 @@ export function Evaluation({
     fail(false);
     setEvaluator("local");
     setPreview(undefined);
-    prepare(false);
+    prepare(reload > 0);
     void client(sessionKey, { type: "open" })
       .then((result) => {
         if (sequence.current !== ticket) return;
+        prepare(false);
         if (!result.ok || !sameKey(result.value.key, sessionKey)) {
           fail(true);
           return;
@@ -84,7 +85,10 @@ export function Evaluation({
         choose(result.value.choices[0]?.slot ?? "default");
       })
       .catch(() => {
-        if (sequence.current === ticket) fail(true);
+        if (sequence.current === ticket) {
+          prepare(false);
+          fail(true);
+        }
       });
     return () => {
       sequence.current++;
@@ -414,8 +418,14 @@ export function Evaluation({
                 {evaluator === "local" ? m.evalOffline : preview.destination}
               </p>
               <p>{evaluator === "local" ? m.evalNotice : m.evalRemote}</p>
-              <h3>{m.evalPayload}</h3>
-              <pre tabIndex={0}>{JSON.stringify(preview.payload, null, 2)}</pre>
+              <label>
+                {m.evalPayload}
+                <textarea
+                  readOnly
+                  rows={10}
+                  value={JSON.stringify(preview.payload, null, 2)}
+                />
+              </label>
               <div className={styles.toolbar}>
                 <button type="button" onClick={dismiss}>
                   {m.cancelEdit}

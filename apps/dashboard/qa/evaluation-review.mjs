@@ -135,8 +135,8 @@ try {
         } else if (variant === "confirm-evaluation") {
           // Each disposable root has its own evidence identity. Verify the
           // entire live input before comparing against the fixed story ID.
-          const liveText = await live.locator("dialog pre").innerText();
-          const storyText = await story.locator("dialog pre").innerText();
+          const liveText = await live.locator("dialog textarea").inputValue();
+          const storyText = await story.locator("dialog textarea").inputValue();
           assert.deepEqual(JSON.parse(liveText), payload);
           const fixture = JSON.parse(storyText);
           assert.equal(fixture.evidence.length, 1);

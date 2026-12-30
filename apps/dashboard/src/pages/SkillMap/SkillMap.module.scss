@@ -143,7 +143,9 @@
  margin-bottom:.85rem;
  small {flex-basis:100%;color:var(--muted);font-size:.9rem;}
 }
-.evaluation dialog pre {
+.evaluation dialog label {margin-top:.9rem;}
+.evaluation dialog textarea {
+ width:100%;color:inherit;background:var(--surface);resize:vertical;
  max-height:32vh; overflow:auto; white-space:pre-wrap;
  overflow-wrap:anywhere; border:var(--border); padding:.75rem;
  border-radius:.55rem; font-size:.875rem;

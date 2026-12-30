@@ -31,7 +31,9 @@ test("profile, evidence and confirmation apply only to one exact session", async
   await select.selectOption("team");
   await button(page, "Evaluate").press("Enter");
   const dialog = page.getByRole("dialog");
-  const summary = await dialog.innerText();
+  const summary =
+    (await dialog.innerText()) +
+    (await dialog.getByRole("textbox").inputValue());
   assert.match(summary, /I chose to test the boundary/);
   assert.doesNotMatch(summary, /We could test|Recorded step 2|claude-normal/);
   for (const s of ["codex-normal", "1.2.0", "local-rubric-v1", "庭のレビュー"])
