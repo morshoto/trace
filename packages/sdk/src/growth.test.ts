@@ -228,3 +228,21 @@ test("status exclusions preserve previous success and match inclusive date filte
     expect(() => growthReport([], q as typeof week)).toThrow();
   }
 });
+test("matching model labels cannot merge local and external evaluation series", () => {
+  const destination = "https://api.openai.com/v1/responses";
+  const { series } = growthReport(
+    [
+      row(A, "2026-01-01", run(A, "local", 1, 20)),
+      row(B, "2026-01-01", { ...run(B, "external", 2, 80), destination }),
+    ],
+    week,
+  );
+  expect(series).toHaveLength(2);
+  expect(
+    series.find((s) => s.destination === destination)?.periods[0],
+  ).toMatchObject({ total: 80, count: 1 });
+  expect(series.find((s) => !s.destination)?.periods[0]).toMatchObject({
+    total: 20,
+    count: 1,
+  });
+});
