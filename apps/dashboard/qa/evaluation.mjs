@@ -40,6 +40,7 @@ test("profile, evidence and confirmation apply only to one exact session", async
     assert.ok(summary.includes(s));
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  assert.ok(await button(page,"Evaluate").evaluate(el=>el===document.activeElement));
   await page.locator(".language select").selectOption("ja");
   await page.locator(".language select").selectOption("en");
   assert.equal(history().length, 0);
