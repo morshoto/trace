@@ -18,7 +18,7 @@ A code review preserves the final diff. During a 1:1, explaining discarded alter
 
 - **Trainees** inspect and correct extracted decisions, then choose a safe excerpt.
 - **Mentors** review the selected material over Meet or Zoom without signing in.
-- **Teams** distribute versioned evaluation local criteria as files. AI instructions are deferred to v0.1.1.
+- **Teams** distribute versioned local rubrics as files. AI instructions are deferred to v0.1.1.
 
 Centralized monitoring, employee rankings, personnel decisions and collaborative meeting notes are outside scope. Feedback and commitments stay in the team's existing Google Docs, Notion or Confluence notes.
 
@@ -83,7 +83,7 @@ Record Apple Silicon model, memory, runtime, provider, input sizes, event counts
 
 ## Acceptance scenarios
 
-For v0.1.0, verify one explicitly authorized real Codex session locally and read-only through import, inspection, attribution, eligible rubric execution and history. View-only replay alone is insufficient. Record only sanitized outcomes. Test both provider formats synthetically. On one unchanged synthetic session per provider, complete AC1–6 with a second session present. Check native cancellation, saved bytes and a separately consented human screen-share using synthetic material. Keep private notes and raw transcripts out of shared views. Report live, simulated and manual results separately.
+For v0.1.0, verify one explicitly authorized real Codex session locally and read-only through import, inspection, attribution, eligible rubric execution and history. View-only replay alone is insufficient. Record only sanitized outcomes. Test both provider formats synthetically. For each provider, verify resumed input first, then keep one synthetic session revision throughout the mentoring flow with a second session present. Check native cancellation, saved bytes and a separately consented human screen-share using synthetic material. Keep private notes and raw transcripts out of shared views. Report live, simulated and manual results separately.
 
 Both teams must verify the same publishable package digest. Missing mandatory evidence blocks sign-off. The [release decision](https://github.com/morshoto/trace/issues/152) does not authorize publication.
 
