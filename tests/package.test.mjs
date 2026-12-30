@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -78,7 +78,11 @@ test("the private archive installs offline without workspace modules", (t) => {
   ]);
 });
 
-test("dashboard help advertises the regular browser launcher",()=>{
- const help=execFileSync(process.execPath,["apps/cli/dist/index.js","help"],{encoding:"utf8"});
- assert.match(help,/dashboard: .*--no-open.*--port/);
+test("dashboard help advertises the regular browser launcher", () => {
+  const help = execFileSync(
+    process.execPath,
+    ["apps/cli/dist/index.js", "help"],
+    { encoding: "utf8" },
+  );
+  assert.match(help, /dashboard: .*--no-open.*--port/);
 });
