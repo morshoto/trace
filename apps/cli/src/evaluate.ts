@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import {
+  evaluationEligibility,
   localRubric,
   ProfileError,
   runEvaluation,
@@ -38,6 +39,7 @@ export async function evaluateCommand(
         revision: { type: "string" },
         evaluator: { type: "string" },
         profile: { type: "string" },
+        eligibility: { type: "boolean" },
         force: { type: "boolean" },
         json: { type: "boolean" },
       },
@@ -54,7 +56,8 @@ export async function evaluateCommand(
       !revision ||
       !/^[1-9]\d*$/.test(revision) ||
       !Number.isSafeInteger(Number(revision)) ||
-      (history
+      (history && values.eligibility) ||
+      (history || values.eligibility
         ? evaluator !== undefined || profile !== undefined || values.force
         : evaluator !== localRubric.model) ||
       profile === ""
@@ -64,6 +67,20 @@ export async function evaluateCommand(
     const abort = () => controller.abort();
     try {
       const key = { provider, id, revision: Number(revision) } as const;
+      if (values.eligibility) {
+        const policy = await evaluationEligibility(cache, root, key);
+        console.log(
+          json
+            ? JSON.stringify(policy)
+            : [
+                policy.tier,
+                policy.reason,
+                policy.eligible + "/" + policy.total,
+                JSON.stringify(policy.excluded),
+              ].join(" "),
+        );
+        return policy.tier === "unsupported" ? 1 : 0;
+      }
       if (history) {
         const attempts = readEvaluations(cache, root, key);
         console.log(
@@ -96,7 +113,7 @@ export async function evaluateCommand(
     }
   } catch {
     console.error(
-      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --evaluator local-rubric-v1 [--profile FILE] [--force]"} [--json]`,
+      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --eligibility | --evaluator local-rubric-v1 [--profile FILE] [--force]"} [--json]`,
     );
     return 2;
   }

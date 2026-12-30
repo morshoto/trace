@@ -236,8 +236,22 @@ This case has insufficient evidence for both team metrics. JSON includes
 the evaluator, configuration and prompt hashes, scores and source coordinates.
 Keep results local. Invalid arguments return 2 and rejected evaluations return 1.
 
-Only the two reviewed v1 normal controls pass the v2 capability gate. The
-provider identifies the source. The explicitly selected evaluator is a
+Replace `--evaluator local-rubric-v1` with `--eligibility` to inspect the
+indexed revision without starting an attempt. SDK `evaluationEligibility`
+returns the same version 1 policy. Counts are eligible and total replay
+events, with exclusions by reason. Metric weight coverage is separate.
+
+The frozen v2 controls retain their original gate. Synthetic format tests
+also cover Codex 0.169.1 semantic user events and aligned user provenance,
+and Claude Code 2.1.231 user envelopes in a single resolved parent chain.
+Only observed developer evidence surviving corrections and reply matching
+can be cited. Tools and assistant messages stay outside the evidence set.
+Unknown versions, ambiguous authorship, child agent IDs, gaps, forks and
+unfinished records block evaluation. An unavailable root or stale revision
+requires checking the source selection and syncing again. These tests do
+not certify installed provider versions or authorize access to real data.
+
+The explicitly selected evaluator is a
 deterministic local calibration rule. It matches unique rubric examples and
 a narrow English direct-choice pattern in the default rubric. It cannot
 interpret arbitrary instructions or measure hosted model quality.

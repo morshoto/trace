@@ -109,7 +109,7 @@ test.each([
     mixed,
   ]);
   expect(
-    (await evaluationEligibility(args[0], join(args[1],".."), args[2])).tier,
+    (await evaluationEligibility(args[0], join(args[1], ".."), args[2])).tier,
   ).not.toBe("supported");
 });
 test("rejects uncertain authorship, forks, children, gaps and versions before scoring", async () => {
