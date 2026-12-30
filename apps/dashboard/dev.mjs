@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,9 +81,16 @@ try {
     }
   }
   let failed = false;
-  const { count, warnings } = syncSessions(cache, root, (code) => {
-    if (code === "missing" || code === "unreadable") failed = true;
-  });
+  let result;
+  try {
+    result = syncSessions(cache, root, (code) => {
+      if (code === "missing" || code === "unreadable") failed = true;
+    });
+  } catch {
+    failed = true;
+    result = { count: 0, warnings: 0 };
+  }
+  const { count, warnings } = result;
   if (failed || (input && count === 0)) {
     console.error(
       "No usable session index. Check source permissions and JSONL filenames. No samples loaded.",
