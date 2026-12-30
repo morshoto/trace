@@ -99,8 +99,8 @@ test("ordinary browser connects, refreshes and fails closed", async (t) => {
   await second.goto(new URL(app.url).origin);
   await second.getByRole("alert").waitFor({ timeout: 3000 });
   await second.goto(app.url);
-  await second.locator('nav a[href="#growth"]').waitFor({timeout:2000});
-  assert.equal(new URL(second.url()).hash,"#explorer");
+  await second.locator('nav a[href="#growth"]').waitFor({ timeout: 2000 });
+  assert.equal(new URL(second.url()).hash, "#explorer");
   await app.close();
   await page.evaluate(() => window.traceLocal.search({ limit: 2 }));
   await page.getByRole("alert").waitFor();
