@@ -22,16 +22,18 @@ test("profile, evidence and confirmation apply only to one exact session", async
   const history = () => readEvaluations(cache, root, normal);
   await enterMap(page);
   const select = page.getByRole("combobox", { name: "Profile", exact: true });
+  assert.equal(
+    await page
+      .getByRole("combobox", { name: "Evaluator", exact: true })
+      .inputValue(),
+    "local",
+  );
   await select.selectOption("team");
   await button(page, "Evaluate").press("Enter");
   const dialog = page.getByRole("dialog");
   const summary = await dialog.innerText();
   assert.match(summary, /I chose to test the boundary/);
   assert.doesNotMatch(summary, /We could test|Recorded step 2|claude-normal/);
-  assert.equal(
-    await page.getByLabel("Evaluator", { exact: true }).inputValue(),
-    "local",
-  );
   for (const s of ["codex-normal", "1.2.0", "local-rubric-v1", "庭のレビュー"])
     assert.ok(summary.includes(s));
   await page.keyboard.press("Escape");

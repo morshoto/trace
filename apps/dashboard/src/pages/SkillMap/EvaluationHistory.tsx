@@ -11,6 +11,7 @@ import styles from "./SkillMap.module.scss";
 function difference(a: Run, b: Run) {
   if (
     a.model !== b.model ||
+    a.destination !== b.destination ||
     a.configHash !== b.configHash ||
     a.promptHash !== b.promptHash ||
     a.profile.id !== b.profile.id ||
@@ -116,7 +117,8 @@ export function EvaluationHistory({
                 {number(key.revision)} · {m.runMode[run.mode]}
               </p>
               <p>
-                {m.runModel} · {run.model}
+                {m.runModel} · {run.model} · {m.evalDestination} ·{" "}
+                {run.destination ?? m.evalOffline}
               </p>
               {scores && !available && <p>{m.runUnavailable}</p>}
               {change !== null && (
