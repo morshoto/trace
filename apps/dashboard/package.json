@@ -6,6 +6,7 @@
   },
   "type": "module",
   "scripts": {
+    "browser-local": "node --test --test-concurrency=1 qa/http.mjs qa/dev.mjs qa/browser-parity.mjs",
     "build": "tsc && vite build --base ./ --outDir dist/web && vite build --config presentation.config.mjs --base ./ --outDir dist/presentation",
     "dev": "node dev.mjs",
     "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
