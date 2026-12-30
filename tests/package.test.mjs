@@ -11,6 +11,7 @@ test("the private archive installs offline without workspace modules", (t) => {
   const run = (cmd, args) =>
     execFileSync(cmd, args, {
       cwd: dir,
+      stdio: "pipe",
       encoding: "utf8",
       env: {
         PATH: process.env.PATH,
@@ -22,6 +23,11 @@ test("the private archive installs offline without workspace modules", (t) => {
   run(process.execPath, [resolve("scripts/package.mjs"), dir]);
   const archives = readdirSync(dir).filter((n) => n.endsWith(".tgz"));
   assert.equal(archives.length, 1);
+  const before = readFileSync(join(dir, archives[0]));
+  assert.throws(() =>
+    run(process.execPath, [resolve("scripts/package.mjs"), dir]),
+  );
+  assert.deepEqual(readFileSync(join(dir, archives[0])), before);
   const files = run("tar", ["-tzf", archives[0]]).trim().split("\n");
   for (const name of [
     "LICENSE",
