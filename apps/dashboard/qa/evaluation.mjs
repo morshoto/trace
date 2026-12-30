@@ -26,6 +26,12 @@ test("profile, evidence and confirmation apply only to one exact session", async
   await button(page, "Evaluate").press("Enter");
   const dialog = page.getByRole("dialog");
   const summary = await dialog.innerText();
+  assert.match(summary, /I chose to test the boundary/);
+  assert.doesNotMatch(summary, /We could test|Recorded step 2|claude-normal/);
+  assert.equal(
+    await page.getByLabel("Evaluator", { exact: true }).inputValue(),
+    "local",
+  );
   for (const s of ["codex-normal", "1.2.0", "local-rubric-v1", "庭のレビュー"])
     assert.ok(summary.includes(s));
   await page.keyboard.press("Escape");
@@ -51,7 +57,7 @@ test("profile, evidence and confirmation apply only to one exact session", async
   assert.equal(history()[0].id, id);
   await select.selectOption("team");
   appendFileSync(join(dir, "rubric.md"), "\nChanged input\n");
-  await run(page);
+  await button(page, "Evaluate").click();
   await page.getByRole("alert").waitFor();
   assert.equal(history().length, 1);
   assert.equal(
@@ -163,7 +169,11 @@ test("worker rejects foreign cancellation and discards a late evaluator response
   );
   const opened = await client(normal, { type: "open" });
   const job = randomUUID();
+  const scope = { slot: "default", job, evaluator: "local" };
+  const preview = await client(normal, { type: "preview", ...scope });
+  assert.equal(preview.ok, true);
   const running = client(normal, {
+    evaluator: "local",
     type: "run",
     slot: "default",
     job,

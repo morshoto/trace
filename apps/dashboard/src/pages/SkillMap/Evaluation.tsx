@@ -4,6 +4,8 @@ import type {
   Choice,
   EvaluationClient,
   EvaluationView,
+  Evaluator,
+  Preview,
   RunRecord,
   Stage,
 } from "../../evaluation.js";
@@ -26,6 +28,10 @@ export function Evaluation({
 }: Props) {
   const { m, number } = useLocale();
   const [view, show] = useState<EvaluationView>();
+  const [evaluator, setEvaluator] = useState<Evaluator>("local");
+  const [preview, setPreview] = useState<Preview>();
+  const [preparing, prepare] = useState(false);
+  const reservation = useRef<string | undefined>(undefined);
   const [slot, choose] = useState<Choice["slot"]>("default");
   const [selection, select] = useState<string>();
   const [failure, fail] = useState(false);
@@ -51,6 +57,7 @@ export function Evaluation({
     validSkills(sessionKey, report, log);
   function update(item: RunRecord) {
     if (job.current || !item.report) return;
+    dismiss();
     sequence.current++;
     select(item.id);
     setRedraw(undefined);
@@ -61,7 +68,9 @@ export function Evaluation({
   useEffect(() => {
     const ticket = ++sequence.current;
     fail(false);
-    if (reload > 0) show(undefined);
+    setEvaluator("local");
+    setPreview(undefined);
+    prepare(false);
     void client(sessionKey, { type: "open" })
       .then((result) => {
         if (sequence.current !== ticket) return;
@@ -79,6 +88,13 @@ export function Evaluation({
       });
     return () => {
       sequence.current++;
+      if (reservation.current) {
+        void client(sessionKey, {
+          type: "dismiss",
+          job: reservation.current,
+        }).catch(() => {});
+        reservation.current = undefined;
+      }
       if (job.current)
         void client(sessionKey, { type: "cancel", job: job.current }).catch(
           () => {},
@@ -102,10 +118,65 @@ export function Evaluation({
     }, 400);
     return () => clearInterval(interval);
   }, [client, sessionKey, stage]);
-  async function run() {
-    if (!choice || job.current) return;
+  function dismiss() {
+    const id = reservation.current;
+    if (!id) return;
+    reservation.current = undefined;
+    setPreview(undefined);
+    prepare(false);
     dialog.current?.close();
+    void client(sessionKey, { type: "dismiss", job: id }).catch(() => {});
+  }
+  async function review() {
+    if (!choice || reservation.current || job.current) return;
     const id = crypto.randomUUID();
+    reservation.current = id;
+    prepare(true);
+    fail(false);
+    notify(undefined);
+    const result = await client(sessionKey, {
+      type: "preview",
+      job: id,
+      evaluator,
+      slot,
+    }).catch(() => null);
+    if (reservation.current !== id) return;
+    prepare(false);
+    const scope =
+      result?.ok &&
+      sameKey(result.value.key, sessionKey) &&
+      result.value.preview;
+    if (
+      !scope ||
+      scope.job !== id ||
+      scope.slot !== slot ||
+      scope.evaluator !== evaluator ||
+      scope.expected.configHash !== choice.expected.configHash ||
+      scope.expected.promptHash !== choice.expected.promptHash ||
+      scope.expected.source !== choice.expected.source ||
+      scope.expected.replay !== choice.expected.replay ||
+      scope.expected.correctionScope !== choice.expected.correctionScope ||
+      scope.expected.correctionRevision !== choice.expected.correctionRevision
+    ) {
+      dismiss();
+      fail(true);
+      return;
+    }
+    flushSync(() => setPreview(scope));
+    dialog.current?.showModal();
+  }
+  async function run() {
+    if (
+      !choice ||
+      job.current ||
+      !preview ||
+      preview.job !== reservation.current
+    )
+      return;
+    const id = preview.job;
+    reservation.current = undefined;
+    dialog.current?.close();
+    setPreview(undefined);
     job.current = id;
     const ticket = ++sequence.current;
     progress("preparing");
@@ -114,7 +185,8 @@ export function Evaluation({
     const result = await client(sessionKey, {
       type: "run",
       slot: choice.slot,
-      expected: choice.expected,
+      evaluator,
+      expected: preview.expected,
       job: id,
     }).catch(() => null);
     if (sequence.current !== ticket) return;
@@ -150,6 +222,7 @@ export function Evaluation({
   }
   async function apply(form: HTMLFormElement) {
     if (!report || !applied || editing || job.current) return;
+    dismiss();
     const values = new FormData(form);
     const weights = Object.fromEntries(
       report.metrics.map(({ id }) => [id, Number(values.get(id))]),
@@ -185,12 +258,44 @@ export function Evaluation({
     ) : (
       <output>{m.skillLoading}</output>
     );
-  if (!view.choices.length && !view.reports.length)
-    return <SkillChart onEvidence={onEvidence} />;
-  const disabled = !!stage || editing;
+  const disabled = !!stage || editing || preparing;
+  const scope = view.eligibility;
+  const reason = (code: string) =>
+    Object.hasOwn(m.evalReason, code)
+      ? m.evalReason[code as keyof typeof m.evalReason]
+      : code;
+  const canRun =
+    view.choices.length > 0 && (!scope || scope.tier === "supported");
   return (
     <>
-      {view.choices.length > 0 && (
+      {scope && (
+        <div className={styles.scope}>
+          <strong>
+            {scope.tier === "supported"
+              ? m.evalPartial
+              : scope.tier === "view_only"
+                ? m.evalView
+                : m.evalUnsupported}
+          </strong>
+          <span>
+            {m.evalCount
+              .replace("{n}", number(scope.eligible))
+              .replace("{total}", number(scope.total))}{" "}
+            · {reason(scope.reason)}
+          </span>
+          {Object.keys(scope.excluded).length > 0 && (
+            <small>
+              {m.evalExcluded} ·{" "}
+              {Object.entries(scope.excluded)
+                .map(
+                  ([name, count]) => reason(name) + " (" + number(count) + ")",
+                )
+                .join(" · ")}
+            </small>
+          )}
+        </div>
+      )}
+      {canRun && (
         <section className={styles.evaluation} aria-label={m.evalSelected}>
           <div className={styles.toolbar}>
             <label>
@@ -199,6 +304,7 @@ export function Evaluation({
                 disabled={disabled}
                 value={slot}
                 onChange={(e) => {
+                  dismiss();
                   choose(e.currentTarget.value === "team" ? "team" : "default");
                   notify(undefined);
                   fail(false);
@@ -212,11 +318,31 @@ export function Evaluation({
                 ))}
               </select>
             </label>
+            <label>
+              {m.evalEvaluator}
+              <select
+                disabled={disabled}
+                value={evaluator}
+                onChange={(e) => {
+                  dismiss();
+                  setEvaluator(
+                    e.currentTarget.value === "codex" ? "codex" : "local",
+                  );
+                  notify(undefined);
+                  fail(false);
+                }}
+              >
+                <option value="local">local-rubric-v1 · {m.evalOffline}</option>
+                <option value="codex" disabled={!view.codex}>
+                  Codex
+                </option>
+              </select>
+            </label>
             <button
               type="button"
               className={styles.primary}
               disabled={disabled || !choice}
-              onClick={() => dialog.current?.showModal()}
+              onClick={review}
             >
               {m.evalStart}
             </button>
@@ -231,6 +357,9 @@ export function Evaluation({
               {m.evalReload}
             </button>
           </div>
+          {evaluator === "local" && <p>{m.evalLimits}</p>}
+          {!view.codex && <p>{m.evalDisabled}</p>}
+          {preparing && <output>{m.evalPreviewing}</output>}
           <p data-applied={applied?.id}>
             {m.evalApplied} ·{" "}
             {applied
@@ -262,8 +391,12 @@ export function Evaluation({
             <p role="alert">{applied ? m.evalPrevious : m.evalFailed}</p>
           )}
           {notice && <output>{m[notice]}</output>}
-          {choice && (
-            <dialog ref={dialog} aria-labelledby="confirm-evaluation">
+          {choice && preview && (
+            <dialog
+              onCancel={dismiss}
+              ref={dialog}
+              aria-labelledby="confirm-evaluation"
+            >
               <h2 id="confirm-evaluation">{m.evalConfirm}</h2>
               <p>
                 {sessionKey.provider} · {sessionKey.id} · {m.revision}{" "}
@@ -274,11 +407,17 @@ export function Evaluation({
                 {choice.profile.version})
               </p>
               <p>
-                {m.evalModel} · {choice.expected.model}
+                {m.evalEvaluator} · {preview.expected.model}
               </p>
-              <p>{m.evalNotice}</p>
+              <p>
+                {m.evalDestination} ·{" "}
+                {evaluator === "local" ? m.evalOffline : preview.destination}
+              </p>
+              <p>{evaluator === "local" ? m.evalNotice : m.evalRemote}</p>
+              <h3>{m.evalPayload}</h3>
+              <pre tabIndex={0}>{JSON.stringify(preview.payload, null, 2)}</pre>
               <div className={styles.toolbar}>
-                <button type="button" onClick={() => dialog.current?.close()}>
+                <button type="button" onClick={dismiss}>
                   {m.cancelEdit}
                 </button>
                 <button type="button" className={styles.primary} onClick={run}>

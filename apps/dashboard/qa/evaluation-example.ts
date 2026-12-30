@@ -8,6 +8,35 @@ import type {
   RunRecord,
 } from "../src/evaluation.js";
 import { skillsExample } from "./skill-example.js";
+function scoped(
+  view: EvaluationView,
+  action: Extract<Action, { type: "preview" }>,
+): EvaluationView {
+  const choice = view.choices.find((c) => c.slot === action.slot);
+  if (!choice) throw Error();
+  const remote = action.evaluator === "codex";
+  return {
+    ...view,
+    preview: {
+      job: action.job,
+      slot: action.slot,
+      evaluator: action.evaluator,
+      expected: {
+        ...choice.expected,
+        model: remote ? "synthetic-model" : choice.expected.model,
+      },
+      destination: remote ? "synthetic.invalid" : "local",
+      payload: {
+        prompt: "Review the choice",
+        metrics: [],
+        evidence: [
+          { id: "one", kind: "message", text: "確認します · I will check." },
+        ],
+      },
+    },
+  };
+}
+
 export function evaluationFixture(mode: "ready" | "failed" | "pending") {
   const report = skillsExample();
   const key = report.key;
@@ -58,12 +87,24 @@ export function evaluationFixture(mode: "ready" | "failed" | "pending") {
   const view: EvaluationView = {
     key,
     choices: [builtIn, team],
+    eligibility: {
+      version: 1,
+      key,
+      tier: "supported",
+      reason: "partial",
+      eligible: 1,
+      total: 2,
+      excluded: { tool: 1 },
+    },
+    codex: true,
     reports: [previous],
   };
   const calls: Action["type"][] = [];
   let finish = () => {};
   const client: EvaluationClient = async (_, action) => {
     calls.push(action.type);
+    if (action.type === "preview")
+      return { ok: true, value: scoped(view, action) };
     if (action.type === "weights") {
       const redraw = structuredClone(report);
       for (const metric of redraw.metrics)
@@ -161,6 +202,9 @@ export function normalEvaluation(
   let release: () => void = () => {};
   const client: EvaluationClient = async (_, action) => {
     switch (action.type) {
+      case "preview":
+        return { ok: true, value: scoped(initial, action) };
+      case "dismiss":
       case "open":
         return { ok: true, value: initial };
       case "progress":
