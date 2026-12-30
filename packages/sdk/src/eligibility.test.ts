@@ -1,0 +1,155 @@
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, onTestFinished, test, vi } from "vitest";
+import {
+  evaluationEligibility,
+  prepareEvaluation,
+  localRubric,
+  syncSessions,
+  type Key,
+} from "./index.js";
+
+const prompt = "I chose to check the garden.";
+const meta = {
+  type: "session_meta",
+  payload: { id: "garden", revision: 1, cli_version: "0.169.1" },
+};
+const user = {
+  type: "event_msg",
+  payload: { type: "user_message", message: prompt },
+};
+const claude = (
+  uuid: string,
+  parentUuid: string | null,
+  content: unknown,
+  role = "user",
+) => ({
+  sessionId: "garden",
+  version: "2.1.231",
+  uuid,
+  parentUuid,
+  type: role,
+  message: { role, content },
+});
+const first = claude("a", null, prompt);
+function setup(provider: Key["provider"], revision: number, rows: unknown[]) {
+  const dir = mkdtempSync(join(tmpdir(), "trace-policy-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "source"),
+    cache = join(dir, ".trace");
+  mkdirSync(root);
+  writeFileSync(
+    join(root, provider + "-garden.jsonl"),
+    rows.map((r) => JSON.stringify(r)).join("\n") + "\n",
+  );
+  syncSessions(cache, root, () => {});
+  return [cache, root, { provider, id: "garden", revision }] as const;
+}
+test.each([
+  "codex",
+  "claude",
+] as const)("scopes resumed %s evidence to ordered developer events", async (provider) => {
+  const mixed = "境界を確認する / check";
+  const args =
+    provider === "codex"
+      ? setup(provider, 2, [
+          meta,
+          user,
+          {
+            type: "response_item",
+            payload: { type: "function_call", name: "demo", call_id: "t" },
+          },
+          {
+            type: "response_item",
+            payload: {
+              type: "function_call_output",
+              call_id: "t",
+              output: "excluded",
+            },
+          },
+          { ...meta, payload: { ...meta.payload, revision: 2 } },
+          { ...user, payload: { ...user.payload, message: mixed } },
+        ])
+      : setup(provider, 4, [
+          first,
+          first,
+          claude(
+            "b",
+            "a",
+            [{ type: "tool_use", id: "t", name: "demo" }],
+            "assistant",
+          ),
+          claude("c", "b", [
+            { type: "tool_result", tool_use_id: "t", content: "excluded" },
+          ]),
+          claude("d", "c", mixed),
+        ]);
+  const evaluate = vi.fn(localRubric.evaluate);
+  const prepared = await prepareEvaluation(...args, {
+    evaluator: { ...localRubric, evaluate },
+  });
+  expect(await evaluationEligibility(...args)).toEqual({
+    version: 1,
+    key: args[2],
+    tier: "supported",
+    reason: "partial",
+    total: 4,
+    eligible: 2,
+    excluded: { tool: 2 },
+  });
+  expect(evaluate).not.toHaveBeenCalled();
+  const result = await prepared.run();
+  expect(result.total).toBe(50);
+  expect(result.metrics.flatMap((m) => m.evidence)).toMatchObject([
+    { ...args[2], event: provider === "codex" ? "line2" : "a" },
+  ]);
+  expect(evaluate.mock.calls[0][0].evidence.map((e) => e.text)).toEqual([
+    prompt,
+    mixed,
+  ]);
+  expect(
+    (await evaluationEligibility(args[0], join(args[1],".."), args[2])).tier,
+  ).not.toBe("supported");
+});
+test("rejects uncertain authorship, forks, children, gaps and versions before scoring", async () => {
+  const evaluate = vi.fn(localRubric.evaluate);
+  for (const [args, reason] of [
+    [setup("claude", 1, [{ ...first, version: "future" }]), "version"],
+    [setup("claude", 1, [{ ...first, agentId: "child" }]), "child"],
+    [
+      setup("claude", 3, [
+        first,
+        claude("b", "a", "日本語"),
+        claude("c", "a", "fork"),
+      ]),
+      "ambiguous",
+    ],
+    [setup("claude", 2, [claude("a", "missing", "text")]), "gap"],
+    [
+      setup("codex", 1, [
+        meta,
+        user,
+        {
+          type: "response_item",
+          payload: {
+            type: "message",
+            role: "user",
+            content: [{ type: "input_text", text: "unknown" }],
+          },
+        },
+      ]),
+      "ambiguous",
+    ],
+  ] as const) {
+    expect(await evaluationEligibility(...args)).toMatchObject({
+      tier: "view_only",
+      eligible: 0,
+      reason,
+    });
+    await expect(
+      prepareEvaluation(...args, { evaluator: { ...localRubric, evaluate } }),
+    ).rejects.toThrow();
+  }
+  expect(evaluate).not.toHaveBeenCalled();
+});

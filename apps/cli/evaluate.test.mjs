@@ -148,3 +148,16 @@ test("history retains previous scores after restart, failure and supersession", 
   assert.equal(late.status, "superseded");
   assert.deepEqual(list(), [newer, late, ...failed]);
 });
+test("eligibility preview reports coverage without creating a run", (t) => {
+  const { run } = setup(t);
+  const preview = run("evaluate", ...key, "--eligibility", "--json");
+  assert.equal(preview.status, 0);
+  const policy = JSON.parse(preview.stdout);
+  assert.equal(policy.version, 1);
+  assert.equal(policy.eligible, 1);
+  assert.equal(policy.tier, "supported");
+  assert.deepEqual(
+    JSON.parse(run("history", ...key, "--json").stdout).attempts,
+    [],
+  );
+});
