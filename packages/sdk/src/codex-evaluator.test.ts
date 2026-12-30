@@ -188,3 +188,25 @@ test("local results cannot supply Codex cache hits or erase destination provenan
   expect((await confirmed()).mode).toBe("cache");
   expect(send).toHaveBeenCalledTimes(1);
 });
+test("the configured Codex Sol catalog accepts exact model IDs only", () => {
+  vi.stubEnv("TRACE_CODEX_POLICY", "allow");
+  vi.stubEnv("TRACE_CODEX_API_KEY", "synthetic");
+  for (const model of [
+    "gpt-6.2-sol",
+    "gpt-6.1-sol",
+    "gpt-6-sol",
+    "gpt-5.6-sol",
+  ]) {
+    vi.stubEnv("TRACE_CODEX_MODEL", model);
+    expect(codexEvaluator()?.model).toBe(model);
+  }
+  for (const model of [
+    "sol",
+    "gpt-6.2-sol-unknown",
+    "gpt-6.2-sol/path",
+    "gpt-6.2",
+  ]) {
+    vi.stubEnv("TRACE_CODEX_MODEL", model);
+    expect(codexEvaluator()).toBeUndefined();
+  }
+});
