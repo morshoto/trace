@@ -84,6 +84,10 @@ test(
         .waitFor({ timeout: 12000 });
       assert.ok(hot);
       if (native) {
+        assert.match(
+          await page.locator(".context").innerText(),
+          /Local workspace/,
+        );
         assert.equal(
           await page
             .getByRole("button", { name: /codex-normal|claude-normal|harbor/ })
@@ -107,5 +111,30 @@ test(
       assert.equal(await page.locator('nav a[href="#growth"]').count(), 1);
       await page.close();
     }
+    const missing = spawn(
+      process.execPath,
+      [
+        "dev.mjs",
+        "--codex",
+        "--cache",
+        join(home, "missing-cache"),
+        "--no-open",
+        "--port",
+        "0",
+      ],
+      {
+        env: { ...process.env, CODEX_HOME: join(home, "missing") },
+        cwd: new URL("../", import.meta.url),
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stderr = "";
+    missing.stderr.on("data", (chunk) => {
+      stderr += chunk.toString();
+    });
+    const [code] = await once(missing, "exit");
+    assert.notEqual(code, 0);
+    assert.match(stderr, /No usable session index/);
+    assert.match(stderr, /No samples loaded/);
   },
 );
