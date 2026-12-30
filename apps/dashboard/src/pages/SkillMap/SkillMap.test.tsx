@@ -156,6 +156,7 @@ test("history compares consecutive comparable successes and selects by keyboard 
 });
 test.each([
   "model",
+  "destination",
   "configHash",
   "promptHash",
   "source",
@@ -168,6 +169,7 @@ test.each([
     applied = historyExample(2);
   if (!earlier.scores) throw Error();
   if (field === "coverage") earlier.scores.coverage = 0.5;
+  else if (field === "destination") earlier.destination="https://api.openai.com/v1/responses";
   else if (field === "axes") earlier.scores.metrics.reverse();
   else if (field === "stale") earlier.evidenceAvailable = false;
   else
