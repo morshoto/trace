@@ -51,3 +51,7 @@ export {
 export * from "./private-drafts.js";
 export * from "./share-gate.js";
 export { renderMarkdown, renderMermaid } from "./text-writers.js";
+export {
+  evaluationEligibility,
+  type EvaluationEligibility,
+} from "./eligibility.js";

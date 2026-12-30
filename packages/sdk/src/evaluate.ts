@@ -1,17 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
-import { capability, evaluate } from "../../../contracts/v2/eligibility.mjs";
+import { evaluate } from "../../../contracts/v2/eligibility.mjs";
 import { analyzeSession } from "./analysis.js";
 import { createSessionBrowser } from "./browser.js";
-import { correctionStore } from "./corrections.js";
+import { inspectEligibility } from "./eligibility.js";
 import { loadProfile } from "./load-profile.js";
-import { localIndex } from "./local.js";
+
 import type { Key } from "./ports.js";
 import { defaultProfile, type ProfileMetric } from "./profile.js";
 import {
   type ScoringEvidence,
   type SkillScores,
   scoreProfile,
-  scoringEvidence,
 } from "./scoring.js";
 
 export type EvaluationPayload = {
@@ -113,29 +112,26 @@ async function inputs(
   const invoke = evaluator.evaluate.bind(evaluator);
   const browser = createSessionBrowser(cache, root);
   const read = await browser.inspect(key);
-  if (
-    !read.ok ||
-    !read.value.log ||
-    capability(read.value.session).tier !== "supported"
-  )
+  if (!read.ok || !read.value.log)
     throw Error("Session is unavailable or view-only");
-  const partial = localIndex(cache, root)
-    .checkpoints()
-    .some(
-      ({ row, partial, fingerprint, complete }) =>
-        row.provider === key.provider &&
-        row.id === key.id &&
-        row.revision === key.revision &&
-        (partial || fingerprint !== complete),
+  const { store, candidates, policy } = inspectEligibility(
+    cache,
+    root,
+    read.value,
+  );
+  if (!store || !candidates)
+    throw Error(
+      policy.reason === "incomplete"
+        ? "Incomplete source"
+        : "Session is unavailable or view-only",
     );
-  if (partial) throw Error("Incomplete source");
   const { session, log } = read.value;
   const loaded = loadProfile(profileFile);
   const { profile, configHash, promptHash } = loaded;
-  const store = correctionStore(cache, root, read.value);
-  const { overlay, source, replay, extractor } = store;
+
+  const { overlay, source, replay, extractor, check: checkStore } = store;
   function guard() {
-    store.check();
+    checkStore();
     const current = loadProfile(profileFile);
     if (
       current.configHash !== configHash ||
@@ -160,7 +156,17 @@ async function inputs(
     correctionRevision: overlay.revision,
     correctionScope: overlay.scope,
   };
-  return { metadata, loaded, guard, check, session, log, overlay, invoke };
+  return {
+    metadata,
+    loaded,
+    guard,
+    check,
+    session,
+    log,
+    overlay,
+    invoke,
+    candidates,
+  };
 }
 
 export async function previewEvaluation(
@@ -191,12 +197,21 @@ export async function prepareEvaluation(
   selection: Key,
   options: EvaluationOptions,
 ): Promise<PreparedEvaluation> {
-  const { metadata, loaded, guard, check, session, log, overlay, invoke } =
-    await inputs(cache, root, selection, options);
+  const {
+    metadata,
+    loaded,
+    guard,
+    check,
+    session,
+    log,
+    overlay,
+    invoke,
+    candidates,
+  } = await inputs(cache, root, selection, options);
   const { profile, configHash, promptHash } = loaded;
   const { key, model } = metadata;
   const analysis = await analyzeSession(cache, root, key);
-  const candidates = scoringEvidence(log, overlay);
+
   const evidence = candidates.map(({ span: _, ...item }) => item);
   const payload: EvaluationPayload = {
     prompt: profile.prompt,
@@ -234,27 +249,28 @@ export async function prepareEvaluation(
     signal?.throwIfAborted();
     const result = scoreProfile(profile, log, overlay, claims);
     // The v3 scorer resolves every ID against the exact eligible set sent to
-    // the adapter. Also validate its projection against the v2 session gate.
-    evaluate(session, () => ({
-      id: "candidate",
-      revision: key.revision,
-      profile: profile.id,
-      profileVersion: profile.version,
-      promptHash,
-      configHash,
-      model,
-      time: Date.now(),
-      status: result.status,
-      metrics: result.metrics.map(
-        ({ id, weight, score, explanation, evidence }) => ({
-          id,
-          weight,
-          score,
-          explanation,
-          ...(evidence.length ? { event: evidence[0].event } : {}),
-        }),
-      ),
-    }));
+    // the adapter. Frozen synthetic controls also require the v2 projection.
+    if (session.providerVersion === "synthetic-1")
+      evaluate(session, () => ({
+        id: "candidate",
+        revision: key.revision,
+        profile: profile.id,
+        profileVersion: profile.version,
+        promptHash,
+        configHash,
+        model,
+        time: Date.now(),
+        status: result.status,
+        metrics: result.metrics.map(
+          ({ id, weight, score, explanation, evidence }) => ({
+            id,
+            weight,
+            score,
+            explanation,
+            ...(evidence.length ? { event: evidence[0].event } : {}),
+          }),
+        ),
+      }));
     return result;
   }
   return {
