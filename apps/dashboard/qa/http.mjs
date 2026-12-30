@@ -1,40 +1,64 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import test from "node:test";
 import { syncSessions } from "@trace-internal/sdk";
 import { serveDashboard } from "../dist/server.js";
 
 export async function workspace(t) {
- const dir=mkdtempSync(join(tmpdir(),"trace-web-"));
- t.after(()=>rmSync(dir,{recursive:true,force:true}));
- const root=join(dir,"input"),cache=join(dir,".trace");
- mkdirSync(root);
- for(const provider of ["codex","claude"]){
- const name=provider+"-normal.jsonl";
- copyFileSync(new URL("../../../fixtures/synthetic/v1/"+name,import.meta.url),join(root,name));
- }
- syncSessions(cache,root);
- return {root,cache};
+  const dir = mkdtempSync(join(tmpdir(), "trace-web-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, ".trace");
+  mkdirSync(root);
+  for (const provider of ["codex", "claude"]) {
+    const name = provider + "-normal.jsonl";
+    copyFileSync(
+      new URL("../../../fixtures/synthetic/v1/" + name, import.meta.url),
+      join(root, name),
+    );
+  }
+  syncSessions(cache, root);
+  return { root, cache };
 }
-test("loopback accepts only authenticated same-origin worker requests",async t=>{
- const {root,cache}=await workspace(t);
- const app=await serveDashboard(cache,root);
- t.after(app.close);
- const {origin,hash}=new URL(app.url);
- const headers={origin,authorization:"Bearer "+hash.slice(1),"content-type":"application/json"};
- const post=(h={},body=JSON.stringify({op:"search",query:{limit:10}}))=>fetch(origin+"/api",{method:"POST",headers:{...headers,...h},body});
- for(const h of [{origin:"https://example.com"},{authorization:""},{origin:"null"},{"content-type":"text/plain"}])
- assert.equal((await post(h)).status,403);
- assert.equal((await post({},"{")).status,400);
- assert.equal((await post({},"x".repeat(2100000))).status,413);
- assert.equal((await fetch(origin+"/worker.js")).status,404);
- assert.equal((await fetch(origin+"/api")).status,403);
- const response=await post();
- assert.equal(response.headers.get("cache-control"),"no-store");
- assert.equal((await response.json()).value.items.length,2);
- assert.equal((await (await post({},'{"op":"file","destination":"bad"}')).json()).ok,false);
- await app.close();
- await assert.rejects(post());
+test("loopback accepts only authenticated same-origin worker requests", async (t) => {
+  const { root, cache } = await workspace(t);
+  const app = await serveDashboard(cache, root);
+  t.after(app.close);
+  const { origin, hash } = new URL(app.url);
+  const headers = {
+    origin,
+    authorization: "Bearer " + hash.slice(1),
+    "content-type": "application/json",
+  };
+  const post = (
+    h = {},
+    body = JSON.stringify({ op: "search", query: { limit: 10 } }),
+  ) =>
+    fetch(origin + "/api", {
+      method: "POST",
+      headers: { ...headers, ...h },
+      body,
+    });
+  for (const h of [
+    { origin: "https://example.com" },
+    { authorization: "" },
+    { origin: "null" },
+    { "content-type": "text/plain" },
+  ])
+    assert.equal((await post(h)).status, 403);
+  assert.equal((await post({}, "{")).status, 400);
+  assert.equal((await post({}, "x".repeat(2100000))).status, 413);
+  assert.equal((await fetch(origin + "/worker.js")).status, 404);
+  assert.equal((await fetch(origin + "/api")).status, 403);
+  const response = await post();
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal((await response.json()).value.items.length, 2);
+  assert.equal(
+    (await (await post({}, '{"op":"file","destination":"bad"}')).json()).ok,
+    false,
+  );
+  await app.close();
+  await assert.rejects(post());
 });
