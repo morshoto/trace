@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import {
+  cleanup,
   render,
   screen,
-  cleanup,
-  within,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { ExportStudio } from "./index.js";
+import { LanguagePicker, LocaleProvider } from "../../locale.js";
 import type { ShareClient } from "../../share.js";
-import { LocaleProvider, LanguagePicker } from "../../locale.js";
+import { ExportStudio } from "./index.js";
 
 afterEach(cleanup);
 const key = { provider: "codex", id: "harbor", revision: 2 } as const;
@@ -218,6 +218,7 @@ test("a cancelled save can retry but a failed file write retires the receipt", a
   const { user, view, props } = setup();
   const write = vi
     .fn()
+    .mockResolvedValueOnce({ ok: true, value: "download" })
     .mockResolvedValueOnce({ ok: true, value: "cancelled" })
     .mockResolvedValueOnce({ ok: false, error: "denied" });
   view.rerender(
@@ -228,6 +229,8 @@ test("a cancelled save can retry but a failed file write retires the receipt", a
   await user.click((await screen.findAllByRole("checkbox"))[0]);
   await user.click(button("Review preview"));
   await user.click(button("Approve preview"));
+  await user.click(button("Save file"));
+  expect(screen.getByText(/Download requested/)).toBeTruthy();
   await user.click(button("Save file"));
   expect(screen.getByText("Save cancelled. You can try again.")).toBeTruthy();
   expect(screen.queryByText("File saved")).toBeNull();

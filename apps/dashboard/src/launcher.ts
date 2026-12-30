@@ -62,7 +62,9 @@ export async function startWorker(
     });
   });
   function send(message: { input: Request }): Promise<Response>;
-  function send(message: { file: FileRequest }): Promise<{ ok: boolean }>;
+  function send(message: {
+    file: FileRequest;
+  }): Promise<{ ok: boolean; encoded?: string }>;
   function send(
     message: { input: Request } | { file: FileRequest },
   ): Promise<WireResponse> {

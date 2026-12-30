@@ -9,11 +9,11 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+  type createShareGate,
+  type Key,
   renderHtml,
   renderMarkdown,
   renderMermaid,
-  type createShareGate,
-  type Key,
   type ShareReceipt,
 } from "@trace-internal/sdk";
 import { renderPng } from "./png.js";
@@ -23,6 +23,7 @@ export type FileRequest = {
   key: Key;
   receipt: ShareReceipt;
   destination?: string;
+  download?: boolean;
 };
 
 async function render(gate: Gate, key: Key, receipt: ShareReceipt) {
@@ -67,10 +68,17 @@ export async function writeExport(
 // The worker accepts this envelope only from the launcher, never dispatch().
 export async function fileRequest(
   gate: Gate,
-  { key, receipt, destination }: FileRequest,
+  { key, receipt, destination, download }: FileRequest,
 ) {
   try {
     if (receipt.format === "presentation") throw Error();
+    if (download) {
+      const bytes = await render(gate, key, receipt);
+      return {
+        ok: true,
+        encoded: Buffer.from(bytes).toString("base64"),
+      } as const;
+    }
     if (destination === undefined)
       await gate.render(key, receipt, receipt.format, () => undefined);
     else await writeExport(gate, key, receipt, destination);

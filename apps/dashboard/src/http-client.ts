@@ -1,4 +1,5 @@
 import type { Send } from "./bridge.js";
+import { deliveries } from "./browser-export.js";
 
 export async function connect(disconnected: () => void) {
   const key = "trace.launch";
@@ -9,10 +10,11 @@ export async function connect(disconnected: () => void) {
   }
   const token = sessionStorage.getItem(key);
   if (!token) throw Error();
-  async function post(input: unknown) {
+  async function post(input: unknown, keepalive = false) {
     try {
       const response = await fetch("/api", {
         method: "POST",
+        keepalive,
         cache: "no-store",
         credentials: "omit",
         redirect: "error",
@@ -35,7 +37,11 @@ export async function connect(disconnected: () => void) {
     try {
       localStorage.setItem("trace.locale", hello.locale);
     } catch {}
+  window.addEventListener("pagehide", () => {
+    void post({ op: "retire" }, true);
+  });
   return {
+    ...deliveries(post),
     traceRequest: post as Send,
     traceLanguage: async (value: string) => {
       await post({ op: "locale", value });

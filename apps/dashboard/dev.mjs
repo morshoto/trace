@@ -39,6 +39,14 @@ for (const key of Object.keys(process.env))
 const tsc = join(repo, "node_modules/typescript/bin/tsc");
 for (const project of ["../../packages/sdk", "."])
   execFileSync(process.execPath, [tsc, "-p", project], { stdio: "inherit" });
+const { build } = await import("vite");
+await build({
+  configFile: join(directory, "presentation.config.mjs"),
+  envFile: false,
+  base: "./",
+  logLevel: "error",
+  build: { outDir: "dist/presentation" },
+});
 const { syncSessions } = await import("@trace-internal/sdk");
 const { serveDashboard } = await import("./dist/server.js");
 const { openBrowser } = await import("./dist/open-browser.js");
@@ -48,6 +56,10 @@ try {
     cache = store ?? join(temp, ".trace");
   if (temp) {
     mkdirSync(root);
+    copyFileSync(
+      join(repo, "fixtures/synthetic/v3/codex-log.jsonl"),
+      join(root, "codex-log.jsonl"),
+    );
     for (const provider of ["codex", "claude"]) {
       const name = provider + "-normal.jsonl";
       copyFileSync(join(repo, "fixtures/synthetic/v1", name), join(root, name));

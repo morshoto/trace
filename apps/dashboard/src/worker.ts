@@ -27,11 +27,16 @@ const { share, gate } = shareWorker(
   workerData.root,
   browser.inspect,
 );
+let resetEvaluation: () => void;
 const evaluation = evaluationWorker(
   workerData.cache,
   workerData.root,
   browser.inspect,
   workerData.profileFile,
+  undefined,
+  (reset) => {
+    resetEvaluation = reset;
+  },
 );
 const stats: LocalClient["stats"] = async (filters) => {
   if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
@@ -69,6 +74,7 @@ type Incoming =
 port.on("message", async (message: Incoming) => {
   if ("revoke" in message) {
     gate.revoke();
+    resetEvaluation();
     return;
   }
   if ("file" in message) {

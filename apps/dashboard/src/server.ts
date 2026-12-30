@@ -7,6 +7,7 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
+import { browserSharing } from "./browser-sharing.js";
 import { languageSetting } from "./language-setting.js";
 import { startWorker } from "./launcher.js";
 
@@ -93,6 +94,7 @@ export async function serveDashboard(
   development?: Development,
 ) {
   const worker = await startWorker(cache, root, profile);
+  const sharing = browserSharing(worker);
   const secret = capability();
   const language = languageSetting(cache);
   let dev: Awaited<ReturnType<Development>> | undefined;
@@ -114,8 +116,21 @@ export async function serveDashboard(
     }
     const input = JSON.parse(Buffer.concat(chunks).toString());
     let result: unknown;
-    if (input?.op === "connect") result = { ok: true, locale: language.read() };
-    else if (input?.op === "locale") {
+    if (
+      ["share", "correct", "edit-briefing", "retire", "connect"].includes(
+        input?.op,
+      )
+    )
+      await sharing.clear();
+    if (input?.op === "download" || input?.op === "presentation")
+      result = await sharing.deliver(input);
+    else if (input?.op === "retire") {
+      worker.revoke();
+      result = { ok: true };
+    } else if (input?.op === "connect") {
+      worker.revoke();
+      result = { ok: true, locale: language.read() };
+    } else if (input?.op === "locale") {
       language.write(input.value);
       result = { ok: true };
     } else result = await worker.request(input);
@@ -129,6 +144,7 @@ export async function serveDashboard(
   const closed = once(server, "close").then(() => {});
   function close() {
     closing ??= Promise.all([
+      sharing.clear(),
       worker.close(),
       dev?.close(),
       shutdown(server),

@@ -145,7 +145,9 @@ export const PresentationReady: Story = {
   args: { present: async () => ({ ok: true, value: "saved" }) },
 };
 
-function delivery(result: "saved" | "cancelled" | "denied"): Story {
+function delivery(
+  result: "saved" | "download" | "cancelled" | "denied",
+): Story {
   const approved = review("approved");
   return {
     args: {
@@ -168,7 +170,9 @@ function delivery(result: "saved" | "cancelled" | "denied"): Story {
           : await canvas.findByText(
               result === "saved"
                 ? /^File saved$|^ファイルを保存しました$/
-                : /Save cancelled|保存をキャンセル/,
+                : result === "download"
+                  ? /Download requested|ダウンロードをリクエスト/
+                  : /Save cancelled|保存をキャンセル/,
             );
       await expect(outcome).toBeVisible();
     },
@@ -177,3 +181,5 @@ function delivery(result: "saved" | "cancelled" | "denied"): Story {
 export const Saved = delivery("saved");
 export const Cancelled = delivery("cancelled");
 export const SaveFailed = delivery("denied");
+
+export const Download = delivery("download");
