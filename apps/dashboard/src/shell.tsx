@@ -423,7 +423,13 @@ function Frame({
       </a>
       <main key={owner}>
         <p className="context">
-          {local ? m.localWorkspace : m.syntheticWorkspace}
+          {local &&
+          !(
+            typeof document !== "undefined" &&
+            document.querySelector('meta[name="trace-synthetic"]')
+          )
+            ? m.localWorkspace
+            : m.syntheticWorkspace}
         </p>
         <h1 ref={heading} tabIndex={-1}>
           {m[current]}
