@@ -74,6 +74,7 @@ export async function fileRequest(
     if (receipt.format === "presentation") throw Error();
     if (download) {
       const bytes = await render(gate, key, receipt);
+      gate.revoke();
       return {
         ok: true,
         encoded: Buffer.from(bytes).toString("base64"),

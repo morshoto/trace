@@ -336,7 +336,7 @@ function Studio({
                       ? m.shareDownload
                       : m.shareApproved}
               </output>
-              {writer && (
+              {writer && status !== "download" && status !== "saved" && (
                 <button
                   type="button"
                   className={styles.primary}
