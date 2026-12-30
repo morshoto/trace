@@ -62,6 +62,7 @@ export interface Reader {
         activity: Activity;
         details?: ReplayDetail[];
         title?: string;
+        unresolvedBranch?: true;
         log?: import("./replay-v3.js").ReplayV3;
         warnings: Diagnostic[];
       }

@@ -153,3 +153,27 @@ test("rejects uncertain authorship, forks, children, gaps and versions before sc
   }
   expect(evaluate).not.toHaveBeenCalled();
 });
+test("replay branch markers without agent IDs block the entire request", async () => {
+  const evaluator = { ...localRubric, evaluate: vi.fn(localRubric.evaluate) };
+  const side = { ...claude("b", "a", "unresolved"), isSidechain: true };
+  for (const args of [
+    setup("claude", 2, [first, side]),
+    setup("claude", 1, [{ ...first, isSidechain: true }]),
+    setup("claude", 2, [
+      first,
+      { ...claude("b", "a", "proposal", "assistant"), isSidechain: true },
+    ]),
+    setup("codex", 1, [
+      { ...meta, payload: { ...meta.payload, source: { subagent: {} } } },
+      user,
+    ]),
+  ]) {
+    expect(await evaluationEligibility(...args)).toMatchObject({
+      tier: "view_only",
+      reason: "child",
+      eligible: 0,
+    });
+    await expect(prepareEvaluation(...args, { evaluator })).rejects.toThrow();
+  }
+  expect(evaluator.evaluate).not.toHaveBeenCalled();
+});

@@ -40,6 +40,10 @@ export function project(
   log.directory = directory;
   return {
     ...result,
+    // Child envelopes may have no agent ID or only assistant/tool rows.
+    ...(rows.some((row) => row.child)
+      ? { unresolvedBranch: true as const }
+      : {}),
     ...(title ? { title } : {}),
     log: readReplay(result.session, log),
   };
