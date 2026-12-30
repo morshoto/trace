@@ -77,3 +77,8 @@ test("the private archive installs offline without workspace modules", (t) => {
     'await import("./node_modules/trace-mentor/apps/dashboard/dist/launcher.js");await import("./node_modules/trace-mentor/apps/dashboard/dist/export-file.js")',
   ]);
 });
+
+test("dashboard help advertises the regular browser launcher",()=>{
+ const help=execFileSync(process.execPath,["apps/cli/dist/index.js","help"],{encoding:"utf8"});
+ assert.match(help,/dashboard: .*--no-open.*--port/);
+});
