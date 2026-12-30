@@ -93,6 +93,7 @@ export const differences = [
   "profile",
   "version",
   "model",
+  "destination",
   "prompt",
   "config",
   "metrics",
@@ -120,6 +121,7 @@ export function separated(
     previous.profile = { ...previous.profile, id: "field", label: "Field" };
   if (changes.includes("version")) previous.profile.version = "0.8.0";
   if (changes.includes("model")) previous.model = "local-rubric-v0";
+  if (changes.includes("destination")) previous.destination="https://api.openai.com/v1/responses";
   if (changes.includes("config")) previous.configHash = "c".repeat(64);
   if (changes.includes("prompt")) previous.promptHash = "d".repeat(64);
   if (changes.includes("metrics")) previous.metrics[1].id = "checks";
