@@ -4,6 +4,7 @@
       "apps/**",
       "packages/**",
       "tests/**",
+      "scripts/package.mjs",
       "*.json",
       "*.ts",
       "!!**/dist",

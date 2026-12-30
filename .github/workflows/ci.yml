@@ -30,6 +30,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: node --test tests/package.test.mjs
       - run: node --test research/v0.0.2/*.test.mjs
 
   contracts:
