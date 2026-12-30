@@ -28,6 +28,19 @@ export async function workspace(t) {
   syncSessions(cache, root);
   return { root, cache };
 }
+test("a busy port fails cleanly and permits retry", async (t) => {
+  const { root, cache } = await workspace(t);
+  const first = await serveDashboard(cache, root);
+  t.after(first.close);
+  const port = Number(new URL(first.url).port);
+  await assert.rejects(serveDashboard(cache, root, undefined, port), {
+    code: "EADDRINUSE",
+  });
+  await first.close();
+  const retry = await serveDashboard(cache, root, undefined, port);
+  await retry.close();
+});
+
 test("loopback accepts only authenticated same-origin worker requests", async (t) => {
   const { root, cache } = await workspace(t);
   const app = await serveDashboard(cache, root);
@@ -91,6 +104,9 @@ test("ordinary browser connects, refreshes and fails closed", async (t) => {
   const second = await browser.newPage();
   await second.goto(new URL(app.url).origin);
   await second.getByRole("alert").waitFor({ timeout: 3000 });
+  await second.goto(app.url);
+  await second.locator('nav a[href="#growth"]').waitFor({ timeout: 2000 });
+  assert.equal(new URL(second.url()).hash, "#explorer");
   await app.close();
   await page.evaluate(() => window.traceLocal.search({ limit: 2 }));
   await page.getByRole("alert").waitFor();
@@ -206,4 +222,74 @@ test("private launch capabilities never survive in a shared tab", async (t) => {
     ),
     false,
   );
+});
+test("revocation aborts a pending write and a receipt cannot deliver twice", async (t) => {
+  const { root, cache } = await workspace(t);
+  copyFileSync(
+    new URL("../../../fixtures/synthetic/v3/codex-log.jsonl", import.meta.url),
+    join(root, "codex-log.jsonl"),
+  );
+  syncSessions(cache, root);
+  const app = await serveDashboard(cache, root);
+  t.after(app.close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: "en" });
+  page.setDefaultTimeout(5000);
+  await page.goto(app.url);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page
+    .getByRole("button", { name: /harbor/ })
+    .first()
+    .click();
+  await button("Export").click();
+  await page.getByRole("checkbox").first().check();
+  await page.evaluate(() => {
+    window.commits = 0;
+    window.aborts = 0;
+    window.showSaveFilePicker = async () => ({
+      getFile: async () => ({ size: 0 }),
+      createWritable: async () => ({
+        write: () =>
+          new Promise((resolve) => {
+            window.finish = resolve;
+          }),
+        abort: async () => {
+          window.aborts++;
+        },
+        close: async () => {
+          window.commits++;
+        },
+      }),
+    });
+    const original = window.fetch;
+    window.fetch = (url, options) => {
+      if (options?.body && JSON.parse(options.body).op === "download")
+        window.replay = async () => (await original(url, options)).json();
+      return original(url, options);
+    };
+  });
+  for (const revoke of [true, false]) {
+    await button("Review preview").click();
+    await button("Approve preview").click();
+    await button("Save file").click();
+    await page.waitForFunction(() => !!window.finish);
+    if (revoke) await button("Revoke approval").click();
+    await page.evaluate(() => {
+      window.finish();
+      delete window.finish;
+    });
+    if (revoke) {
+      await page.waitForFunction(() => window.aborts + window.commits > 0);
+      assert.equal(await page.evaluate(() => window.commits), 0);
+    } else {
+      await page.getByText("File saved", { exact: true }).waitFor();
+      assert.equal(await button("Save file").count(), 0);
+      assert.equal(
+        await page.evaluate(async () => (await window.replay()).ok),
+        false,
+      );
+      assert.equal(await page.evaluate(() => window.commits), 1);
+    }
+  }
 });

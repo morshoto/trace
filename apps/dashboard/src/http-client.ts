@@ -3,14 +3,32 @@ import { deliveries } from "./browser-export.js";
 
 export async function connect(disconnected: () => void) {
   const key = "trace.launch";
-  const fragment = location.hash.slice(1);
-  if (/^[a-f0-9]{64}$/.test(fragment)) {
-    history.replaceState(null, "", "/#explorer");
-    sessionStorage.setItem(key, fragment);
+  function consumeLink() {
+    const fragment = location.hash.slice(1);
+    if (/^[a-f0-9]{64}$/.test(fragment)) {
+      history.replaceState(null, "", "/#explorer");
+      sessionStorage.setItem(key, fragment);
+      return true;
+    }
+    return false;
   }
+  window.addEventListener("hashchange", () => {
+    if (consumeLink()) location.reload();
+  });
+  consumeLink();
   const token = sessionStorage.getItem(key);
   if (!token) throw Error();
+  let controller = new AbortController();
   async function post(input: unknown, keepalive = false) {
+    if (
+      input &&
+      typeof input === "object" &&
+      "op" in input &&
+      ["share", "correct", "edit-briefing", "retire"].includes(String(input.op))
+    ) {
+      controller.abort();
+      controller = new AbortController();
+    }
     try {
       const response = await fetch("/api", {
         method: "POST",
@@ -41,7 +59,7 @@ export async function connect(disconnected: () => void) {
     void post({ op: "retire" }, true);
   });
   return {
-    ...deliveries(post),
+    ...deliveries(post, () => controller.signal),
     traceRequest: post as Send,
     traceLanguage: async (value: string) => {
       await post({ op: "locale", value });

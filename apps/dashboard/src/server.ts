@@ -141,7 +141,7 @@ export async function serveDashboard(
     handle(req, res).catch(() => reject(res, 400));
   });
   let closing: Promise<void> | undefined;
-  const closed = once(server, "close").then(() => {});
+  const closed = new Promise<void>((resolve) => server.once("close", resolve));
   function close() {
     closing ??= Promise.all([
       sharing.clear(),

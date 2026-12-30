@@ -16,6 +16,7 @@ const denied = { ok: false, error: "denied" } as const;
 type WorkerClient = Awaited<ReturnType<typeof startWorker>>;
 export function browserSharing(worker: WorkerClient) {
   let generation = 0;
+  let saving = false;
   let retire: (() => Promise<void>) | undefined;
   function clear() {
     generation++;
@@ -36,10 +37,16 @@ export function browserSharing(worker: WorkerClient) {
     if (!session.success || !receipt.success) return denied;
     const request = { key: session.data, receipt: receipt.data };
     if (input.op === "download") {
-      const result = await worker.file({ ...request, download: true });
-      return ticket === generation && result.ok && result.encoded
-        ? { ok: true, encoded: result.encoded }
-        : denied;
+      if (saving) return denied;
+      saving = true;
+      try {
+        const result = await worker.file({ ...request, download: true });
+        return ticket === generation && result.ok && result.encoded
+          ? { ok: true, encoded: result.encoded }
+          : denied;
+      } finally {
+        saving = false;
+      }
     }
     if (receipt.data.format !== "presentation") return denied;
     const locale = input.locale === "ja" ? "ja" : "en";
