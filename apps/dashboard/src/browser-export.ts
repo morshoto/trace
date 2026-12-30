@@ -60,7 +60,15 @@ export function deliveries(
     ) {
       const popup = window.open("about:blank", "_blank");
       if (!popup) return denied;
+      // about:blank inherits a copy of the opener's storage, including the
+      // private origin's credentials if this tab later navigates back there.
       popup.opener = null;
+      try {
+        popup.sessionStorage.removeItem("trace.launch");
+      } catch {
+        popup.close();
+        return denied;
+      }
       const result = await post({
         op: "presentation",
         key,
