@@ -161,3 +161,18 @@ test("eligibility preview reports coverage without creating a run", (t) => {
     [],
   );
 });
+test("private preview is explicit and Codex is disabled by default", (t) => {
+  const { run } = setup(t);
+  const result = run("evaluate", ...key, ...local, "--preview", "--json");
+  assert.equal(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).payload.evidence.length, 1);
+  assert.equal(
+    run("evaluate", ...key, "--evaluator", "codex", "--preview", "--json")
+      .status,
+    1,
+  );
+  assert.deepEqual(
+    JSON.parse(run("history", ...key, "--json").stdout).attempts,
+    [],
+  );
+});
