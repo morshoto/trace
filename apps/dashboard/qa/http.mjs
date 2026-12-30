@@ -75,3 +75,33 @@ test("loopback accepts only authenticated same-origin worker requests", async (t
   await app.close();
   await assert.rejects(post());
 });
+
+import { chromium } from "playwright";
+
+test("ordinary browser connects, refreshes and fails closed", async (t) => {
+  const { root, cache } = await workspace(t);
+  const app = await serveDashboard(cache, root);
+  t.after(app.close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: "en" });
+  page.setDefaultTimeout(3500);
+  await page.goto(app.url);
+  await page.locator('nav a[href="#growth"]').waitFor();
+  assert.equal(new URL(page.url()).hash, "#explorer");
+  await page.reload();
+  await page
+    .getByRole("button", { name: /codex-normal/ })
+    .first()
+    .click();
+  await page.locator(".timeline article").first().waitFor();
+  const second = await browser.newPage();
+  await second.goto(new URL(app.url).origin);
+  await second.getByRole("alert").waitFor({ timeout: 3000 });
+  await second.goto(app.url);
+  await second.locator('nav a[href="#growth"]').waitFor({ timeout: 2000 });
+  assert.equal(new URL(second.url()).hash, "#explorer");
+  await app.close();
+  await page.evaluate(() => window.traceLocal.search({ limit: 2 }));
+  await page.getByRole("alert").waitFor();
+});
