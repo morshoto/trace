@@ -3,6 +3,7 @@ import type {
   EvaluationAttempt,
   RunOptions,
   EvaluationPayload,
+  EvaluationEligibility,
 } from "@trace-internal/sdk";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import type { SkillReport } from "./skills.js";
@@ -24,15 +25,6 @@ export type Choice = {
   expected: NonNullable<RunOptions["expected"]>;
 };
 export type Evaluator = "local" | "codex";
-export type Scope = {
-  version: 1;
-  key: Key;
-  tier: "supported" | "view_only" | "unsupported";
-  reason: string;
-  eligible: number;
-  total: number;
-  excluded: Record<string, number>;
-};
 export type Preview = {
   job: string;
   evaluator: Evaluator;
@@ -42,7 +34,7 @@ export type Preview = {
   payload: EvaluationPayload;
 };
 export type EvaluationView = {
-  eligibility?: Scope;
+  eligibility?: EvaluationEligibility;
   codex?: boolean;
   preview?: Preview;
   key: Key;
