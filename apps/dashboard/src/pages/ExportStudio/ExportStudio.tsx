@@ -1,10 +1,3 @@
-import {
-  useCallback,
-  useEffectEvent,
-  useLayoutEffect,
-  useState,
-  useRef,
-} from "react";
 import type {
   Key,
   ShareChoice,
@@ -12,15 +5,22 @@ import type {
   SharePreview,
   ShareReceipt,
 } from "@trace-internal/sdk";
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Result } from "../../../../../contracts/v2/client.mjs";
-import type { ShareClient, ShareAction } from "../../share.js";
 import { useLocale } from "../../locale.js";
+import type { ShareAction, ShareClient } from "../../share.js";
 import styles from "./ExportStudio.module.scss";
 
 type Writer = (
   key: Key,
   receipt: ShareReceipt,
-) => Promise<Result<"saved" | "cancelled">>;
+) => Promise<Result<"saved" | "download" | "cancelled">>;
 export type ExportStudioProps = {
   sessionKey: Key;
   share: ShareClient;
@@ -46,7 +46,13 @@ function Studio({
   const [preview, show] = useState<SharePreview>();
   const [receipt, approve] = useState<ShareReceipt>();
   const [status, setStatus] = useState<
-    "pending" | "ready" | "error" | "saved" | "cancelled" | "writeError"
+    | "pending"
+    | "ready"
+    | "error"
+    | "saved"
+    | "download"
+    | "cancelled"
+    | "writeError"
   >("pending");
   const panel = useRef<HTMLElement>(null);
   const outcome = useRef<HTMLOutputElement>(null);
@@ -326,9 +332,11 @@ function Studio({
                   ? m.shareCancelled
                   : status === "saved"
                     ? m.shareSaved
-                    : m.shareApproved}
+                    : status === "download"
+                      ? m.shareDownload
+                      : m.shareApproved}
               </output>
-              {writer && (
+              {writer && status !== "download" && status !== "saved" && (
                 <button
                   type="button"
                   className={styles.primary}

@@ -1,6 +1,7 @@
 import type { en } from "./en.js";
 
 const number = new Intl.NumberFormat("ja").format;
+
 import { meeting } from "./meeting.js";
 export const ja = {
   presentation: meeting.ja.presentation,
@@ -23,6 +24,8 @@ export const ja = {
   shareCancelled: "保存をキャンセルしました。もう一度お試しください。",
   shareWriteError:
     "保存できませんでした。選択内容を確認し、未使用のファイル名を指定してください。",
+  shareDownload:
+    "ダウンロードをリクエストしました。ブラウザで確認してください。",
   shareSaved: "ファイルを保存しました",
   shareOpen: "プレゼンテーションを開く",
   shareEmpty: "このセッションには対象の判断がありません。",

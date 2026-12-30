@@ -20,6 +20,7 @@ export const en = {
   shareCancelled: "Save cancelled. You can try again.",
   shareWriteError:
     "Could not save. Check your selection and choose an unused file name.",
+  shareDownload: "Download requested. Check your browser downloads.",
   shareSaved: "File saved",
   shareOpen: "Open presentation",
   shareEmpty: "No eligible decisions in this session.",
