@@ -161,6 +161,7 @@ export function Growth({ load, detail }: GrowthProps) {
                     <option key={s.id} value={s.id}>
                       {i + 1} · {s.profile.label} {s.profile.version} ·{" "}
                       {s.model}
+                      {s.destination && " · " + s.destination}
                     </option>
                   ))}
                 </select>
@@ -276,8 +277,9 @@ function Results({
               {series.profile.label} · {series.profile.version}
             </h2>
             <p>
-              {series.model} · {m.growthCoverage}{" "}
-              {number(series.coverage * 100)}%
+              {series.model}
+              {series.destination && " · " + series.destination} ·{" "}
+              {m.growthCoverage} {number(series.coverage * 100)}%
             </p>
           </div>
           <label>
@@ -349,7 +351,9 @@ function Results({
                     {g.profile.version}
                   </strong>
                   <p>
-                    {g.model} · {m.growthCoverage} {number(g.coverage * 100)}%
+                    {g.model}
+                    {g.destination && " · " + g.destination} ·{" "}
+                    {m.growthCoverage} {number(g.coverage * 100)}%
                   </p>
                   <p>
                     {m.growthObserved} ·{" "}
@@ -434,6 +438,7 @@ function differences(a: GrowthSeries, b: GrowthSeries) {
     growthProfileId: a.profile.id !== b.profile.id,
     growthVersion: a.profile.version !== b.profile.version,
     runModel: a.model !== b.model,
+    evalDestination: a.destination !== b.destination,
     growthPrompt: a.promptHash !== b.promptHash,
     growthConfig: a.configHash !== b.configHash,
     growthMetrics:

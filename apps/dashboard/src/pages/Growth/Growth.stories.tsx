@@ -128,3 +128,7 @@ export const ExportEntry: Story = {
     await expect(trigger).toHaveFocus();
   },
 };
+
+export const DifferentDestinations: Story = {
+  args: { load: async () => ({ ok: true, value: separated(["destination"]) }) },
+};
