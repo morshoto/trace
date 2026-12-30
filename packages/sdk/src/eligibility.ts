@@ -2,7 +2,7 @@ import { capability } from "../../../contracts/v2/eligibility.mjs";
 import { createSessionBrowser, type Inspection } from "./browser.js";
 import { correctionStore } from "./corrections.js";
 import { localIndex } from "./local.js";
-import type { Key, Session } from "./ports.js";
+import type { Key } from "./ports.js";
 import { scoringEvidence } from "./scoring.js";
 
 export type EvaluationEligibility = {
@@ -14,7 +14,7 @@ export type EvaluationEligibility = {
   total: number;
   excluded: Record<string, number>;
 };
-function refusal(session: Session) {
+function refusal({ session, log, unresolvedBranch }: Inspection) {
   const { provider, providerVersion, events } = session;
   if (providerVersion === "synthetic-1") {
     const legacy = capability(session);
@@ -22,10 +22,17 @@ function refusal(session: Session) {
   }
   if (providerVersion !== (provider === "codex" ? "0.169.1" : "2.1.231"))
     return "version";
-  if (events.some((e) => e.source.agent)) return "child";
+  if (unresolvedBranch || events.some((e) => e.source.agent)) return "child";
   if (events.some((e) => e.kind === "gap")) return "gap";
   if (events.some((e) => e.kind === "message" && e.speaker === "unknown"))
     return "ambiguous";
+  // A paired tool acknowledgement is deliberately hidden in v3.
+  // Other replay-only gaps cannot establish a safe evidence boundary.
+  const paired = new Set(
+    events.filter((e) => e.kind === "tool" && e.parent).map((e) => e.id),
+  );
+  if (log?.events.some((e) => e.kind === "gap" && !paired.has(e.event)))
+    return "gap";
   // Multiple roots and siblings have no selected branch. Blocks within an
   // envelope share its parent and are already ordered by the reader.
   if (
@@ -40,7 +47,7 @@ export function inspectEligibility(
   root: string,
   item: Inspection,
 ) {
-  const { session, log } = item;
+  const { log } = item;
   if (!log) throw Error("Missing replay");
   const key = log.key;
   const partial = localIndex(cache, root)
@@ -52,7 +59,7 @@ export function inspectEligibility(
         row.revision === key.revision &&
         (partial || fingerprint !== complete),
     );
-  const reason = refusal(session) ?? (partial ? "incomplete" : undefined);
+  const reason = refusal(item) ?? (partial ? "incomplete" : undefined);
   const total = log.events.length;
   const base = { version: 1, key, total } as const;
   if (reason)
