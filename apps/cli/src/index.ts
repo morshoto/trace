@@ -33,7 +33,7 @@ function sync(cache: string, root: string, json: boolean) {
   return warnings ? 3 : 0;
 }
 
-async function main(args: string[]): Promise<number> {
+export async function main(args: string[]): Promise<number> {
   const [command = "help", ...rest] = args;
   if (command === "export") return exportCommand(rest);
   if (command === "growth") return growthCommand(rest);
@@ -50,7 +50,7 @@ async function main(args: string[]): Promise<number> {
       return 0;
     }
     if (["version", "--version", "-v"].includes(command)) {
-      console.log("trace-mentor 0.0.4-dev");
+      console.log("trace-mentor 0.0.10");
       return 0;
     }
   }
