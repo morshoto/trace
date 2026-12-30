@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc && vite build --base ./ --outDir dist/web && vite build --config presentation.config.mjs --base ./ --outDir dist/presentation",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "node dev.mjs",
     "preview": "vite preview --host 127.0.0.1 --outDir dist/web",
     "timeline": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/timeline.mjs",
     "explorer": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/explorer.mjs",
@@ -41,7 +41,8 @@
     "matrix": "vite build --mode qa --base ./ --outDir dist/qa && node --test qa/matrix.mjs",
     "integration": "node --test qa/integration.mjs",
     "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev --host 127.0.0.1 --port 6006 --ci --no-version-updates --exact-port",
-    "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build"
+    "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
+    "dev:demo": "vite --host 127.0.0.1"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
