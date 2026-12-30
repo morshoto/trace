@@ -231,6 +231,10 @@ test("a cancelled save can retry but a failed file write retires the receipt", a
   await user.click(button("Approve preview"));
   await user.click(button("Save file"));
   expect(screen.getByText(/Download requested/)).toBeTruthy();
+  expect(screen.queryByText("Save file")).toBeNull();
+  await user.click(button("Revoke approval"));
+  await user.click(button("Review preview"));
+  await user.click(button("Approve preview"));
   await user.click(button("Save file"));
   expect(screen.getByText("Save cancelled. You can try again.")).toBeTruthy();
   expect(screen.queryByText("File saved")).toBeNull();
