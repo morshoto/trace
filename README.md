@@ -8,6 +8,8 @@ offline dashboard. Both can [review and save selected topics](apps/cli/README.md
 using the shared SDK. There is no public package. See the
 [product requirements](docs/PRD.md) and [roadmap](docs/ROADMAP.md).
 
+For a private candidate archive, follow the [offline installation and removal guide](docs/candidate.md). It includes an invented two-session exercise.
+
 ## Start from a clean clone
 
 Use Git, a POSIX shell, Node.js 22.24.0 (see .node-version) and pnpm 10.28.0
