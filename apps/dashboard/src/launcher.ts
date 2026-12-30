@@ -1,16 +1,16 @@
+import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
+import { type Browser, chromium } from "playwright";
+import type { dispatch, Request } from "./bridge.js";
 import { childEnvironment } from "./child-environment.js";
+import type { FileRequest, fileRequest } from "./export-file.js";
+import { languageSetting } from "./language-setting.js";
+import { bindPresentation } from "./presentation-window.js";
 import {
   bindSaveDialog,
   chooseDestination,
   type DestinationPicker,
 } from "./save-dialog.js";
-import type { FileRequest, fileRequest } from "./export-file.js";
-import { bindPresentation } from "./presentation-window.js";
-import { languageSetting } from "./language-setting.js";
-import { Worker } from "node:worker_threads";
-import { fileURLToPath } from "node:url";
-import { chromium, type Browser } from "playwright";
-import type { Request, dispatch } from "./bridge.js";
 
 type Response =
   | Awaited<ReturnType<typeof dispatch>>
@@ -62,7 +62,9 @@ export async function startWorker(
     });
   });
   function send(message: { input: Request }): Promise<Response>;
-  function send(message: { file: FileRequest }): Promise<{ ok: boolean }>;
+  function send(message: {
+    file: FileRequest;
+  }): Promise<{ ok: boolean; encoded?: string }>;
   function send(
     message: { input: Request } | { file: FileRequest },
   ): Promise<WireResponse> {
@@ -188,3 +190,6 @@ export async function openDashboard(
     throw Error("Dashboard unavailable");
   }
 }
+
+export { openBrowser } from "./open-browser.js";
+export { serveDashboard } from "./server.js";

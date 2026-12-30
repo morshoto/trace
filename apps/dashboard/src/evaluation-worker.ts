@@ -105,6 +105,7 @@ export function evaluationWorker(
   inspect: LocalClient["detail"],
   profileFile?: string,
   evaluator: LocalEvaluator = localRubric,
+  registerReset?: (reset: () => void) => void,
 ): EvaluationClient {
   const jobs = new Map<
     string,
@@ -120,6 +121,10 @@ export function evaluationWorker(
   let approval:
     | { key: Key; preview: Preview; confirmation?: string }
     | undefined;
+  registerReset?.(() => {
+    generation++;
+    approval = undefined;
+  });
   async function read(
     key: Key,
     log: ReplayV3,

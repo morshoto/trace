@@ -1,24 +1,3 @@
-import { shareAction, type ShareClient } from "./share.js";
-import type { EvaluationClient, RunRecord } from "./evaluation.js";
-import {
-  scopedDraft,
-  type ReadBriefing,
-  type EditBriefing,
-} from "./private-drafts.js";
-import {
-  briefingEditSchema,
-  briefingSelectionSchema,
-} from "@trace-internal/sdk";
-import { scopedBriefing, type LoadBriefing } from "./briefing.js";
-import { sameKey, type LoadReview, type SaveCorrection } from "./review.js";
-import {
-  growthQuery,
-  type GrowthQuery,
-  type GrowthReport,
-  commandCounts,
-  matchReplies,
-  readReplay,
-} from "@trace-internal/sdk";
 import type {
   Key,
   Reader,
@@ -26,9 +5,28 @@ import type {
   SessionStats,
   StatsFilters,
 } from "@trace-internal/sdk";
+import {
+  briefingEditSchema,
+  briefingSelectionSchema,
+  commandCounts,
+  type GrowthQuery,
+  type GrowthReport,
+  growthQuery,
+  matchReplies,
+  readReplay,
+} from "@trace-internal/sdk";
 import { z } from "zod";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { privateDetail } from "../../../contracts/v2/detail.mjs";
+import { type LoadBriefing, scopedBriefing } from "./briefing.js";
+import type { EvaluationClient, RunRecord } from "./evaluation.js";
+import {
+  type EditBriefing,
+  type ReadBriefing,
+  scopedDraft,
+} from "./private-drafts.js";
+import { type LoadReview, type SaveCorrection, sameKey } from "./review.js";
+import { type ShareClient, shareAction } from "./share.js";
 
 type Replay = Extract<ReturnType<Reader["read"]>, { ok: true }> & {
   answers?: ReturnType<typeof matchReplies>;
@@ -50,7 +48,7 @@ type SessionBrowser = {
 
 const provider = z.enum(["codex", "claude"]);
 const cursor = z.string().min(1).optional();
-const key = z.strictObject({
+export const key = z.strictObject({
   provider,
   id: z.string().regex(/^[A-Za-z0-9_-]+$/),
   revision: z.int().positive(),

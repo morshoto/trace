@@ -12,7 +12,10 @@
     "format:check": "biome format .",
     "typecheck": "tsc -p tsconfig.check.json",
     "test": "vitest run",
-    "contracts": "node contracts/v1/validation.mjs && node contracts/v2/validation.mjs && node --test contracts/v1/*.test.mjs contracts/v2/*.test.mjs && vitest run replay-v3"
+    "contracts": "node contracts/v1/validation.mjs && node contracts/v2/validation.mjs && node --test contracts/v1/*.test.mjs contracts/v2/*.test.mjs && vitest run replay-v3",
+    "dev": "node apps/dashboard/dev.mjs",
+    "dev:demo": "pnpm --filter @trace-internal/dashboard dev:demo",
+    "storybook": "pnpm --filter @trace-internal/dashboard storybook"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.11",

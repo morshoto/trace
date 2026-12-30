@@ -99,3 +99,14 @@ Both teams must verify the same publishable package digest. Missing mandatory ev
 Ask whether both participants could explain the choice, its uncertainties and the next experiment. Compare preparation time and technical discussion time with earlier meetings using voluntary local notes. Do not collect automatic telemetry.
 
 Before release, publish sanitized results, performance limits, supported versions and install/removal instructions. Fix and retest disclosure or attribution failures. Research will determine supported formats, offline inference feasibility, Codex latency, formula support and the local UI bridge. TypeScript, SQLite, React, Vite and Tauri are candidates. See the [roadmap](ROADMAP.md) for ownership and milestones.
+
+## Browser dashboard
+
+Run the connected dashboard in a regular browser using a private launch link.
+Bind only to 127.0.0.1 for the lifetime of the foreground command. Ctrl+C
+ends access. No account or background service is needed. Development starts
+with synthetic data unless a source and cache are explicitly selected.
+Lost connections must be visible. Never substitute demo data on failure.
+Only approved presentation fields may reach a separate origin. Preserve
+explicit approval for each export and, starting in v0.1.1, external
+evaluation.

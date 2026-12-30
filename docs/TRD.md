@@ -67,3 +67,21 @@ Migrate a validated v1 copy to private v2 with null dates and no inherited conse
 ## Local client v2
 
 Use the [typed client](../contracts/v2/client.d.mts) and [operation semantics](../contracts/v2/handoff.md) for synthetic integration. The SDK owns source decoding. Dashboard code consumes validated projections and scoped results. The double has no persistent endpoint.
+
+## Browser transport v1
+
+A short-lived 127.0.0.1 listener adapts the existing validated worker IPC.
+The private launch link carries a fresh random capability in its fragment,
+removed before routing and retained only in tab session storage for refresh.
+Treat this link like a password. Do not log request bodies or capabilities.
+Require the exact Host, matching Origin and bearer capability for bounded
+JSON POSTs. No CORS, ambient cookies, arbitrary files or client-selected
+filesystem destinations. Deny framing and disable caching. Ctrl+C or worker
+exit closes the listener. A restart requires a fresh link.
+
+Development adds Vite HMR. Production serves only built dashboard assets.
+Explicit demo and injected headless clients remain supported. The adapter
+preserves request schemas, revision checks, worker-held approvals and
+cancellation. A presentation uses a separate origin with only a revocable
+projection capability. Never forward the dashboard credential to it.
+The trust boundary assumes a trusted local machine, browser and extensions.

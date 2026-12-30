@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -64,7 +64,7 @@ test("the private archive installs offline without workspace modules", (t) => {
   const pkg = JSON.parse(readFileSync(join(base, "package.json"), "utf8"));
   assert.equal(pkg.private, true);
   assert.equal(pkg.name, "trace-mentor");
-  assert.equal(pkg.version, "0.0.10");
+  assert.equal(pkg.version, "0.0.11");
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.engines.node, process.versions.node);
   assert.doesNotMatch(JSON.stringify(pkg), /workspace:|file:/);
@@ -76,4 +76,13 @@ test("the private archive installs offline without workspace modules", (t) => {
     "-e",
     'await import("./node_modules/trace-mentor/apps/dashboard/dist/launcher.js");await import("./node_modules/trace-mentor/apps/dashboard/dist/export-file.js")',
   ]);
+});
+
+test("dashboard help advertises the regular browser launcher", () => {
+  const help = execFileSync(
+    process.execPath,
+    ["apps/cli/dist/index.js", "help"],
+    { encoding: "utf8" },
+  );
+  assert.match(help, /dashboard: .*--no-open.*--port/);
 });
