@@ -53,11 +53,16 @@ export function* sources(root: string, report: Report): Generator<Source> {
           continue;
         }
         if (!name.endsWith(".jsonl")) continue;
-        const prefix = name.startsWith("codex-")
-          ? "codex"
-          : name.startsWith("claude-")
-            ? "claude"
-            : undefined;
+        const rollout =
+          /^rollout-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/i.test(
+            name,
+          );
+        const prefix =
+          name.startsWith("codex-") || rollout
+            ? "codex"
+            : name.startsWith("claude-")
+              ? "claude"
+              : undefined;
         const provider = owner ?? prefix;
         if (!provider) continue;
         if (prefix && owner && prefix !== owner) {
