@@ -56,6 +56,7 @@ export type GrowthSeries = {
   id: string;
   profile: Profile;
   model: string;
+  destination?: EvaluationAttempt["destination"];
   promptHash: string;
   configHash: string;
   coverage: number;
@@ -144,6 +145,7 @@ function describe(a: EvaluationAttempt) {
     promptHash,
     configHash,
     model,
+    ...(a.destination ? [a.destination] : []),
     mask,
   ]);
   const series: GrowthSeries = {
@@ -152,6 +154,7 @@ function describe(a: EvaluationAttempt) {
     promptHash,
     configHash,
     model,
+    ...(a.destination ? { destination: a.destination } : {}),
     coverage: scores.coverage,
     metrics,
     periods: [],
