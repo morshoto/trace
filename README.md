@@ -50,6 +50,18 @@ Stop with Ctrl+C. Use `pnpm dev:demo` for the frontend-only sample, or
 `pnpm storybook` for components. See [dashboard options](apps/dashboard/README.md)
 for explicit input, browser requirements and troubleshooting.
 
+### Open your own Codex sessions
+
+Stop the sample server and run `pnpm dev -- --codex` from the project root.
+This explicitly selects the sessions directory under CODEX_HOME (default
+`~/.codex/sessions`). Native dated rollout JSONL files are read in place.
+For a smaller authorized selection, use `pnpm dev -- --root DIR --cache OTHER_DIR`.
+Keep the private cache outside the source and repository. By default Codex
+mode persists a separate `.trace-codex-<source hash>` directory in your home.
+Use `--cache DIR` to choose its location. Restart to index new sessions.
+Open the new private launch link. Check for **Local workspace** instead of
+**Synthetic workspace**. Missing or empty selected inputs never load samples.
+
 ## Verify the workspace
 
 Run the following from the project root.
