@@ -75,6 +75,8 @@ export const en = {
   evalCount: "{n} of {total} events",
   evalPreviewing: "Preparing private preview…",
   evalReason: {
+    excluded: "Excluded developer event",
+    unverified: "Unverified session",
     partial: "Partial coverage",
     reviewed: "Reviewed",
     ambiguous: "Attribution is ambiguous",

@@ -428,19 +428,29 @@ test("blocked evidence explains the reason and retains prior scores", async () =
   expect(screen.getByRole("meter").getAttribute("value")).toBe("80");
 });
 
-test("selecting history during a slow refresh leaves evaluation available",async()=>{
- const fixture=evaluationFixture("ready");
- const user=userEvent.setup();
- let release=()=>{};
- let opens=0;
- const client:typeof fixture.client=async(key,action)=>{
-   if(action.type==="open" && ++opens===2) await new Promise<void>(resolve=>{release=resolve});
-   return fixture.client(key,action);
- };
- render(<SkillMap {...base} evaluation={client}/>);
- await user.click(await screen.findByText("Refresh profiles"));
- await user.click(within(screen.getByRole("region",{name:"Evaluation history"})).getByRole("button"));
- release();
- expect(screen.getByRole<HTMLButtonElement>("button",{name:"Evaluate"}).disabled).toBe(false);
- expect(screen.queryByText(/Preparing private preview/)).toBeNull();
+test("selecting history during a slow refresh leaves evaluation available", async () => {
+  const fixture = evaluationFixture("ready");
+  const user = userEvent.setup();
+  let release = () => {};
+  let opens = 0;
+  const client: typeof fixture.client = async (key, action) => {
+    if (action.type === "open" && ++opens === 2)
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    return fixture.client(key, action);
+  };
+  render(<SkillMap {...base} evaluation={client} />);
+  await user.click(await screen.findByText("Refresh profiles"));
+  await user.click(
+    within(
+      screen.getByRole("region", { name: "Evaluation history" }),
+    ).getByRole("button"),
+  );
+  release();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Evaluate" })
+      .disabled,
+  ).toBe(false);
+  expect(screen.queryByText(/Preparing private preview/)).toBeNull();
 });

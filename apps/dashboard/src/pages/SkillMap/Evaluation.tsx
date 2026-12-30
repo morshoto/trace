@@ -43,6 +43,7 @@ export function Evaluation({
   const [editing, edit] = useState(false);
   const [reload, refresh] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const sequence = useRef(0);
   const job = useRef<string | undefined>(undefined);
@@ -58,6 +59,7 @@ export function Evaluation({
   function update(item: RunRecord) {
     if (job.current || !item.report) return;
     dismiss();
+    prepare(false);
     sequence.current++;
     select(item.id);
     setRedraw(undefined);
@@ -166,7 +168,11 @@ export function Evaluation({
       fail(true);
       return;
     }
-    flushSync(() => setPreview(scope));
+    flushSync(() => {
+      prepare(false);
+      setPreview(scope);
+    });
+    trigger.current?.focus({ preventScroll: true });
     dialog.current?.showModal();
   }
   async function run() {
@@ -346,6 +352,7 @@ export function Evaluation({
               type="button"
               className={styles.primary}
               disabled={disabled || !choice}
+              ref={trigger}
               onClick={review}
             >
               {m.evalStart}
@@ -363,7 +370,11 @@ export function Evaluation({
           </div>
           {evaluator === "local" && <p>{m.evalLimits}</p>}
           {!view.codex && <p>{m.evalDisabled}</p>}
-          {preparing && <output>{m.evalPreviewing}</output>}
+          {preparing && (
+            <output>
+              {reservation.current ? m.evalPreviewing : m.skillLoading}
+            </output>
+          )}
           <p data-applied={applied?.id}>
             {m.evalApplied} ·{" "}
             {applied

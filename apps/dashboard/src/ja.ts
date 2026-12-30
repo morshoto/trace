@@ -78,6 +78,8 @@ export const ja = {
   evalCount: "全 {total} 件中 {n} 件",
   evalPreviewing: "入力のプレビューを準備中…",
   evalReason: {
+    excluded: "除外された開発者の記録",
+    unverified: "未検証のセッション",
     partial: "一部のみ対象",
     reviewed: "確認済み",
     ambiguous: "発言者が不明",
