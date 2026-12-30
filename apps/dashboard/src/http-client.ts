@@ -3,11 +3,19 @@ import { deliveries } from "./browser-export.js";
 
 export async function connect(disconnected: () => void) {
   const key = "trace.launch";
-  const fragment = location.hash.slice(1);
-  if (/^[a-f0-9]{64}$/.test(fragment)) {
-    history.replaceState(null, "", "/#explorer");
-    sessionStorage.setItem(key, fragment);
+  function consumeLink() {
+    const fragment = location.hash.slice(1);
+    if (/^[a-f0-9]{64}$/.test(fragment)) {
+      history.replaceState(null, "", "/#explorer");
+      sessionStorage.setItem(key, fragment);
+      return true;
+    }
+    return false;
   }
+  window.addEventListener("hashchange", () => {
+    if (consumeLink()) location.reload();
+  });
+  consumeLink();
   const token = sessionStorage.getItem(key);
   if (!token) throw Error();
   async function post(input: unknown, keepalive = false) {
