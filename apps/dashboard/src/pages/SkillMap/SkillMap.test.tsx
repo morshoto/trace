@@ -363,3 +363,42 @@ test("the result precedes the weight editor so the chart stays easy to reach", a
     chart.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
+
+test("a private preview binds one evaluator and destination to one confirmation", async () => {
+  const f = evaluationFixture("ready");
+  const client = vi.fn(f.client);
+  const user = userEvent.setup();
+  render(<SkillMap {...base} evaluation={client} />);
+  expect((await screen.findByLabelText<HTMLSelectElement>("Evaluator")).value).toBe("local");
+  expect(screen.getByText(/1 of 2 events/)).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Profile"), "team");
+  await user.selectOptions(screen.getByLabelText("Evaluator"), "codex");
+  expect(f.calls).toEqual(["open"]);
+  const start = screen.getByRole("button", { name: "Evaluate" });
+  await user.click(start);
+  const modal = await screen.findByRole("dialog");
+  expect(modal.textContent).toContain("synthetic.invalid");
+  expect(modal.textContent).toContain("確認します");
+  expect(modal.textContent).not.toContain("Nothing is sent remotely");
+  await user.click(within(modal).getByText("Cancel"));
+  expect(f.calls).toEqual(["open", "preview", "dismiss"]);
+  expect(screen.queryByText(/確認します/)).toBeNull();
+  await user.click(start);
+  await user.click(await screen.findByRole("button", { name: "Run evaluation" }));
+  const actions = client.mock.calls.map(([,action]) => action);
+  expect(actions[4]).toMatchObject({type:"run",slot:"team",evaluator:"codex",job: actions[3].type==="preview" && actions[3].job});
+  expect(actions[4]).not.toHaveProperty("payload");
+  expect(actions[4]).not.toHaveProperty("destination");
+  expect(actions[3]).not.toEqual(actions[1]);
+});
+
+test("blocked evidence explains the reason and retains prior scores", async () => {
+  const f = evaluationFixture("ready");
+  f.view.choices = [];
+  f.view.eligibility = {version:1,key:base.sessionKey,tier:"view_only",reason:"ambiguous",eligible:0,total:2,excluded:{ambiguous:2}};
+  render(<SkillMap {...base} evaluation={f.client}/>);
+  expect(await screen.findByText(/View only/)).toBeTruthy();
+  expect(screen.getByText(/ambiguous/i)).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Evaluate"})).toBeNull();
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("80");
+});

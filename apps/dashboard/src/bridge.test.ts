@@ -318,3 +318,13 @@ test("the history bridge admits only citation-free projections of earlier revisi
   altered.scores.metrics[0].evidence[0].revision = 3;
   expect(await check(altered)).toBe(false);
 });
+
+test("preview accepts a job and evaluator but never browser-supplied scope", async () => {
+ const key = {provider:"codex" as const,id:"A",revision:1};
+ const preview = {type:"preview",slot:"team",evaluator:"codex",job:crypto.randomUUID()};
+ const client = {...browser,evaluation:async()=>({ok:true as const,value:{key,choices:[],reports:[]}})};
+ const send = (action:unknown)=>dispatch(client,{op:"evaluation",key,action});
+ expect((await send(preview)).ok).toBe(true);
+ for (const extra of [{payload:{}},{destination:"elsewhere"},{confirmation:"a".repeat(64)},{approvalKey:"sharing"},{evaluator:"other"}])
+   expect((await send({...preview,...extra})).ok).toBe(false);
+});
