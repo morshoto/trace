@@ -22,6 +22,19 @@ export async function workspace(t) {
   syncSessions(cache, root);
   return { root, cache };
 }
+test("a busy port fails cleanly and permits retry", async (t) => {
+  const { root, cache } = await workspace(t);
+  const first = await serveDashboard(cache, root);
+  t.after(first.close);
+  const port = Number(new URL(first.url).port);
+  await assert.rejects(serveDashboard(cache, root, undefined, port), {
+    code: "EADDRINUSE",
+  });
+  await first.close();
+  const retry = await serveDashboard(cache, root, undefined, port);
+  await retry.close();
+});
+
 test("loopback accepts only authenticated same-origin worker requests", async (t) => {
   const { root, cache } = await workspace(t);
   const app = await serveDashboard(cache, root);
@@ -61,15 +74,4 @@ test("loopback accepts only authenticated same-origin worker requests", async (t
   );
   await app.close();
   await assert.rejects(post());
-});
-
-test("a busy port fails cleanly and permits retry",async t=>{
- const {root,cache}=await workspace(t);
- const first=await serveDashboard(cache,root);
- t.after(first.close);
- const port=Number(new URL(first.url).port);
- await assert.rejects(serveDashboard(cache,root,undefined,port),{code:"EADDRINUSE"});
- await first.close();
- const retry=await serveDashboard(cache,root,undefined,port);
- await retry.close();
 });
