@@ -50,7 +50,7 @@ export async function main(args: string[]): Promise<number> {
       return 0;
     }
     if (["version", "--version", "-v"].includes(command)) {
-      console.log("trace-mentor 0.0.10");
+      console.log("trace-mentor 0.0.11");
       return 0;
     }
   }

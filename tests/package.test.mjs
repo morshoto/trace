@@ -64,7 +64,7 @@ test("the private archive installs offline without workspace modules", (t) => {
   const pkg = JSON.parse(readFileSync(join(base, "package.json"), "utf8"));
   assert.equal(pkg.private, true);
   assert.equal(pkg.name, "trace-mentor");
-  assert.equal(pkg.version, "0.0.10");
+  assert.equal(pkg.version, "0.0.11");
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.engines.node, process.versions.node);
   assert.doesNotMatch(JSON.stringify(pkg), /workspace:|file:/);
