@@ -1,3 +1,4 @@
+import { childEnvironment } from "./child-environment.js";
 import { execFile } from "node:child_process";
 import { isAbsolute } from "node:path";
 import { promisify } from "node:util";
@@ -21,7 +22,12 @@ const run = promisify(execFile);
 export const chooseDestination: DestinationPicker = async (format, signal) => {
   const name = `discussion.${extensions[format]}`;
   let output: string;
-  const options = { signal, encoding: "utf8" as const, windowsHide: true };
+  const options = {
+    env: childEnvironment(),
+    signal,
+    encoding: "utf8" as const,
+    windowsHide: true,
+  };
   if (process.platform === "darwin") {
     output = (
       await run(

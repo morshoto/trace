@@ -1,3 +1,4 @@
+import { childEnvironment } from "./child-environment.js";
 import { readFile } from "node:fs/promises";
 import { assertApproved, type ApprovedShare } from "@trace-internal/sdk";
 
@@ -17,9 +18,11 @@ export async function renderPng(
     ),
     "base64",
   );
-  const browser = await chromium.launch({ headless: true }).catch(() => {
-    throw Error("PNG requires local Playwright Chromium");
-  });
+  const browser = await chromium
+    .launch({ env: childEnvironment(), headless: true })
+    .catch(() => {
+      throw Error("PNG requires local Playwright Chromium");
+    });
   try {
     const page = await browser.newPage({
       viewport: { width: 1200, height: 800 },
