@@ -168,3 +168,29 @@ test("browser download and isolated revocable projection", async (t) => {
     }
   }
 });
+
+test("private launch capabilities never survive in a shared tab",async t=>{
+ const {root,cache}=await workspace(t);
+ copyFileSync(new URL("../../../fixtures/synthetic/v3/codex-log.jsonl",import.meta.url),join(root,"codex-log.jsonl"));
+ syncSessions(cache,root);
+ const app=await serveDashboard(cache,root);
+ t.after(app.close);
+ const browser=await chromium.launch();
+ t.after(()=>browser.close());
+ const page=await browser.newPage({locale:"en"});
+ page.setDefaultTimeout(5000);
+ await page.goto(app.url);
+ await page.getByRole("button",{name:/harbor/}).first().click();
+ const button=name=>page.getByRole("button",{name,exact:true});
+ await button("Export").click();
+ await page.getByRole("checkbox").first().check();
+ await page.getByRole("combobox",{name:"Format",exact:true}).selectOption("presentation");
+ await button("Review preview").click();
+ await button("Approve preview").click();
+ const popup=page.context().waitForEvent("page");
+ await button("Open presentation").click();
+ const shared=await popup;
+ await shared.locator("article").first().waitFor({timeout:5000});
+ await shared.goto(new URL(app.url).origin);
+ assert.equal(await shared.evaluate(()=>sessionStorage.hasOwnProperty("trace.launch")),false);
+});
