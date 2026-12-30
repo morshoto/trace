@@ -86,8 +86,16 @@ const edit = z.discriminatedUnion("op", [
 ]);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const job = z.uuid();
+const evaluator = z.enum(["local", "codex"]);
 const action = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("open") }),
+  z.strictObject({
+    type: z.literal("preview"),
+    slot: z.enum(["default", "team"]),
+    evaluator,
+    job,
+  }),
+  z.strictObject({ type: z.literal("dismiss"), job }),
   z.strictObject({ type: z.literal("cancel"), job }),
   z.strictObject({ type: z.literal("progress"), job }),
   z.strictObject({
@@ -100,6 +108,7 @@ const action = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal("run"),
+    evaluator,
     job,
     slot: z.enum(["default", "team"]),
     expected: z.strictObject({
@@ -231,6 +240,13 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
       if (
         result.ok &&
         (!sameKey(q.key, result.value.key) ||
+          (result.value.eligibility &&
+            !sameKey(q.key, result.value.eligibility.key)) ||
+          (result.value.preview &&
+            (q.action.type !== "preview" ||
+              q.action.job !== result.value.preview.job ||
+              q.action.evaluator !== result.value.preview.evaluator ||
+              q.action.slot !== result.value.preview.slot)) ||
           result.value.reports.some((r) => !scopedAttempt(q.key, r)) ||
           (result.value.redraw && !sameKey(q.key, result.value.redraw.key)))
       )

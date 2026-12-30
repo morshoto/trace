@@ -1,3 +1,4 @@
+import { childEnvironment } from "./child-environment.js";
 import {
   bindSaveDialog,
   chooseDestination,
@@ -106,6 +107,7 @@ export async function openDashboard(
   }
   try {
     browser = await chromium.launch({
+      env: childEnvironment(),
       headless,
       handleSIGINT: false,
       handleSIGTERM: false,

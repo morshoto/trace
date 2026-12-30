@@ -5,7 +5,11 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { pageProof } from "./page-review.mjs";
-import { readEvaluations } from "../../../packages/sdk/dist/index.js";
+import {
+  readEvaluations,
+  previewEvaluation,
+  localRubric,
+} from "../../../packages/sdk/dist/index.js";
 import { normal, evaluationSession, enterMap } from "./evaluation-fixture.mjs";
 const sha = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
@@ -26,7 +30,14 @@ const results = [];
 const browser = await chromium.launch();
 const button = (page, name) => page.getByRole("button", { name });
 try {
-  const { page: fresh } = await evaluationSession(scope);
+  const freshSession = await evaluationSession(scope);
+  const { page: fresh } = freshSession;
+  const { payload } = await previewEvaluation(
+    freshSession.cache,
+    freshSession.root,
+    normal,
+    { profileFile: freshSession.profile, evaluator: localRubric },
+  );
   const { page: scored, cache, root } = await evaluationSession(scope);
   await enterMap(scored);
   await button(scored, /^Evaluate$/).click();
@@ -121,6 +132,17 @@ try {
           assert.equal(observed.split(actualTime).length, 3);
           assert.equal(expected.split(exampleTime).length, 3);
           assert.equal(observed, expected.replaceAll(exampleTime, actualTime));
+        } else if (variant === "confirm-evaluation") {
+          // Each disposable root has its own evidence identity. Verify the
+          // entire live input before comparing against the fixed story ID.
+          const liveText = await live.locator("dialog textarea").inputValue();
+          const storyText = await story.locator("dialog textarea").inputValue();
+          assert.deepEqual(JSON.parse(liveText), payload);
+          const fixture = JSON.parse(storyText);
+          assert.equal(fixture.evidence.length, 1);
+          const id = fixture.evidence[0].id;
+          assert.match(id, /^[a-f0-9]{64}$/);
+          assert.equal(observed, expected.replace(id, payload.evidence[0].id));
         } else assert.equal(observed, expected);
         const images = [];
         for (const [label, page] of [

@@ -120,7 +120,7 @@ function evaluationStory(
             "team",
           );
         await userEvent.click(evaluate);
-        await expect(canvas.getByRole("dialog")).toBeVisible();
+        await expect(await canvas.findByRole("dialog")).toBeVisible();
         if (action === "run") {
           await userEvent.click(
             canvas.getByRole("button", { name: /Run evaluation|評価を実行/ }),
@@ -144,3 +144,57 @@ export const AppliedProfile = evaluationStory("complete");
 export const Reweighted = evaluationStory("complete", "weights");
 export const InProgress = evaluationStory("pending", "run");
 export const FailedRerun = evaluationStory("failed", "run");
+
+import { evaluationFixture } from "../../../qa/evaluation-example.js";
+
+function scopeStory(
+  mode: "partial" | "blocked" | "consent" | "disabled",
+): Story {
+  const { view, client } = evaluationFixture("ready");
+  if (mode === "disabled") view.codex = false;
+  if (mode === "blocked") {
+    view.choices = [];
+    view.eligibility = {
+      version: 1,
+      key: view.key,
+      tier: "view_only",
+      reason: "ambiguous",
+      eligible: 0,
+      total: 2,
+      excluded: { ambiguous: 2 },
+    };
+  }
+  return {
+    args: { sessionKey: view.key, evaluation: client },
+    play: async ({ canvas }) => {
+      if (mode === "blocked") {
+        await expect(
+          await canvas.findByText(/View only|閲覧のみ/),
+        ).toBeVisible();
+        return;
+      }
+      const field = await canvas.findByRole("combobox", {
+        name: /^Evaluator$|^評価方法$/,
+      });
+      if (mode === "consent") {
+        await userEvent.selectOptions(field, "codex");
+        await userEvent.selectOptions(
+          canvas.getByRole("combobox", {
+            name: /^Profile$|^評価プロファイル$/,
+          }),
+          "team",
+        );
+        await userEvent.click(
+          canvas.getByRole("button", { name: /^Evaluate$|^評価する$/ }),
+        );
+        await expect(await canvas.findByRole("dialog")).toHaveTextContent(
+          "synthetic.invalid",
+        );
+      }
+    },
+  };
+}
+export const MixedEvidence = scopeStory("partial");
+export const BlockedEvidence = scopeStory("blocked");
+export const PrivatePreview = scopeStory("consent");
+export const OfflineOnly = scopeStory("disabled");

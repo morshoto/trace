@@ -1,4 +1,10 @@
-import type { Key, EvaluationAttempt, RunOptions } from "@trace-internal/sdk";
+import type {
+  Key,
+  EvaluationAttempt,
+  RunOptions,
+  EvaluationPayload,
+  EvaluationEligibility,
+} from "@trace-internal/sdk";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import type { SkillReport } from "./skills.js";
 
@@ -18,7 +24,19 @@ export type Choice = {
   profile: EvaluationAttempt["profile"];
   expected: NonNullable<RunOptions["expected"]>;
 };
+export type Evaluator = "local" | "codex";
+export type Preview = {
+  job: string;
+  evaluator: Evaluator;
+  slot: Choice["slot"];
+  expected: Choice["expected"];
+  destination: string;
+  payload: EvaluationPayload;
+};
 export type EvaluationView = {
+  eligibility?: EvaluationEligibility;
+  codex?: boolean;
+  preview?: Preview;
   key: Key;
   choices: Choice[];
   reports: RunRecord[];
@@ -29,8 +47,11 @@ export type EvaluationView = {
 };
 export type Action =
   | { type: "open" }
+  | { type: "preview"; slot: Choice["slot"]; evaluator: Evaluator; job: string }
+  | { type: "dismiss"; job: string }
   | {
       type: "run";
+      evaluator: Evaluator;
       slot: Choice["slot"];
       expected: Choice["expected"];
       job: string;

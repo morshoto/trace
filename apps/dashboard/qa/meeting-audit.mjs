@@ -5,6 +5,7 @@ import { audit as checkDisclosure } from "./disclosure-audit.mjs";
 // provider, evaluation controls, superseded wording and private source prose.
 const markers = [
   "coral",
+  "SENTINEL_B",
   "claude-normal",
   "codex-normal",
   "Initial private wording",

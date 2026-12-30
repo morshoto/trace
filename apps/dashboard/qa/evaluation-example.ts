@@ -8,6 +8,35 @@ import type {
   RunRecord,
 } from "../src/evaluation.js";
 import { skillsExample } from "./skill-example.js";
+function scoped(
+  view: EvaluationView,
+  action: Extract<Action, { type: "preview" }>,
+): EvaluationView {
+  const choice = view.choices.find((c) => c.slot === action.slot);
+  if (!choice) throw Error();
+  const remote = action.evaluator === "codex";
+  return {
+    ...view,
+    preview: {
+      job: action.job,
+      slot: action.slot,
+      evaluator: action.evaluator,
+      expected: {
+        ...choice.expected,
+        model: remote ? "synthetic-model" : choice.expected.model,
+      },
+      destination: remote ? "synthetic.invalid" : "local",
+      payload: {
+        prompt: "Review the choice",
+        metrics: [],
+        evidence: [
+          { id: "one", kind: "message", text: "確認します · I will check." },
+        ],
+      },
+    },
+  };
+}
+
 export function evaluationFixture(mode: "ready" | "failed" | "pending") {
   const report = skillsExample();
   const key = report.key;
@@ -58,12 +87,24 @@ export function evaluationFixture(mode: "ready" | "failed" | "pending") {
   const view: EvaluationView = {
     key,
     choices: [builtIn, team],
+    eligibility: {
+      version: 1,
+      key,
+      tier: "supported",
+      reason: "partial",
+      eligible: 1,
+      total: 2,
+      excluded: { tool: 1 },
+    },
+    codex: true,
     reports: [previous],
   };
   const calls: Action["type"][] = [];
   let finish = () => {};
   const client: EvaluationClient = async (_, action) => {
     calls.push(action.type);
+    if (action.type === "preview")
+      return { ok: true, value: scoped(view, action) };
     if (action.type === "weights") {
       const redraw = structuredClone(report);
       for (const metric of redraw.metrics)
@@ -156,11 +197,82 @@ export function normalEvaluation(
       })),
     },
   };
-  const view: EvaluationView = { key, choices, reports: [record] };
+  const view: EvaluationView = {
+    key,
+    choices,
+    reports: [record],
+    codex: false,
+    eligibility: {
+      version: 1,
+      key,
+      tier: "supported",
+      reason: "partial",
+      eligible: 1,
+      total: 3,
+      excluded: { assistant: 2 },
+    },
+  };
   const initial = { ...view, reports: mode === "ready" ? [] : [record] };
   let release: () => void = () => {};
   const client: EvaluationClient = async (_, action) => {
     switch (action.type) {
+      case "preview": {
+        const value = scoped(initial, action);
+        if (value.preview && action.slot === "team")
+          value.preview.payload = {
+            prompt:
+              "# 観察できる行動\n\nUse only cited developer actions. Leave unsupported scores missing.\n",
+            metrics: [
+              {
+                id: "validation",
+                label: "検証 / Validation",
+                scale: { min: 0, max: 100 },
+                anchors: [
+                  {
+                    score: 0,
+                    criterion: "An explicit decision to skip a required check",
+                    example: "I skipped the test despite the known failure.",
+                  },
+                  {
+                    score: 100,
+                    criterion:
+                      "A developer checks a prediction against an observed outcome",
+                    example:
+                      "I verified both predicted outputs and recorded the difference.",
+                  },
+                ],
+                insufficient: "An assistant suggested running a check.",
+              },
+              {
+                id: "risk",
+                label: "リスク",
+                scale: { min: 0, max: 100 },
+                anchors: [
+                  {
+                    score: 0,
+                    criterion: "An identified hazard is explicitly ignored",
+                    example: "I chose to ignore the known overwrite risk.",
+                  },
+                  {
+                    score: 100,
+                    criterion: "A safeguard is checked against the hazard",
+                    example: "I tested the backup before replacing the file.",
+                  },
+                ],
+                insufficient: "Only a tool count is available.",
+              },
+            ],
+            evidence: [
+              {
+                id: "003e1a646e4a685e3fe366cee4aff9d1a797f167282eff81baa67d2b450c9476",
+                kind: "prompt",
+                text: "I chose to test the boundary.",
+              },
+            ],
+          };
+        return { ok: true, value };
+      }
+      case "dismiss":
       case "open":
         return { ok: true, value: initial };
       case "progress":

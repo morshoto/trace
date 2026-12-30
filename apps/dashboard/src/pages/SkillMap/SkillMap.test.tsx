@@ -156,6 +156,7 @@ test("history compares consecutive comparable successes and selects by keyboard 
 });
 test.each([
   "model",
+  "destination",
   "configHash",
   "promptHash",
   "source",
@@ -168,6 +169,8 @@ test.each([
     applied = historyExample(2);
   if (!earlier.scores) throw Error();
   if (field === "coverage") earlier.scores.coverage = 0.5;
+  else if (field === "destination")
+    earlier.destination = "https://api.openai.com/v1/responses";
   else if (field === "axes") earlier.scores.metrics.reverse();
   else if (field === "stale") earlier.evidenceAvailable = false;
   else
@@ -242,15 +245,15 @@ test("selecting or opening the dialog never invokes an evaluator and failure pre
   render(<SkillMap {...base} evaluation={fixture.client} />);
   await user.selectOptions(await screen.findByLabelText("Profile"), "team");
   await user.click(screen.getByRole("button", { name: "Evaluate" }));
-  const dialog = screen.getByRole("dialog");
+  const dialog = await screen.findByRole("dialog");
   for (const text of ["harbor", "2.1", "local-rubric-v1"])
     expect(dialog.textContent).toContain(text);
-  expect(fixture.calls).toEqual(["open"]);
+  expect(fixture.calls).toEqual(["open", "preview"]);
   await user.click(
     within(dialog).getByRole("button", { name: "Run evaluation" }),
   );
   expect((await screen.findByRole("alert")).textContent).toContain("previous");
-  expect(fixture.calls).toEqual(["open", "run"]);
+  expect(fixture.calls).toEqual(["open", "preview", "run"]);
   expect(screen.getByRole("meter").getAttribute("value")).toBe("80");
 });
 test("redrawing weight is local and leaves the original report untouched", async () => {
@@ -362,4 +365,92 @@ test("the result precedes the weight editor so the chart stays easy to reach", a
   expect(
     chart.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+});
+
+test("a private preview binds one evaluator and destination to one confirmation", async () => {
+  const f = evaluationFixture("ready");
+  const client = vi.fn(f.client);
+  const user = userEvent.setup();
+  render(<SkillMap {...base} evaluation={client} />);
+  expect(
+    (await screen.findByLabelText<HTMLSelectElement>("Evaluator")).value,
+  ).toBe("local");
+  expect(screen.getByText(/1 of 2 events/)).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Profile"), "team");
+  await user.selectOptions(screen.getByLabelText("Evaluator"), "codex");
+  expect(f.calls).toEqual(["open"]);
+  const start = screen.getByRole("button", { name: "Evaluate" });
+  await user.click(start);
+  const modal = await screen.findByRole("dialog");
+  expect(modal.textContent).toContain("synthetic.invalid");
+  expect(modal.textContent).toContain("確認します");
+  expect(modal.textContent).not.toContain("Nothing is sent remotely");
+  await user.click(within(modal).getByText("Cancel"));
+  expect(f.calls).toEqual(["open", "preview", "dismiss"]);
+  expect(screen.queryByText(/確認します/)).toBeNull();
+  await user.click(start);
+  await user.click(
+    await screen.findByRole("button", { name: "Run evaluation" }),
+  );
+  const actions = client.mock.calls.map(([, action]) => action);
+  expect(actions[4]).toMatchObject({
+    type: "run",
+    slot: "team",
+    evaluator: "codex",
+    job: actions[3].type === "preview" && actions[3].job,
+  });
+  expect(actions[4]).not.toHaveProperty("payload");
+  expect(actions[4]).not.toHaveProperty("destination");
+  expect(actions[3]).not.toEqual(actions[1]);
+});
+
+test("blocked evidence explains the reason and retains prior scores", async () => {
+  const f = evaluationFixture("ready");
+  f.view.choices = [];
+  f.view.eligibility = {
+    version: 1,
+    key: base.sessionKey,
+    tier: "view_only",
+    reason: "ambiguous",
+    eligible: 0,
+    total: 2,
+    excluded: { ambiguous: 2 },
+  };
+  render(<SkillMap {...base} evaluation={f.client} />);
+  expect(await screen.findByText(/View only/)).toBeTruthy();
+  expect(
+    screen.getByText(/0 of 2 events · Attribution is ambiguous/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Excluded · Attribution is ambiguous \(2\)/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Evaluate" })).toBeNull();
+  expect(screen.getByRole("meter").getAttribute("value")).toBe("80");
+});
+
+test("selecting history during a slow refresh leaves evaluation available", async () => {
+  const fixture = evaluationFixture("ready");
+  const user = userEvent.setup();
+  let release = () => {};
+  let opens = 0;
+  const client: typeof fixture.client = async (key, action) => {
+    if (action.type === "open" && ++opens === 2)
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    return fixture.client(key, action);
+  };
+  render(<SkillMap {...base} evaluation={client} />);
+  await user.click(await screen.findByText("Refresh profiles"));
+  await user.click(
+    within(
+      screen.getByRole("region", { name: "Evaluation history" }),
+    ).getByRole("button"),
+  );
+  release();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Evaluate" })
+      .disabled,
+  ).toBe(false);
+  expect(screen.queryByText(/Preparing private preview/)).toBeNull();
 });
