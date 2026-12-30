@@ -44,6 +44,6 @@ export async function enterMap(page) {
     .getByRole("button", { name: /^Skill Map$|^スキルマップ$/ })
     .click();
   await page
-    .locator("main [data-applied], main select:has(option[value=default])")
+    .locator("main select:has(option[value=default])")
     .waitFor({ state: "attached" });
 }
