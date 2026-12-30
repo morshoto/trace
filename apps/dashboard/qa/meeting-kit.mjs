@@ -15,6 +15,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
   readBriefing,
+  readGrowth,
   readEvaluations,
   createSessionBrowser,
   syncSessions,
@@ -31,6 +32,10 @@ const fixture = (name) =>
 const sources = {
   codex: fixture("v3/codex-log"),
   claude: fixture("v1/claude-normal")
+    .split("\n")
+    .slice(1)
+    .join("\n")
+    .replaceAll("synthetic-1", "2.1.231")
     .replaceAll("claude-normal", "coral")
     .replace("We could test the boundary.", "I propose a length check."),
 };
@@ -109,13 +114,16 @@ export async function meeting(provider) {
   const key =
     provider === "codex"
       ? { provider, id: "harbor", revision: 2 }
-      : { provider, id: "coral", revision: 1 };
+      : { provider, id: "coral", revision: 3 };
   const topic = provider === "codex" ? "比較した選択肢" : "検証の境界";
   const question =
     provider === "codex"
       ? "Which check comes next?"
       : "What should we test first?";
-  const control = fixture(`v1/${provider}-normal`);
+  const control = fixture(`v1/${provider}-normal`).replace(
+    "Recorded step 2",
+    "SENTINEL_B",
+  );
   const controlKey = { provider, id: `${provider}-normal`, revision: 1 };
   const controlPath = join(root, `${provider}-normal.jsonl`);
   let view,
@@ -153,13 +161,33 @@ export async function meeting(provider) {
       ),
       events: read.value.session.events.length,
     };
-    view = await openDashboard(
-      cache,
-      root,
-      true,
-      undefined,
-      async () => output,
+    const profile = join(dir, "team.yaml");
+    const example =
+      provider === "codex"
+        ? "Check the dates"
+        : "I chose to test the boundary.";
+    writeFileSync(join(dir, "review.md"), "Identify the recorded next step.");
+    writeFileSync(
+      profile,
+      `schemaVersion: 1
+id: next-step
+version: "1.0"
+label: Next step
+aggregation: observed-weight
+missing: exclude
+promptFile: review.md
+metrics:
+  - id: action
+    label: Stated step
+    weight: 100
+    scale: { min: 0, max: 100 }
+    anchors:
+      - { score: 0, criterion: No step, example: I chose to skip the check. }
+      - { score: 100, criterion: Named a step, example: ${example} }
+    insufficient: Only a suggestion.
+`,
     );
+    view = await openDashboard(cache, root, true, profile, async () => output);
     const { page } = view;
     page.setDefaultTimeout(10000);
     for (const event of [
@@ -173,29 +201,43 @@ export async function meeting(provider) {
     const button = (name) => page.getByRole("button", { name, exact: true });
     const field = (name) => page.getByRole("textbox", { name, exact: true });
     const studio = page.getByRole("region", { name: "Export preview" });
-    // Only the original v2 controls are eligible. Exercise the real evaluator
-    // without attributing its score to the separate agenda session.
-    await page
-      .getByRole("button", { name: new RegExp(controlKey.id) })
-      .first()
-      .click();
-    await page.locator(".timeline article").first().waitFor();
-    await button("Skill Map").click();
-    await button("Evaluate").click();
-    await button("Run evaluation").click();
-    await page.locator("[data-applied]").waitFor();
-    const [evaluated] = readEvaluations(cache, root, controlKey);
-    await page.keyboard.press("Escape");
-    await button("Back to sessions").click();
+    const foreignAttempts = () =>
+      readEvaluations(cache, root, controlKey).length;
     await page
       .getByRole("button", { name: new RegExp(key.id) })
       .first()
       .click();
     await page.locator(".timeline article").first().waitFor();
     await button("Skill Map").click();
-    await page.getByText("Trace default", { exact: true }).waitFor();
-    assert.equal(await button("Evaluate").count(), 0);
+    await page
+      .getByRole("combobox", { name: "Profile", exact: true })
+      .selectOption("team");
+    async function review() {
+      await button("Evaluate").click();
+      const dialog = page.getByRole("dialog");
+      const payload = await dialog.getByRole("textbox").inputValue();
+      assert.ok(payload.includes(example));
+      assert.doesNotMatch(payload, /SENTINEL_B/);
+    }
+    await review();
+    await page.keyboard.press("Escape");
     assert.deepEqual(readEvaluations(cache, root, key), []);
+    await review();
+    await button("Run evaluation").click();
+    await page.locator("[data-applied]").waitFor();
+    const [evaluated] = readEvaluations(cache, root, key);
+    await review();
+    await button("Run evaluation").click();
+    await page.getByText("Matching result reused.", { exact: true }).waitFor();
+    const [rerun] = readEvaluations(cache, root, key);
+    const growth = readGrowth(cache, root, { period: "week" });
+    assert.equal(growth.excluded.rerun, 1);
+    const growthKeys = growth.series.flatMap((group) =>
+      [
+        ...group.undated,
+        ...group.periods.flatMap((period) => period.points),
+      ].map((point) => point.key),
+    );
     await page.keyboard.press("Escape");
     await button("Decision Review").click();
     await page.getByRole("checkbox").check();
@@ -354,6 +396,9 @@ export async function meeting(provider) {
       present,
       close,
       evaluated,
+      rerun,
+      growthKeys,
+      foreignAttempts,
       saved,
       capture,
     };
