@@ -1,5 +1,7 @@
 import { parseArgs } from "node:util";
 import {
+  codexEvaluator,
+  previewEvaluation,
   evaluationEligibility,
   localRubric,
   ProfileError,
@@ -40,6 +42,8 @@ export async function evaluateCommand(
         evaluator: { type: "string" },
         profile: { type: "string" },
         eligibility: { type: "boolean" },
+        preview: { type: "boolean" },
+        confirm: { type: "boolean" },
         force: { type: "boolean" },
         json: { type: "boolean" },
       },
@@ -57,9 +61,13 @@ export async function evaluateCommand(
       !/^[1-9]\d*$/.test(revision) ||
       !Number.isSafeInteger(Number(revision)) ||
       (history && values.eligibility) ||
+      (values.preview && (values.force || values.confirm)) ||
+      (values.confirm && evaluator !== "codex") ||
+      (evaluator === "codex" && !values.preview && !values.confirm) ||
+      ((history || values.eligibility) && values.preview) ||
       (history || values.eligibility
         ? evaluator !== undefined || profile !== undefined || values.force
-        : evaluator !== localRubric.model) ||
+        : evaluator !== localRubric.model && evaluator !== "codex") ||
       profile === ""
     )
       throw Error();
@@ -90,9 +98,39 @@ export async function evaluateCommand(
         );
         return 0;
       }
+      const selected = evaluator === "codex" ? codexEvaluator() : localRubric;
+      if (!selected) throw Error();
+      if (values.preview) {
+        const preview = await previewEvaluation(cache, root, key, {
+          evaluator: selected,
+          profileFile: profile,
+        });
+        console.log(JSON.stringify(preview, null, json ? undefined : 2));
+        return 0;
+      }
       process.once("SIGINT", abort);
+      let confirmation: string | undefined;
+      if (values.confirm) {
+        const { createInterface } = await import("node:readline/promises");
+        const reader = createInterface({
+          input: process.stdin,
+          output: process.stderr,
+          terminal: false,
+        });
+        try {
+          confirmation = await reader.question(
+            "Enter the confirmation for the reviewed Codex payload: ",
+            { signal: controller.signal },
+          );
+        } finally {
+          reader.close();
+        }
+      }
       const result = await runEvaluation(cache, root, key, {
-        evaluator: localRubric,
+        evaluator: selected,
+        confirmation,
+        onProgress:
+          evaluator === "codex" ? (stage) => console.error(stage) : undefined,
         profileFile: profile,
         force: values.force,
         signal: controller.signal,
@@ -105,7 +143,9 @@ export async function evaluateCommand(
           ? error.message
           : history
             ? "Cannot read evaluation history."
-            : "Cannot evaluate this session locally.",
+            : evaluator === "codex"
+              ? "Codex unavailable or confirmation invalid."
+              : "Cannot evaluate this session locally.",
       );
       return 1;
     } finally {
@@ -113,7 +153,7 @@ export async function evaluateCommand(
     }
   } catch {
     console.error(
-      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --eligibility | --evaluator local-rubric-v1 [--profile FILE] [--force]"} [--json]`,
+      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --eligibility | --evaluator local-rubric-v1|codex [--profile FILE] [--preview | --confirm] [--force]"} [--json]`,
     );
     return 2;
   }

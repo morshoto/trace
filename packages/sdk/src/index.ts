@@ -55,3 +55,4 @@ export {
   evaluationEligibility,
   type EvaluationEligibility,
 } from "./eligibility.js";
+export { codexEvaluator, type CodexEvaluator } from "./codex-evaluator.js";
