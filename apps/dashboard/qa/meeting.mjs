@@ -10,7 +10,13 @@ for (const provider of ["codex", "claude"]) {
   test(`${provider} approval, withdrawal and offline transfer from one private agenda`, async (t) => {
     const session = await meeting(provider);
     t.after(session.close);
+    assert.deepEqual(session.evaluated.key,provider==="codex"?{provider,id:"harbor",revision:2}:{provider,id:"coral",revision:3});
     assert.equal(session.evaluated?.mode, "fresh");
+    assert.equal(session.rerun.mode,"cache");
+    assert.deepEqual(session.rerun.key,session.evaluated.key);
+    assert.equal(session.rerun.scores.total,100);
+    assert.deepEqual(session.growthKeys,[session.evaluated.key]);
+    assert.equal(session.foreignAttempts(),0);
     assert.ok(["complete", "insufficient"].includes(session.evaluated.status));
     assert.equal(session.saved.generation, 2);
     assert.equal(session.saved.draft.items.length, 1);
@@ -29,6 +35,7 @@ for (const provider of ["codex", "claude"]) {
     assert.equal(files.mermaid.toString(), `flowchart TD\n  n1["${topic}"]\n`);
     assert.ok(files.html.includes(topic) && files.html.includes(question));
     await verifyNote(session, files);
+    assert.equal(session.foreignAttempts(),0);
     await assert.rejects(
       verifyNote(session, {
         ...files,
