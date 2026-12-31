@@ -166,3 +166,63 @@ test("skip impossible keywords, verify hits and rebuild v3 checkpoints", async (
   expect(() => createSessionBrowser(cache, root)).toThrow();
   expect(() => readIndexedSessions(cache, root)).toThrow();
 });
+
+test("extended years remain undated without blocking other sessions", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "years-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  for (const [id, timestamp] of [
+    ["valid", 0],
+    ["extended", 1730000000000000],
+    ["negative", -1730000000000000],
+  ] as const) {
+    writeFileSync(
+      join(root, "codex-" + id + ".jsonl"),
+      [
+        { type: "session_meta", payload: { id, cli_version: "synthetic-1" } },
+        {
+          type: "event_msg",
+          timestamp,
+          payload: { type: "user_message", message: "hello" },
+        },
+        {
+          type: "response_item",
+          timestamp,
+          payload: {
+            type: "function_call",
+            name: "exec_command",
+            call_id: "a",
+            arguments: JSON.stringify({ cmd: "git status" }),
+          },
+        },
+      ]
+        .map((x) => JSON.stringify(x))
+        .join("\n") + "\n",
+    );
+  }
+  expect(syncSessions(cache, root, () => {}).count).toBe(3);
+  const browser = createSessionBrowser(cache, root);
+  expect(await browser.stats({ facets: true })).toMatchObject({
+    ok: true,
+    value: { sessions: 3, unknownDates: 4, events: 6 },
+  });
+  expect(
+    await browser.stats({ facets: true, from: "1970-01-01", to: "1970-01-01" }),
+  ).toMatchObject({
+    ok: true,
+    value: { sessions: 1, unknownDates: 0, events: 2 },
+  });
+  for (const dateMode of [undefined, "activity"] as const) {
+    const result = await browser.search({
+      limit: 25,
+      to: "1970-01-01",
+      dateMode,
+    });
+    if (!result.ok) throw Error(result.error);
+    expect(result.value.items.map((row) => row.id)).toEqual(["valid"]);
+  }
+});
