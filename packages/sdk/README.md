@@ -40,8 +40,8 @@ absolute source paths are stored in these projections. Cache creation uses
 damage. It cannot authenticate an index written by another local process.
 
 Sync reuses unchanged fingerprints and complete prefixes. It drops deleted
-sources on a successful scan. Views recheck source bytes and the pinned
-index, then combine only readable latest revisions. Multi-source queries
+sources on a successful scan. Views validate sources and the pinned index, then
+combine only readable latest revisions. Multi-source queries
 can overlap SHA-256 verification for files of at least 256 KiB. Each scan
 queues up to 24 inputs totaling at most 128 MiB and consumes results in
 discovery order. This bounds queued source bytes only. Temporary copies
@@ -50,17 +50,28 @@ synchronous verifier. Both paths hash the same reader epoch, provider and
 complete bytes, including unfinished tails. A negative trigram
 test skips replay. Possible hits still require permitted-field verification
 unless the ID itself matches. Short or common terms may require many
-reads. Only the last query digest and per-source match bits are reused
-in memory. Detail tries the saved ordinal in each sorted directory first. It
-uses only current directory entries, falls back to the full scan after
-rotation and still verifies source bytes, identity and replay digest.
+reads. A browser keeps up to four query digests with per-source match
+bits in memory. Detail tries the saved ordinal in each sorted directory
+first. It uses current directory entries, falls back to the full scan after
+rotation and verifies source bytes, identity and replay digest.
 
-The local dashboard worker can hold its last successful private Detail
-reply in memory for 30 seconds. A different selection, failed verification,
-revocation or worker shutdown drops it. Reuse requires the same worker,
-provider, session and revision, current index and freshly hashed source.
-Only structured clones cross the worker boundary. This reply is never
-stored in the index or used for scoring, export or authorization.
+The dashboard worker can reuse previously hashed projections and Detail
+responses. It watches up to 1,024 sources in memory. Each reuse checks the
+pinned index, current listings from the source root, canonical path and
+freshly opened file identity, ownership, mode, size and nanosecond change
+and modification timestamps. Watch events, errors, ambiguous links and
+coarse change timestamps force fresh discovery and hashing. This relies
+on the local filesystem reporting changes accurately. CLI and direct
+inspection still verify source contents.
+
+Each worker retains at most two verified private Detail replies for up to
+30 seconds each, with a 48 MiB encoded limit per entry. Hits never extend
+the deadline. A third cacheable selection evicts the least recently used
+reply. Failed revalidation, revocation and shutdown clear both. Reuse
+requires the same worker, provider, session and revision. The launcher
+can request JSON for loopback delivery. Direct worker clients receive
+structured clones. Detail replies are never written to the index or
+used for scoring, export or authorization.
 
 See the [evaluation profile](profile.md) for the built-in criteria, strict
 schema and synthetic calibration controls.
