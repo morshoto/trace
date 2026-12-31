@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import {
   localIndex,
+  createSessionBrowser,
   readIndexedSessions,
   sessionStats,
   syncSessions,
@@ -18,7 +19,7 @@ import { printRows, query } from "./query.js";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | growth | profile | evaluate | history | briefing | export | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --eligibility | --evaluator local-rubric-v1 [--profile FILE] [--preview] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--no-open] [--port PORT] [--headless] [--profile FILE]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]\n  " +
+  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | growth | profile | evaluate | history | briefing | export | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --eligibility | --evaluator local-rubric-v1 [--profile FILE] [--preview] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--no-open] [--port PORT] [--headless] [--profile FILE]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--directory KEY] [--provider codex|claude] [--from DATE] [--to DATE]\n  " +
   growthUsage;
 
 function sync(cache: string, root: string, json: boolean) {
@@ -111,9 +112,23 @@ export async function main(args: string[]): Promise<number> {
         console.error(usage);
         return 2;
       }
-      const stats = sessionStats(readIndexedSessions(cache, root), options);
+      const result = options.facets
+        ? await createSessionBrowser(cache, root).stats(options)
+        : undefined;
+      if (result && !result.ok) throw Error();
+      const stats =
+        result?.value ??
+        sessionStats(readIndexedSessions(cache, root), options);
       if (json) console.log(JSON.stringify(stats));
       else {
+        if (stats.coverage) {
+          const { available, indexed, partial } = stats.coverage;
+          console.log(`Readable: ${available}/${indexed}, partial: ${partial}`);
+          if (indexed && !available) {
+            console.log("Activity unavailable. Repair sources and sync again.");
+            return 0;
+          }
+        }
         console.log(
           `Sessions: ${stats.sessions}\nEvents: ${stats.events}\nUnknown date: ${stats.unknownDates}`,
         );

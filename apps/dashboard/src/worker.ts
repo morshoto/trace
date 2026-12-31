@@ -13,11 +13,8 @@ import {
   type BriefingEdit,
   writeCorrection,
   readGrowth,
-  readIndexedSessions,
-  sessionStats,
-  validStatsFilters,
 } from "@trace-internal/sdk";
-import { dispatch, type Request, type LocalClient } from "./bridge.js";
+import { dispatch, type Request } from "./bridge.js";
 
 const port = parentPort;
 if (!port) throw Error("Worker only");
@@ -38,18 +35,6 @@ const evaluation = evaluationWorker(
     resetEvaluation = reset;
   },
 );
-const stats: LocalClient["stats"] = async (filters) => {
-  if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
-  // Keep statistics on the worker's pinned snapshot, including during a resync.
-  const before = await browser.search({ limit: 1 });
-  if (!before.ok) return before;
-  const value = sessionStats(
-    readIndexedSessions(workerData.cache, workerData.root),
-    filters,
-  );
-  const after = await browser.search({ limit: 1 });
-  return after.ok ? { ok: true, value } : after;
-};
 async function privateDraft(key: Key, edit?: BriefingEdit) {
   const check = await browser.inspect(key);
   if (!check.ok && edit && check.error === "stale")
@@ -99,7 +84,6 @@ port.on("message", async (message: Incoming) => {
           const after = await browser.search({ limit: 1 });
           return after.ok ? { ok: true, value } : after;
         },
-        stats,
         readBriefing: privateDraft,
         editBriefing: privateDraft,
         briefing: async (key, selection) => {

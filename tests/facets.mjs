@@ -50,6 +50,7 @@ test("CLI and worker share UTC facets across a daylight saving transition", asyn
   assert.equal(stats.status, 0);
   assert.doesNotMatch(stats.stdout, /EXCLUDED/);
   const value = JSON.parse(stats.stdout);
+  assert.deepEqual(value.coverage, expected.coverage);
   assert.deepEqual(
     await worker.request({ op: "stats", filters: { facets: true } }),
     { ok: true, value },

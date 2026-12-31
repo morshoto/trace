@@ -8,6 +8,13 @@ import { sources } from "./discovery.js";
 import { localIndex, pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
+import {
+  sessionStats,
+  validStatsFilters,
+  type StatsFilters,
+  type SessionStats,
+  type IndexCoverage,
+} from "./stats.js";
 import { hash, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
@@ -135,6 +142,40 @@ export function createSessionBrowser(cache: string, root: string) {
   const rows = latest(files);
   const scope = digest(realpathSync(root));
   const pin = digest(files);
+  const partialKeys = new Set(
+    files
+      .filter((f) => f.partial || f.fingerprint !== f.complete)
+      .map((f) => identity(f.row)),
+  );
+  function coverage(
+    indexed: number,
+    found: Map<string, Inspection>,
+    matched: number,
+  ): IndexCoverage {
+    return {
+      version: 1,
+      indexed,
+      available: found.size,
+      unavailable: indexed - found.size,
+      partial: [...found.keys()].filter((k) => partialKeys.has(k)).length,
+      matched,
+    };
+  }
+  async function stats(filters: StatsFilters): Promise<Result<SessionStats>> {
+    if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
+    try {
+      if (!current()) return { ok: false, error: "stale" };
+      const scoped = rows.filter(
+        (r) => !filters.provider || r.provider === filters.provider,
+      );
+      const found = load(root, files, scoped);
+      const value = sessionStats([...found.values()], filters);
+      value.coverage = coverage(scoped.length, found, value.sessions);
+      return current() ? { ok: true, value } : { ok: false, error: "stale" };
+    } catch {
+      return { ok: false, error: "failed" };
+    }
+  }
   const search: SessionSearch = async (q) => {
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {
@@ -267,5 +308,5 @@ export function createSessionBrowser(cache: string, root: string) {
       return { ok: false, error: "failed" };
     }
   }
-  return { search, inspect };
+  return { search, inspect, stats };
 }

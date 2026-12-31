@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rmSync } from "node:fs";
+import { rmSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fixture } from "./overview-fixture.mjs";
 for (const [theme, width] of [
@@ -179,4 +179,35 @@ test("large daily counts and repeated days stay readable and focusable", async (
   await page.getByText("Dates match any event in the session.").waitFor();
   assert.equal(await page.getByLabel("From").inputValue(), "1970-02-01");
   await page.getByRole("button", { name: /codex-normal/ }).waitFor();
+});
+
+test("connected Overview keeps readable sessions and recovers", async (t) => {
+  const { page, root, run } = await fixture(t);
+  const path = join(root, "claude-normal.jsonl");
+  const bytes = readFileSync(path);
+  const stats = () =>
+    page.evaluate(() => window.traceLocal.stats({ facets: true }));
+
+  const before = await stats();
+  for (const change of [
+    null,
+    Buffer.concat([bytes, Buffer.from("\n{}")]),
+    bytes.subarray(0, 20),
+    Buffer.from("invalid"),
+  ]) {
+    if (change === null) rmSync(path);
+    else writeFileSync(path, change);
+    const value = await stats();
+    assert.equal(value.ok, true);
+    assert.equal(value.value.sessions, 1);
+    assert.equal(value.value.coverage.unavailable, 1);
+    assert.equal(value.value.recent[0].provider, "codex");
+    const scoped = await page.evaluate(() =>
+      window.traceLocal.stats({ provider: "codex" }),
+    );
+    assert.equal(scoped.value.coverage.unavailable, 0);
+    writeFileSync(path, bytes);
+    run("sync");
+    assert.deepEqual(await stats(), before);
+  }
 });
