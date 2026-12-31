@@ -10,6 +10,9 @@ import {
 
 export function fileStamp(fd: number) {
   const s = fstatSync(fd, { bigint: true });
+  // Aliases can change discovery ownership. A coarse change clock cannot
+  // distinguish immediate equal-length rewrites before an event arrives.
+  if (s.nlink !== 1n || s.ctimeNs % 1000000n === 0n) return undefined;
   return [
     s.dev,
     s.ino,
