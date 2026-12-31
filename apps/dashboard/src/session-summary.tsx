@@ -329,7 +329,9 @@ function Intervals({
     () =>
       bins.map(({ start, end, output }) => {
         const rows = samples.slice(start, end);
-        const event = rows.find((row) => targets.has(row.event))?.event;
+        const event = rows
+          .map((row) => row.target ?? row.event)
+          .find((event) => targets.has(event));
         const range =
           number(start + 1) + (end > start + 1 ? "–" + number(end) : "");
         const times = rows.flatMap((row) =>

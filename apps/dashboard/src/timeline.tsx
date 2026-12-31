@@ -105,7 +105,13 @@ function ScopedDetail({
     const ids = new Set(state.session.events.map((row) => row.id));
     return new Set(
       state.log.events
-        .filter((row) => ids.has(row.event))
+        .filter(
+          (row) =>
+            ids.has(row.event) &&
+            row.role === "assistant" &&
+            row.confidence === "observed" &&
+            row.agent === null,
+        )
         .map((row) => row.event),
     );
   }, [state]);
