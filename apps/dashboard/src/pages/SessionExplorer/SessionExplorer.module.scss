@@ -230,7 +230,7 @@
 }
 
 .summary {
- margin: .75rem 0 1.25rem;
+ margin: .5rem 0 .75rem;
  overflow-wrap:anywhere;
  font-variant-numeric:tabular-nums;
  header,.crumb,.metric {
@@ -247,8 +247,10 @@
  h2{color:var(--ink);}
  button:last-child{margin-left:auto;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
  }
- .panels {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}
- .panels section {padding:.5rem 1rem 1rem;border:var(--border);background:var(--surface);border-radius:.8rem;min-width:0;}
+ .panels {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1rem;}
+ .panels header strong {font-size:.875rem;}
+ .panels header button {min-height:2rem;}
+ .panels section {padding:.5rem 1rem .625rem;border:var(--border);background:var(--surface);border-radius:.8rem;min-width:0;}
  .metric b{font-size:1.65rem;letter-spacing:-.04em;}
  small{font-size:.8rem;color:var(--muted);}
  .bins {height:2.75rem;display:flex;align-items:end;gap:3px;flex:1;min-width:6rem;border-bottom:var(--border);}
