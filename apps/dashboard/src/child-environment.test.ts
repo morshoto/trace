@@ -25,3 +25,24 @@ test("browser and picker never read credential values", () => {
   };
   expect(childEnvironment(env)).toEqual({ PATH: "synthetic" });
 });
+
+test.each([
+  "ANTHROPIC_AUTH_TOKEN",
+  "AZURE_OPENAI_API_KEY",
+  "OPENAI_ADMIN_KEY",
+  "UNRECOGNIZED_SETTING",
+])("only read allowlisted desktop settings, excluding %s", (name) => {
+  const desktop = {
+    PATH: "synthetic",
+    HOME: "synthetic-home",
+    DISPLAY: "synthetic-display",
+    PLAYWRIGHT_BROWSERS_PATH: "synthetic-browser",
+  };
+  const env = {
+    ...desktop,
+    get [name](): string {
+      throw Error("unexpected environment read");
+    },
+  };
+  expect(childEnvironment(env)).toEqual(desktop);
+});
