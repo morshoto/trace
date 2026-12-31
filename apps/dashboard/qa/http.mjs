@@ -293,3 +293,33 @@ test("revocation aborts a pending write and a receipt cannot deliver twice", asy
     }
   }
 });
+
+test("encoded worker details preserve validated responses and reject stale sources", async (t) => {
+  const { startWorker } = await import("../dist/launcher.js");
+  const { root, cache } = await workspace(t);
+  const worker = await startWorker(cache, root);
+  t.after(worker.close);
+  const input = {
+    op: "detail",
+    key: { provider: "codex", id: "codex-normal", revision: 1 },
+  };
+  const first = await worker.request(input);
+  assert.equal(first.ok, true);
+  const json = await worker.detailJSON(input);
+  assert.equal(json, JSON.stringify(first));
+  first.value.session.events.length = 0;
+  assert.equal(await worker.detailJSON(input), json);
+  assert.equal(
+    (await worker.request(input)).value.session.events.length > 0,
+    true,
+  );
+  assert.deepEqual(
+    JSON.parse(await worker.detailJSON({ ...input, extra: true })),
+    { ok: false, error: "invalid" },
+  );
+  rmSync(join(root, "codex-normal.jsonl"));
+  assert.deepEqual(JSON.parse(await worker.detailJSON(input)), {
+    ok: false,
+    error: "stale",
+  });
+});
