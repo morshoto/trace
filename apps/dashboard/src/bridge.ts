@@ -377,6 +377,8 @@ export function workerDetails(
   let last:
     | Extract<Awaited<ReturnType<typeof readDetail>>, { ok: true }>
     | undefined;
+  const lifetime = 30000;
+  let expires = 0;
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   function clear() {
@@ -385,7 +387,7 @@ export function workerDetails(
     last = undefined;
   }
   async function read(key: Key) {
-    if (last && sameKey(last.value.key, key)) {
+    if (last && performance.now() < expires && sameKey(last.value.key, key)) {
       if (browser.verifySource(key)) return last;
       clear();
       return { ok: false, error: "stale" } as const;
@@ -395,7 +397,8 @@ export function workerDetails(
     const result = await readDetail(browser, key);
     if (ticket === generation && result.ok) {
       last = result;
-      timer = setTimeout(clear, 30000);
+      expires = performance.now() + lifetime;
+      timer = setTimeout(clear, lifetime);
       timer.unref();
     }
     return result;
