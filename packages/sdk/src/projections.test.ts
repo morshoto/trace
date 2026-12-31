@@ -235,3 +235,65 @@ test("extended years remain undated without blocking other sessions", async ({
     expect(result.value.items.map((row) => row.id)).toEqual(["valid"]);
   }
 });
+
+test("large facet reads overlap verification without mixing concurrent filters", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "large-"));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = (id: string) => join(root, `codex-${id}.jsonl`);
+  const ids = [..."abcdefghijklmnopqrstuvwxyz"];
+  for (const id of ids) {
+    writeFileSync(
+      file(id),
+      JSON.stringify({
+        type: "session_meta",
+        payload: {
+          id,
+          cli_version: "synthetic-1",
+          padding: "x".repeat(300000),
+        },
+      }) +
+        "\n" +
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "user_message",
+            message: id === "a" ? "first" : "second",
+          },
+        }) +
+        "\n",
+    );
+  }
+  syncSessions(cache, root, () => {});
+  const browser = createSessionBrowser(cache, root);
+  const digest = vi.spyOn(crypto.subtle, "digest");
+  const query = (keyword: string) =>
+    browser.search({ facets: true, limit: 25, keyword });
+  const a = query("first");
+  expect(digest.mock.calls.length).toBeGreaterThan(1);
+  expect(digest.mock.calls.length).toBeLessThanOrEqual(24);
+  const [one, two] = await Promise.all([a, query("second")]);
+  expect(one).toMatchObject({ ok: true, value: { items: [{ id: "a" }] } });
+  expect(two).toMatchObject({
+    ok: true,
+    value: { items: ids.slice(1).map((id) => ({ id })) },
+  });
+  writeFileSync(
+    file("a"),
+    readFileSync(file("a"), "utf8").replace("first", "third"),
+  );
+  expect(await query("first")).toMatchObject({
+    ok: true,
+    value: { items: [], coverage: { unavailable: 1 } },
+  });
+  const pending = browser.stats({ facets: true });
+  syncSessions(cache, root, () => {});
+  expect(await pending).toEqual({ ok: false, error: "stale" });
+});
