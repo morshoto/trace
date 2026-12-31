@@ -303,7 +303,16 @@ function summary(mode: Parameters<typeof summaryExample>[0]): Story {
       await expect(
         canvas.getByRole("button", { name: /^Skill Map$|^スキルマップ$/ }),
       ).toBeVisible();
+      await expect(
+        canvas.getByRole("heading", {
+          level: 1,
+          name: /Session Detail|セッション詳細/,
+        }),
+      ).toBeVisible();
       if (mode !== "missing") {
+        await expect(
+          canvas.getByText(/Shell executions · 2|シェル実行回数 · 2/),
+        ).toBeVisible();
         await expect(
           canvas.getByRole("button", { name: /^rg 1/ }),
         ).toBeVisible();
