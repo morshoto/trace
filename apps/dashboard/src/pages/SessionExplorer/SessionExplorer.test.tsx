@@ -845,7 +845,7 @@ test("touch previews before jumping and an unmapped interval stays inspectable",
         models: [],
         samples: [
           { event: "line6", time: 4, output: 4 },
-          { event: "line8", time: 5, output: 11 },
+          { event: "line9", target: "line8", time: 5, output: 11 },
         ],
         bins: [
           { start: 0, end: 1, output: 4 },
@@ -872,6 +872,47 @@ test("touch previews before jumping and an unmapped interval stays inspectable",
   await user.pointer([{ keys: "[TouchA]", target: next }]);
   expect(next.getAttribute("aria-pressed")).toBe("true");
   expect(document.activeElement?.getAttribute("data-event")).toBeTruthy();
+});
+
+test("mixed and conflicting intervals retain counts without picking the first match", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const client = exchange("long");
+  const detail: typeof client.detail = async (key) => {
+    const result = await client.detail(key);
+    if (result.ok && result.value.log)
+      result.value.log.usage = {
+        coverage: "partial",
+        input: null,
+        cachedInput: null,
+        total: null,
+        output: 10,
+        models: [],
+        samples: [
+          { event: "line9", target: "line8", time: null, output: 1 },
+          { event: "line11", time: null, output: 2 },
+          { event: "line13", target: "line12", time: null, output: 3 },
+          { event: "line15", target: "line14", time: null, output: 4 },
+        ],
+        bins: [
+          { start: 0, end: 2, output: 3 },
+          { start: 2, end: 4, output: 7 },
+        ],
+      };
+    return result;
+  };
+  render(
+    <SessionDetail sessionKey={harbor} close={() => {}} detail={detail} />,
+  );
+  for (const count of [3, 7]) {
+    const button = await screen.findByRole("button", {
+      name: new RegExp("Output tokens " + count),
+    });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(button);
+    expect(screen.getByRole("tooltip").textContent).toContain(
+      "No matching event",
+    );
+  }
 });
 
 test.each([
