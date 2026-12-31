@@ -474,3 +474,46 @@ export const ExportEntry: Story = {
     await expect(trigger).toHaveFocus();
   },
 };
+
+export const VerifiedAndUnavailableIntervals: Story = {
+  ...conversation("normal"),
+  render: () => {
+    const client = exchange();
+    const detail: Detail = async (key) => {
+      const result = await client.detail(key);
+      if (result.ok && result.value.log) {
+        const log = result.value.log;
+        log.events.push({
+          event: "line11",
+          item: 0,
+          agent: null,
+          order: 7,
+          source: { segment: 2, line: 11, block: null },
+          kind: "gap",
+          role: "unknown",
+          confidence: "uncertain",
+          time: null,
+          text: "omitted",
+        });
+        log.usage = {
+          coverage: "partial",
+          input: null,
+          cachedInput: null,
+          total: null,
+          output: 4,
+          models: [],
+          samples: [
+            { event: "line6", time: 4, output: 0 },
+            { event: "line11", target: "line10", time: null, output: 4 },
+          ],
+          bins: [
+            { start: 0, end: 1, output: 0 },
+            { start: 1, end: 2, output: 4 },
+          ],
+        };
+      }
+      return result;
+    };
+    return <SessionExplorer facets {...client} detail={detail} />;
+  },
+};

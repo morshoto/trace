@@ -845,7 +845,7 @@ test("touch previews before jumping and an unmapped interval stays inspectable",
         models: [],
         samples: [
           { event: "line6", time: 4, output: 4 },
-          { event: "line8", time: 5, output: 11 },
+          { event: "line9", target: "line8", time: 5, output: 11 },
         ],
         bins: [
           { start: 0, end: 1, output: 4 },

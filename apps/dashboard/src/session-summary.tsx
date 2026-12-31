@@ -109,7 +109,12 @@ export function SessionSummary({
             <div className={styles.metric}>
               <b>{number(usage.output)}</b>
               {bins.length > 0 && (
-                <Intervals usage={usage} targets={targets} jump={jump} />
+                <Intervals
+                  provider={key.provider}
+                  usage={usage}
+                  targets={targets}
+                  jump={jump}
+                />
               )}
               {usage.coverage === "partial" && (
                 <small>{m.summaryPartial}</small>
@@ -309,10 +314,12 @@ export function SessionSummary({
 }
 
 function Intervals({
+  provider,
   usage,
   targets,
   jump,
 }: {
+  provider: ReplayV3["key"]["provider"];
   usage: NonNullable<ReplayV3["usage"]>;
   targets: Set<string>;
   jump: (event: string) => void;
@@ -343,9 +350,16 @@ function Intervals({
     () =>
       bins.map(({ start, end, output }) => {
         const rows = samples.slice(start, end);
-        const event = rows
-          .map((row) => row.target ?? row.event)
-          .find((event) => targets.has(event));
+        const destinations = rows.map((row) =>
+          provider === "claude" ? row.event : row.target,
+        );
+        const first = destinations[0];
+        const event =
+          first &&
+          targets.has(first) &&
+          destinations.every((id) => id === first)
+            ? first
+            : undefined;
         const range =
           number(start + 1) + (end > start + 1 ? "–" + number(end) : "");
         const times = rows.flatMap((row) =>
@@ -367,7 +381,7 @@ function Intervals({
           (!event ? " · " + m.noIntervalTarget : "");
         return { label, event, output };
       }),
-    [bins, samples, targets, m, number, usage.coverage],
+    [bins, samples, targets, m, number, usage.coverage, provider],
   );
   return (
     <div className={styles.intervals}>
