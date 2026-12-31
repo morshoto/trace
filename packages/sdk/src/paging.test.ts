@@ -40,6 +40,16 @@ test.for([0, 26, 52])("page across unavailable position %i", async (missing, {
             arguments: '{"cmd":"git status"}',
           },
         },
+        {
+          type: "event_msg",
+          timestamp: 3600000,
+          payload: {
+            type: "exec_command_end",
+            call_id: "a",
+            command: ["git", "status"],
+            exit_code: 0,
+          },
+        },
       ]
         .map((row) => JSON.stringify(row))
         .join("\n") + "\n",
