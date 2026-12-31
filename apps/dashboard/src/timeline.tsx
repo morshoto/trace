@@ -290,10 +290,17 @@ function linkEvents({ session, details, activity }: Replay) {
               ? "toolCall"
               : "toolResult"
             : event.speaker,
-      stamp: time === null ? null : new Date(time).toISOString(),
+      time,
     };
   });
-  return { rows, pairs, firstChild, previousSibling, nextSibling };
+  return {
+    rows,
+    pairs,
+    firstChild,
+    previousSibling,
+    nextSibling,
+    lookup: indices,
+  };
 }
 function content(event: ReplayEvent) {
   return event.kind === "gap"
@@ -322,8 +329,19 @@ function displayRows(replay: Replay) {
   let previous: LogEvent | undefined,
     group = -1;
   const groups = new Map<number, number>();
+  const jumps: { i: number; e: LogEvent }[] = [];
   const rows = links.rows.map((row, i) => {
     const contents = items.get(row.event.id) ?? [];
+    for (const e of contents) {
+      if (
+        e.kind === "prompt" ||
+        e.kind === "goal" ||
+        e.kind === "question" ||
+        e.kind === "reply" ||
+        e.kind === "final"
+      )
+        jumps.push({ i, e });
+    }
     const first = contents[0];
     const progress = contents.length === 1 && first.kind === "progress";
     if (progress) {
@@ -339,8 +357,7 @@ function displayRows(replay: Replay) {
     previous = first;
     return { ...row, contents, group: progress ? group : null };
   });
-  const lookup = new Map(rows.map((r, i) => [r.event.id, i]));
-  return { ...links, rows, groups, answers, lookup };
+  return { ...links, rows, groups, answers, jumps };
 }
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
@@ -368,6 +385,7 @@ function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
     groups,
     answers,
     lookup,
+    jumps,
     pairs,
     firstChild,
     previousSibling,
@@ -448,21 +466,9 @@ function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
     ["nextSibling", nextSibling.get(index)],
     [pair !== undefined && pair < index ? "goCall" : "goResult", pair],
   ] as const;
-  const jumps = useMemo(
-    () =>
-      rows.flatMap((row, i) =>
-        row.contents.flatMap((e) =>
-          e.kind === "prompt" ||
-          e.kind === "goal" ||
-          e.kind === "question" ||
-          e.kind === "reply" ||
-          e.kind === "final"
-            ? [{ i, e }]
-            : [],
-        ),
-      ),
-    [rows],
-  );
+  function stamp(time: number | null) {
+    return time === null ? m.unknownDate : new Date(time).toISOString();
+  }
   function jump(i: number, part = 0, full = false) {
     const row = rows[i];
     if (!row) return;
@@ -779,7 +785,7 @@ function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
                           <strong>
                             {i + 1} · {describeEntry(entry, row.label)}
                           </strong>
-                          <span>{row.stamp ?? m.unknownDate}</span>
+                          <span>{stamp(row.time)}</span>
                           {!collapsed && (
                             <span className={styles.prose}>
                               {long && !expanded.has(k)
@@ -888,7 +894,7 @@ function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
                 {index + 1} · {describeEntry(selected, current.label)}
               </h3>
               <p>
-                {current.stamp ?? m.unknownDate} · {event.id}
+                {stamp(current.time)} · {event.id}
               </p>
               <p>
                 {m.segment} {event.source.segment} · {m.line}{" "}

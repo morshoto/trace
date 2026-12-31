@@ -160,6 +160,12 @@ test("skip impossible keywords, verify hits and rebuild v3 checkpoints", async (
       ok: true,
       value: { items: [{ id: "a" }] },
     });
+  const prior = spy.mock.calls.length;
+  expect(await search("sentinel")).toMatchObject({
+    ok: true,
+    value: { items: [{ id: "a" }] },
+  });
+  expect(spy).toHaveBeenCalledTimes(prior);
   rmSync(join(root, "codex-a.jsonl"));
   expect(await search("é")).toMatchObject({ ok: true, value: { items: [] } });
   writeFileSync(index, bytes.replace('"team"', '"fake"'));

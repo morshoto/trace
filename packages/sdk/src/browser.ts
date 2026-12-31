@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { Result } from "../../../contracts/v2/client.mjs";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
+import { sourceWatch, type Witness } from "./source-watch.js";
 import { sources } from "./discovery.js";
 import { pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
@@ -31,6 +32,7 @@ function planScan<T>(
   files: Checkpoint[],
   keys: Key[],
   project: (file: Checkpoint, bytes: Buffer) => T,
+  monitor?: ReturnType<typeof sourceWatch>,
 ) {
   const wanted = new Set(keys.map(identity));
   const byHash = new Map(
@@ -39,17 +41,23 @@ function planScan<T>(
       .map((f) => [f.fingerprint, f]),
   );
   const result = new Map<string, T>();
-  // Only a complete checkpoint gives the exact byte length. An incomplete
-  // tail still participates in the fingerprint and must be read in full.
+  // An incomplete tail participates in the fingerprint. Its full length
+  // is unknown, so any such checkpoint disables the length filter.
   const only = byHash.size === 1 ? byHash.values().next().value : undefined;
-  const size =
-    only && only.complete === only.fingerprint ? only.offset : undefined;
+  const size = [...byHash.values()].every((f) => f.complete === f.fingerprint)
+    ? new Set([...byHash.values()].map((f) => f.offset))
+    : undefined;
   return {
     result,
-    inputs: wanted.size ? sources(root, () => {}, size, only?.position) : [],
-    accept(fingerprint: string, bytes: Buffer) {
+    inputs: wanted.size
+      ? sources(root, () => {}, size, only?.position, !!monitor)
+      : [],
+    accept(fingerprint: string, bytes: Buffer, witness?: Witness) {
       const file = byHash.get(fingerprint);
-      if (file) result.set(identity(file.row), project(file, bytes));
+      if (file) {
+        if (witness) monitor?.record(fingerprint, witness);
+        result.set(identity(file.row), project(file, bytes));
+      }
       return result.size === wanted.size;
     },
   };
@@ -63,11 +71,47 @@ async function projections(
   files: Checkpoint[],
   keys: Key[],
   project: (file: Checkpoint, bytes: Buffer) => Checkpoint,
+  monitor?: ReturnType<typeof sourceWatch>,
+  reusable: (file: Checkpoint) => boolean = () => true,
 ) {
-  const { result, inputs, accept } = planScan(root, files, keys, project);
+  const cached = new Map<string, Checkpoint>();
+  if (monitor) {
+    const listings = new Map<string, Set<string>>();
+    const wanted = new Set(keys.map(identity));
+    for (const file of files) {
+      const id = identity(file.row);
+      if (
+        wanted.has(id) &&
+        reusable(file) &&
+        monitor.valid(file.fingerprint, listings)
+      )
+        cached.set(id, file);
+    }
+  }
+  const remaining = cached.size
+    ? keys.filter((k) => !cached.has(identity(k)))
+    : keys;
+  const { result, inputs, accept } = planScan(
+    root,
+    files,
+    remaining,
+    project,
+    monitor,
+  );
+  function finish() {
+    if (!cached.size) return result;
+    const merged = new Map<string, Checkpoint>();
+    for (const file of files) {
+      const id = identity(file.row);
+      const found = cached.get(id) ?? result.get(id);
+      if (found) merged.set(id, found);
+    }
+    return merged;
+  }
   const pending: {
     bytes: Buffer;
     fingerprint: Promise<string | null> | string;
+    witness?: Witness;
   }[] = [];
   const budget = 128 * 1024 * 1024;
   let queued = 0;
@@ -77,15 +121,15 @@ async function projections(
     queued -= next.bytes.length;
     const key = await next.fingerprint;
     if (key === null) throw Error("verification failed");
-    return accept(key, next.bytes);
+    return accept(key, next.bytes, next.witness);
   }
-  for (const { provider, bytes } of inputs) {
+  for (const { provider, bytes, witness } of inputs) {
     while (pending.length && queued + bytes.length > budget)
-      if (await consume()) return result;
+      if (await consume()) return finish();
     const parallel =
       keys.length > 1 && bytes.length >= 256 * 1024 && bytes.length <= budget;
     if (!parallel && !pending.length) {
-      if (accept(hash(provider, bytes), bytes)) return result;
+      if (accept(hash(provider, bytes), bytes, witness)) return finish();
       continue;
     }
     const fingerprint = parallel
@@ -99,12 +143,12 @@ async function projections(
             () => null,
           )
       : hash(provider, bytes);
-    pending.push({ bytes, fingerprint });
+    pending.push({ bytes, fingerprint, witness });
     queued += bytes.length;
-    if (pending.length === 24 && (await consume())) return result;
+    if (pending.length === 24 && (await consume())) return finish();
   }
   while (pending.length) if (await consume()) break;
-  return result;
+  return finish();
 }
 
 function decode(file: Checkpoint, bytes: Buffer) {
@@ -140,10 +184,21 @@ function decode(file: Checkpoint, bytes: Buffer) {
   }
   return item;
 }
-function load(root: string, files: Checkpoint[], keys: Key[]) {
-  const { result, inputs, accept } = planScan(root, files, keys, decode);
-  for (const { provider, bytes } of inputs)
-    if (accept(hash(provider, bytes), bytes)) break;
+function load(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  monitor?: ReturnType<typeof sourceWatch>,
+) {
+  const { result, inputs, accept } = planScan(
+    root,
+    files,
+    keys,
+    decode,
+    monitor,
+  );
+  for (const { provider, bytes, witness } of inputs)
+    if (accept(hash(provider, bytes), bytes, witness)) break;
   return result;
 }
 
@@ -206,7 +261,12 @@ export function validQuery(q: SessionQuery) {
   );
 }
 
-export function createSessionBrowser(cache: string, root: string) {
+export function createSessionBrowser(
+  cache: string,
+  root: string,
+  options?: { watchSources: boolean },
+) {
+  const monitor = options?.watchSources ? sourceWatch() : undefined;
   const { files, current, checksum: pin } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const scope = digest(realpathSync(root));
@@ -241,7 +301,13 @@ export function createSessionBrowser(cache: string, root: string) {
       const scoped = rows.filter(
         (r) => !filters.provider || r.provider === filters.provider,
       );
-      const found = await projections(root, files, scoped, (file) => file);
+      const found = await projections(
+        root,
+        files,
+        scoped,
+        (file) => file,
+        monitor,
+      );
       const value = aggregate([...found.values()], filters);
       value.coverage = coverage(scoped.length, found, value.sessions);
       return current() ? { ok: true, value } : { ok: false, error: "stale" };
@@ -249,9 +315,8 @@ export function createSessionBrowser(cache: string, root: string) {
       return { ok: false, error: "failed" };
     }
   }
-  // Retain at most one query digest and one boolean per pinned source, never text.
-  let lastQuery = "";
-  let cachedHits = new Map<string, boolean>();
+  // Bound alternating searches by digest. Never retain text or decoded logs.
+  const queries = new Map<string, Map<string, boolean>>();
   const search: SessionSearch = async (input) => {
     const q = { ...input };
     if (!validQuery(q)) return { ok: false, error: "invalid" };
@@ -273,24 +338,43 @@ export function createSessionBrowser(cache: string, root: string) {
       const need = !!(keyword || dateMode || rich);
       const inputs = rich ? scoped : need ? candidates : [];
       const query = digest(keyword);
-      if (keyword && lastQuery !== query) {
-        lastQuery = query;
-        cachedHits = new Map();
-      }
-      const hits = cachedHits;
-      const found = await projections(root, files, inputs, (file, bytes) => {
-        if (keyword && !hits.has(file.fingerprint)) {
-          hits.set(
-            file.fingerprint,
-            fold(file.row.id).includes(keyword) ||
-              (possible(file.summary, keyword) &&
-                permitted(decode(file, bytes), (s) =>
-                  fold(s).includes(keyword),
-                )),
-          );
+      const hits = queries.get(query) ?? new Map<string, boolean>();
+      if (keyword) {
+        queries.delete(query);
+        queries.set(query, hits);
+        for (const oldest of queries.keys()) {
+          if (queries.size <= 4) break;
+          queries.delete(oldest);
         }
-        return file;
-      });
+      }
+      function decided(file: Checkpoint) {
+        if (!keyword || hits.has(file.fingerprint)) return true;
+        if (
+          q.directory &&
+          (file.summary.directory?.key ?? "unknown") !== q.directory
+        )
+          return true;
+        const idMatch = fold(file.row.id).includes(keyword);
+        if (!idMatch && possible(file.summary, keyword)) return false;
+        hits.set(file.fingerprint, idMatch);
+        return true;
+      }
+      const found = await projections(
+        root,
+        files,
+        inputs,
+        (file, bytes) => {
+          if (!decided(file)) {
+            hits.set(
+              file.fingerprint,
+              permitted(decode(file, bytes), (s) => fold(s).includes(keyword)),
+            );
+          }
+          return file;
+        },
+        monitor,
+        decided,
+      );
       const within = (date: string) =>
         (!from || date >= from) && (!to || date <= to);
       const dirs = directoryLabels(found.values());
@@ -392,7 +476,7 @@ export function createSessionBrowser(cache: string, root: string) {
       if (!match) return { ok: false, error: "missing" };
       if (match.revision !== key.revision)
         return { ok: false, error: "conflict" };
-      const item = load(root, files, [key]).get(identity(key));
+      const item = load(root, files, [key], monitor).get(identity(key));
       return item && current()
         ? { ok: true, value: item }
         : { ok: false, error: "stale" };
@@ -405,13 +489,27 @@ export function createSessionBrowser(cache: string, root: string) {
     try {
       if (!current() || !rows.some((row) => identity(row) === identity(key)))
         return false;
-      const { inputs, accept } = planScan(root, files, [key], () => true);
-      for (const { provider, bytes } of inputs)
-        if (accept(hash(provider, bytes), bytes)) return current();
+      const pinned = files.find((f) => identity(f.row) === identity(key));
+      if (pinned && monitor?.valid(pinned.fingerprint)) return current();
+      const { inputs, accept } = planScan(
+        root,
+        files,
+        [key],
+        () => true,
+        monitor,
+      );
+      for (const { provider, bytes, witness } of inputs)
+        if (accept(hash(provider, bytes), bytes, witness)) return current();
     } catch {
       return false;
     }
     return false;
   }
-  return { search, inspect, stats, verifySource };
+  return {
+    search,
+    inspect,
+    stats,
+    verifySource,
+    close: () => monitor?.close(),
+  };
 }

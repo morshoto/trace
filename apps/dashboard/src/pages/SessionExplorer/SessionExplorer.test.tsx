@@ -483,6 +483,7 @@ test("a scoped jump expands progress and reveals the exact long item inertly", a
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const onTarget = vi.fn();
   const client = exchange("long");
+  const stamps = vi.spyOn(Date.prototype, "toISOString");
   const target = {
     ...harbor,
     version: 3 as const,
@@ -506,6 +507,10 @@ test("a scoped jump expands progress and reveals the exact long item inertly", a
   expect(onTarget).toHaveBeenCalledWith(true);
   expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
   expect(document.activeElement?.textContent).toContain("確認".repeat(1));
+  expect(document.activeElement?.textContent).toContain(
+    "1970-01-01T00:00:00.005Z",
+  );
+  expect(stamps.mock.calls.length).toBeLessThan(100);
   expect(document.querySelector("main img, .timeline img")).toBeNull();
   expect(document.querySelectorAll("[data-event]").length).toBeLessThan(16);
   app.rerender(

@@ -24,10 +24,10 @@ export async function startWorker(
   profileFile?: string,
 ) {
   const worker = new Worker(new URL("./worker.js", import.meta.url), {
-    workerData: { cache, root, profileFile },
+    workerData: { cache, root, profileFile, encodedDetails: true },
     env: childEnvironment(),
   });
-  const pending = new Map<number, (response: WireResponse) => void>();
+  const pending = new Map<number, (response: WireResponse | string) => void>();
   let sequence = 0;
   let closing: Promise<number> | undefined;
   const stale = { ok: false, error: "stale" } as const;
@@ -48,13 +48,13 @@ export async function startWorker(
   worker.on("error", close);
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(close, 30000);
-    worker.on("message", ({ ready, id, result }) => {
+    worker.on("message", ({ ready, id, result, json }) => {
       if (ready) {
         clearTimeout(timer);
         resolve();
         return;
       }
-      pending.get(id)?.(result);
+      pending.get(id)?.(json ?? result);
       pending.delete(id);
     });
     stopped.then(() => {
@@ -62,13 +62,13 @@ export async function startWorker(
       reject(Error("Worker unavailable"));
     });
   });
-  function send(message: { input: Request }): Promise<Response>;
+  function send(message: { input: Request }): Promise<Response | string>;
   function send(message: {
     file: FileRequest;
-  }): Promise<{ ok: boolean; encoded?: string }>;
+  }): Promise<Awaited<ReturnType<typeof fileRequest>> | typeof stale>;
   function send(
     message: { input: Request } | { file: FileRequest },
-  ): Promise<WireResponse> {
+  ): Promise<WireResponse | string> {
     if (closing) return Promise.resolve(stale);
     return new Promise((resolve) => {
       const id = ++sequence;
@@ -82,7 +82,14 @@ export async function startWorker(
     });
   }
   return {
-    request: (input: Request) => send({ input }),
+    request: async (input: Request): Promise<Response> => {
+      const response = await send({ input });
+      return typeof response === "string" ? JSON.parse(response) : response;
+    },
+    detailJSON: async (input: Extract<Request, { op: "detail" }>) => {
+      const response = await send({ input });
+      return typeof response === "string" ? response : JSON.stringify(response);
+    },
     file: (file: FileRequest) => send({ file }),
     close,
     stopped,

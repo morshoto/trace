@@ -1,3 +1,4 @@
+import { fileStamp, type Witness } from "./source-watch.js";
 import { constants as limits } from "node:buffer";
 import {
   closeSync,
@@ -27,12 +28,18 @@ export function* discover(root: string, report: Report): Generator<Input> {
   }
 }
 
-type Source = { provider: Provider; bytes: Buffer; position: number[] };
+type Source = {
+  provider: Provider;
+  bytes: Buffer;
+  position: number[];
+  witness?: Witness;
+};
 export function* sources(
   root: string,
   report: Report,
-  size?: number,
+  size?: number | ReadonlySet<number>,
   preferred?: readonly number[],
+  observe = false,
 ): Generator<Source> {
   if (!root || root.includes("\0")) {
     report("malformed");
@@ -44,6 +51,7 @@ export function* sources(
     owner?: Provider,
     position: number[] = [],
     hint = preferred,
+    origin = dir,
   ): Generator<Source> {
     const names = readdirSync(dir).sort();
     // A directory ordinal only changes scan order. Always use names from
@@ -57,7 +65,12 @@ export function* sources(
       const path = join(dir, name);
       try {
         const info = lstatSync(path);
-        if (size !== undefined && info.isFile() && info.size !== size) continue;
+        if (
+          size !== undefined &&
+          info.isFile() &&
+          (typeof size === "number" ? info.size !== size : !size.has(info.size))
+        )
+          continue;
         if (info.isSymbolicLink() || realpathSync(path) !== path) {
           report("unsafe", owner);
           continue;
@@ -73,6 +86,7 @@ export function* sources(
             child,
             [...position, index],
             index === first ? hint?.slice(1) : [],
+            origin,
           );
           continue;
         }
@@ -104,6 +118,7 @@ export function* sources(
           constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
         );
         let bytes: Buffer;
+        let witness: Witness | undefined;
         try {
           const opened = fstatSync(fd);
           if (
@@ -119,12 +134,20 @@ export function* sources(
             report("partial", provider);
             continue;
           }
+          const before = observe ? fileStamp(fd) : undefined;
           bytes = readFileSync(fd);
+          if (before && before === fileStamp(fd))
+            witness = { root: origin, path, stamp: before };
         } finally {
           closeSync(fd);
         }
         seen.add(key);
-        yield { provider, bytes, position: [...position, index] };
+        yield {
+          provider,
+          bytes,
+          ...(witness ? { witness } : {}),
+          position: [...position, index],
+        };
       } catch {
         report("unreadable", owner);
       }

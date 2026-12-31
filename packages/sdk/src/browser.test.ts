@@ -1,5 +1,12 @@
 import {
   appendFileSync,
+  chmodSync,
+  linkSync,
+  watch,
+  statSync,
+  utimesSync,
+  renameSync,
+  symlinkSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -153,7 +160,12 @@ test("inspect validates a pinned snapshot once and checks it before and after re
 });
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
-  return { ...fs, openSync: vi.fn(fs.openSync) };
+  return {
+    ...fs,
+    watch: vi.fn(fs.watch),
+    openSync: vi.fn(fs.openSync),
+    readFileSync: vi.fn(fs.readFileSync),
+  };
 });
 
 test("single detail verifies its source first among equal-sized siblings and survives rotation", async ({
@@ -185,4 +197,165 @@ test("single detail verifies its source first among equal-sized siblings and sur
   expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
   writeFileSync(file("0"), data("c"));
   expect(await browser.inspect(key)).toMatchObject({ ok: true });
+});
+
+test("warm worker projections validate watched inputs without rereading unchanged bodies", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "watched-"));
+  const root = join(dir, "source"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const path = join(root, "codex-a.jsonl"),
+    other = join(root, "codex-b.jsonl");
+  const record = (id: string) =>
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id, cli_version: "synthetic-1" },
+    }) + "\n";
+  writeFileSync(path, record("a"));
+  writeFileSync(other, record("b"));
+  syncSessions(cache, root, () => {});
+  writeFileSync(join(root, "codex-0-unrelated.jsonl"), " ".repeat(4096));
+  const browser = createSessionBrowser(cache, root, { watchSources: true });
+  onTestFinished(() => {
+    browser.close?.();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const reads = vi.mocked(readFileSync);
+  const bodies = () =>
+    reads.mock.calls.filter(([file]) => typeof file === "number").length;
+  reads.mockClear();
+  expect(await browser.stats({ facets: true })).toMatchObject({
+    ok: true,
+    value: { sessions: 2 },
+  });
+  expect(bodies()).toBe(2);
+  reads.mockClear();
+  const search = () => browser.search({ facets: true, limit: 25 });
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 2 } },
+  });
+  expect(bodies()).toBe(0);
+  expect(
+    browser.verifySource({ provider: "codex", id: "a", revision: 1 }),
+  ).toBe(true);
+  expect(bodies()).toBe(0);
+  const original = statSync(path);
+  writeFileSync(path, record("x"));
+  utimesSync(path, original.atime, original.mtime);
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 1, unavailable: 1 } },
+  });
+  writeFileSync(path, record("a"));
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 2 } },
+  });
+  renameSync(other, join(root, "codex-renamed.jsonl"));
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 2 } },
+  });
+  rmSync(path);
+  symlinkSync(join(root, "codex-renamed.jsonl"), path);
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 1 } },
+  });
+});
+
+test("ambiguous hard links and unavailable watches always rehash", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "watch-fallback-"));
+  const root = join(dir, "root"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-a.jsonl");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id: "a", cli_version: "synthetic-1" },
+    }) + "\n",
+  );
+  const alias = join(dir, "alias");
+  linkSync(file, alias);
+  syncSessions(cache, root, () => {});
+  const browser = createSessionBrowser(cache, root, { watchSources: true });
+  onTestFinished(() => {
+    browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const check = async () => {
+    vi.mocked(readFileSync).mockClear();
+    expect(await browser.stats({})).toMatchObject({
+      ok: true,
+      value: { sessions: 1 },
+    });
+    expect(
+      vi
+        .mocked(readFileSync)
+        .mock.calls.filter(([path]) => typeof path === "number"),
+    ).toHaveLength(1);
+  };
+  await check();
+  await check();
+  rmSync(alias);
+  vi.mocked(watch).mockImplementationOnce(() => {
+    throw Error("watch unavailable");
+  });
+  await check();
+  await check();
+  const watcher = vi.mocked(watch).mock.results.at(-1)?.value;
+  watcher.emit("error", Error("watch lost"));
+  await check();
+});
+
+test("warm details require listable directories through the source root", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "watch-permission-"));
+  const root = join(dir, "root"),
+    cache = join(dir, "cache"),
+    parent = join(root, "nested"),
+    leaf = join(parent, "child");
+  mkdirSync(leaf, { recursive: true });
+  writeFileSync(
+    join(leaf, "codex-a.jsonl"),
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id: "a", cli_version: "synthetic-1" },
+    }) + "\n",
+  );
+  syncSessions(cache, root, () => {});
+  const browser = createSessionBrowser(cache, root, { watchSources: true });
+  onTestFinished(() => {
+    browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const key = { provider: "codex", id: "a", revision: 1 } as const;
+  const check = async (count: number) => {
+    expect(await browser.stats({})).toMatchObject({
+      ok: true,
+      value: { sessions: count },
+    });
+    expect(browser.verifySource(key)).toBe(count === 1);
+  };
+  await check(1);
+  for (const directory of [leaf, parent, root]) {
+    const mode = statSync(directory).mode;
+    try {
+      chmodSync(directory, 0o111);
+      if (process.getuid?.() === 0) continue;
+      expect(browser.verifySource(key)).toBe(false);
+      await check(0);
+    } finally {
+      chmodSync(directory, mode);
+    }
+    await check(1);
+  }
 });
