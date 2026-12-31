@@ -18,7 +18,9 @@ import { dispatch, workerDetails, type Request } from "./bridge.js";
 
 const port = parentPort;
 if (!port) throw Error("Worker only");
-const browser = createSessionBrowser(workerData.cache, workerData.root);
+const browser = createSessionBrowser(workerData.cache, workerData.root, {
+  watchSources: true,
+});
 const details = workerDetails(browser);
 const { share, gate } = shareWorker(
   workerData.cache,
