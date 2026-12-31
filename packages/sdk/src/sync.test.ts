@@ -229,3 +229,72 @@ test("an explicitly forked Codex child with embedded parent is isolated, not mer
   write();
   expect(() => syncSessions(cache, root, () => {})).toThrow("conflict");
 });
+
+test("large Codex replays decode by line across revisions and torn writes", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-large.jsonl");
+  const tool = (type: string, fields: object) =>
+    JSON.stringify({
+      type: "response_item",
+      payload: { type, call_id: "call", ...fields },
+    });
+  const lines = [
+    header(1).trim(),
+    line,
+    "invalid",
+    "\uFEFF" + line,
+    tool("function_call", { name: "echo", arguments: "{}" }),
+    tool("function_call_output", { output: "a".repeat(600000) + "🐦" }),
+    tool("custom_tool_call", { name: "echo", input: "input" }),
+    tool("custom_tool_call_output", { output: "b".repeat(600000) }),
+  ];
+  const raw = "\uFEFF" + lines.join("\r\n") + "\r\n";
+  const next = Buffer.from(
+    line +
+      "\n" +
+      JSON.stringify({
+        type: "session_meta",
+        payload: { id: "demo1", revision: 2, cli_version: "synthetic-1" },
+      }) +
+      "\n" +
+      line,
+  );
+  const split = next.indexOf("🐦") + 1;
+  writeFileSync(file, raw);
+  appendFileSync(file, next.subarray(0, split));
+  const decode = vi.spyOn(TextDecoder.prototype, "decode");
+  onTestFinished(() => {
+    decode.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  for (const complete of [false, true]) {
+    if (complete) appendFileSync(file, next.subarray(split));
+    syncSessions(cache, root, () => {});
+    const browser = createSessionBrowser(cache, root);
+    const key = {
+      provider: "codex" as const,
+      id: "demo1",
+      revision: complete ? 2 : 1,
+    };
+    const expected = codexReader.read(
+      raw.slice(1) + next.subarray(0, complete ? next.length : 0).toString(),
+    );
+    if (!expected.ok) throw Error(expected.error);
+    for (let i = 0; i < 2; i++) {
+      const result = await browser.inspect(key);
+      if (!result.ok) throw Error(result.error);
+      expect(result.value.log).toEqual(expected.log);
+      expect(result.value.session.events).toEqual(expected.session.events);
+      expect(result.value.warnings).toEqual(expected.warnings);
+    }
+    browser.close();
+  }
+  expect(
+    Math.max(...decode.mock.calls.map(([input]) => input?.byteLength ?? 0)),
+  ).toBeLessThan(610000);
+});
