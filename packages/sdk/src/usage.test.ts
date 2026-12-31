@@ -237,3 +237,73 @@ test("a tool question cannot receive an adjacent usage counter", () => {
   log.usage!.samples[0].target = "line2";
   expect(() => readReplay(result.session, log)).toThrow();
 });
+
+const native = readFileSync(
+  new URL(
+    "../../../fixtures/synthetic/v3/codex-turn-usage.jsonl",
+    import.meta.url,
+  ),
+  "utf8",
+)
+  .trim()
+  .split("\n")
+  .map((line) => JSON.parse(line));
+
+test("native turn evidence survives serialization without reusing a destination", () => {
+  const result = inspect(native);
+  const log = readReplay(
+    result.session,
+    JSON.parse(JSON.stringify(result.log)),
+  );
+  expect(log.usage).toMatchObject({
+    output: 4,
+    total: 12,
+    samples: [
+      { event: "line5", target: "line4", output: 4, time: null },
+      { event: "line6", output: 0, time: null },
+    ],
+    bins: [
+      { start: 0, end: 1, output: 4 },
+      { start: 1, end: 2, output: 0 },
+    ],
+  });
+  expect(log.usage!.samples[1].target).toBeUndefined();
+});
+
+test("unproven native turn evidence keeps counts without a destination", () => {
+  for (const change of [
+    (r: typeof native) => delete r[3].payload.id,
+    (r: typeof native) => delete r[2].payload.item.id,
+    (r: typeof native) => delete r[4].payload.turn_id,
+    (r: typeof native) => {
+      r[2].payload.turn_id = "another";
+    },
+    (r: typeof native) => {
+      r[1].payload.turn_id = "another";
+    },
+    (r: typeof native) => {
+      r[2].payload.item.content[0].text = "Different";
+    },
+    (r: typeof native) => {
+      r[2].payload.item.id = "another";
+    },
+    (r: typeof native) => {
+      r[3].payload.phase = "analysis";
+    },
+    (r: typeof native) => {
+      r[2].agentId = "child";
+    },
+    (r: typeof native) => r.push(r[2]),
+    (r: typeof native) =>
+      r.splice(3, 0, {
+        type: "event_msg",
+        payload: { type: "task_complete", turn_id: "turn-a" },
+      }),
+  ]) {
+    const rows = structuredClone(native);
+    change(rows);
+    const usage = inspect(rows).log!.usage!;
+    expect(usage.output).toBe(4);
+    expect(usage.samples.every((s) => !s.target)).toBe(true);
+  }
+});
