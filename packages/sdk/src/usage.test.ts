@@ -316,3 +316,21 @@ test("a malformed row before native telemetry does not discard the session", () 
     log: { usage: { output: 4 } },
   });
 });
+
+test.each([
+  "cumulative",
+  "last",
+])("native targets cannot transfer to a competing %s counter", (channel) => {
+  const rows = structuredClone(native.slice(0, 5));
+  const payload = rows[4].payload;
+  const competing = { output_tokens: 850, total_tokens: 850 };
+  if (channel === "cumulative") {
+    payload.info = { total_token_usage: competing };
+  } else {
+    delete payload.usage.output_tokens;
+    payload.last_token_usage = competing;
+  }
+  const usage = inspect(rows).log?.usage;
+  expect(usage?.output).toBe(850);
+  expect(usage?.samples).toEqual([{ event: "line5", output: 850, time: null }]);
+});
