@@ -155,3 +155,34 @@ vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return { ...fs, openSync: vi.fn(fs.openSync) };
 });
+
+test("single detail verifies its source first among equal-sized siblings and survives rotation", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "equal-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  const folder = join(root, "codex", "day");
+  mkdirSync(folder, { recursive: true });
+  const file = (id: string) => join(folder, id + ".jsonl");
+  const data = (id: string) =>
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id, cli_version: "synthetic-1" },
+    }) + "\n";
+  for (const id of ["a", "b", "c"]) writeFileSync(file(id), data(id));
+  syncSessions(cache, root, () => {});
+  const browser = createSessionBrowser(cache, root);
+  const key = { provider: "codex" as const, id: "c", revision: 1 };
+  const open = vi.mocked(openSync);
+  open.mockClear();
+  expect(await browser.inspect(key)).toMatchObject({ ok: true });
+  expect(
+    open.mock.calls.filter(([p]) => String(p).endsWith(".jsonl")),
+  ).toHaveLength(1);
+  writeFileSync(file("c"), data("z"));
+  expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
+  writeFileSync(file("0"), data("c"));
+  expect(await browser.inspect(key)).toMatchObject({ ok: true });
+});
