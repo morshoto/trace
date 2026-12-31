@@ -202,11 +202,15 @@ test("native lifecycle and usage anchors never supply evidence or mask real gaps
       content: [{ type: "input_text", text: "excluded" }],
       internal_chat_message_metadata_passthrough: {
         content_item_kinds: ["agents_md.instructions"],
+        content_item_metadata: [{ provenance: { type: "agents_md" } }],
       },
     }),
     user,
     response("reasoning", { summary: [], encrypted_content: "excluded" }),
-    event("item_completed", { turn_id: "turn", item: { type: "Reasoning" } }),
+    event("item_completed", {
+      turn_id: "turn",
+      item: { type: "Reasoning", id: "r", summary_text: [], raw_content: [] },
+    }),
     event("agent_message", { message: "excluded" }),
     event("token_count", { info: { total_token_usage: { total_tokens: 42 } } }),
     event("task_complete", { turn_id: "turn" }),
@@ -225,7 +229,25 @@ test("native lifecycle and usage anchors never supply evidence or mask real gaps
   expect(evaluate.mock.calls[0][0].evidence.map((e) => e.text)).toEqual([
     prompt,
   ]);
+  expect((await evaluationEligibility(...args)).excluded.gap).toBeUndefined();
   for (const extra of [
+    event("item_completed", {
+      turn_id: "turn",
+      item: { type: "ContextCompaction" },
+    }),
+    event("item_completed", {
+      turn_id: "turn",
+      item: { type: "FutureUnknown" },
+    }),
+    event("token_count", { info: { total_token_usage: "invalid" } }),
+    response("message", {
+      role: "user",
+      content: [{ type: "input_text", text: "excluded" }],
+      internal_chat_message_metadata_passthrough: {
+        content_item_kinds: ["agents_md.instructions"],
+        content_item_metadata: [{ provenance: { type: "user" } }],
+      },
+    }),
     { type: "compacted" },
     event("unknown"),
     event("item_completed"),
@@ -239,4 +261,16 @@ test("native lifecycle and usage anchors never supply evidence or mask real gaps
         .tier,
     ).toBe("view_only");
   }
+});
+
+test("a fork without an agent ID remains view only", async () => {
+  const args = setup("codex", 1, [
+    { ...meta, payload: { ...meta.payload, forked_from_id: "parent" } },
+    user,
+  ]);
+  expect(await evaluationEligibility(...args)).toMatchObject({
+    tier: "view_only",
+    reason: "child",
+    eligible: 0,
+  });
 });
