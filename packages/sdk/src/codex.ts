@@ -112,23 +112,27 @@ function byteLines(bytes: Buffer) {
   const lines: Buffer[] = [];
   let start =
     bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  // Trim before splitting. Bound scratch space even for a very long last
+  // record or a tail containing millions of blank lines.
+  let limit = bytes.length;
+  while (limit > start) {
+    let from = Math.max(start, limit - 4096);
+    while (from > start && (bytes[from] & 0xc0) === 0x80) from--;
+    const tail = bytes.toString("utf8", from, limit).trimEnd();
+    limit = from + Buffer.byteLength(tail);
+    if (tail) break;
+  }
+  const input = bytes.subarray(start, limit);
+  start = 0;
   for (
-    let end = bytes.indexOf(10, start);
+    let end = input.indexOf(10, start);
     end >= 0;
-    end = bytes.indexOf(10, start)
+    end = input.indexOf(10, start)
   ) {
-    lines.push(bytes.subarray(start, end));
+    lines.push(input.subarray(start, end));
     start = end + 1;
   }
-  lines.push(bytes.subarray(start));
-  while (lines.length) {
-    const last = lines.pop()!;
-    const trimmed = last.toString().trimEnd();
-    if (trimmed) {
-      lines.push(last.subarray(0, Buffer.byteLength(trimmed)));
-      break;
-    }
-  }
+  lines.push(input.subarray(start));
   return lines;
 }
 
