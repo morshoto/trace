@@ -55,6 +55,13 @@ in memory. Detail tries the saved ordinal in each sorted directory first. It
 uses only current directory entries, falls back to the full scan after
 rotation and still verifies source bytes, identity and replay digest.
 
+The local dashboard worker can hold its last successful private Detail
+reply in memory for 30 seconds. A different selection, failed verification,
+revocation or worker shutdown drops it. Reuse requires the same worker,
+provider, session and revision, current index and freshly hashed source.
+Only structured clones cross the worker boundary. This reply is never
+stored in the index or used for scoring, export or authorization.
+
 See the [evaluation profile](profile.md) for the built-in criteria, strict
 schema and synthetic calibration controls.
 

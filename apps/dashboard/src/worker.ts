@@ -14,11 +14,12 @@ import {
   writeCorrection,
   readGrowth,
 } from "@trace-internal/sdk";
-import { dispatch, type Request } from "./bridge.js";
+import { dispatch, workerDetails, type Request } from "./bridge.js";
 
 const port = parentPort;
 if (!port) throw Error("Worker only");
 const browser = createSessionBrowser(workerData.cache, workerData.root);
+const details = workerDetails(browser);
 const { share, gate } = shareWorker(
   workerData.cache,
   workerData.root,
@@ -58,6 +59,7 @@ type Incoming =
   | { revoke: true };
 port.on("message", async (message: Incoming) => {
   if ("revoke" in message) {
+    details.clear();
     gate.revoke();
     resetEvaluation();
     return;
@@ -118,6 +120,7 @@ port.on("message", async (message: Incoming) => {
           ),
       },
       input,
+      details,
     ),
   });
 });

@@ -273,6 +273,30 @@ test("large facet reads overlap verification without mixing concurrent filters",
   }
   syncSessions(cache, root, () => {});
   const browser = createSessionBrowser(cache, root);
+  const filters: { provider: "codex" | "claude" } = { provider: "codex" };
+  const page: { limit: number; facets: boolean; hour?: number } = {
+    limit: 25,
+    facets: true,
+  };
+  const originalStats = browser.stats(filters),
+    originalPage = browser.search(page);
+  filters.provider = "claude";
+  page.hour = 1;
+  const nextStats = browser.stats(filters),
+    nextPage = browser.search(page);
+  expect(await originalStats).toMatchObject({
+    ok: true,
+    value: { sessions: 26 },
+  });
+  expect(await originalPage).toMatchObject({
+    ok: true,
+    value: { coverage: { matched: 26 } },
+  });
+  expect(await nextStats).toMatchObject({ ok: true, value: { sessions: 0 } });
+  expect(await nextPage).toMatchObject({
+    ok: true,
+    value: { coverage: { matched: 0 } },
+  });
   const digest = vi.spyOn(crypto.subtle, "digest");
   const query = (keyword: string) =>
     browser.search({ facets: true, limit: 25, keyword });
