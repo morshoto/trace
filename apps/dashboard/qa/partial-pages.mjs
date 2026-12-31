@@ -32,6 +32,7 @@ test("connected partial pages retain order and reject replaced membership", asyn
   const page = app.page;
   page.setDefaultTimeout(4000);
   await page.getByRole("link", { name: "Session Explorer" }).click();
+  await page.getByLabel("Provider").selectOption("codex");
   const rows = page.getByRole("list", { name: "Sessions" }).locator("strong");
   const next = page.getByRole("button", { name: "Next page" });
   const back = page.getByRole("button", { name: "Previous page" });
@@ -45,6 +46,28 @@ test("connected partial pages retain order and reject replaced membership", asyn
       await rows.allTextContents(),
       expected.slice(i * 25, i * 25 + 25),
     );
+    await page
+      .getByText(
+        "Indexed 53 · Readable 52 · Matches 52 · On this page " +
+          (i === 2 ? 2 : 25),
+        { exact: true },
+      )
+      .waitFor();
+    if (i === 1) {
+      const row = page.locator("main li button[aria-pressed]").first();
+      await row.press("ArrowRight");
+      const open = page
+        .getByRole("complementary")
+        .getByRole("button", { name: "Open session" });
+      await open.waitFor();
+      assert.ok(await open.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Back to sessions" }).waitFor();
+      await page.keyboard.press("Escape");
+      await open.waitFor();
+      assert.ok(await open.evaluate((el) => el === document.activeElement));
+      assert.equal(await rows.first().textContent(), expected[25]);
+    }
     if (i === 0 && (await back.isEnabled())) throw Error("unexpected previous");
     if (i === 2) break;
     await next.press("Enter");
@@ -55,5 +78,8 @@ test("connected partial pages retain order and reject replaced membership", asyn
   write(ids[26]);
   rmSync(file(ids[0]));
   await next.press("Enter");
-  await page.getByRole("button", { name: /restart/i }).waitFor();
+  await page.getByRole("button", { name: /restart/i }).press("Enter");
+  await rows.first().filter({ hasText: ids[1] }).waitFor();
+  assert.equal(await page.getByLabel("Provider").inputValue(), "codex");
+  assert.equal(await back.isEnabled(), false);
 });

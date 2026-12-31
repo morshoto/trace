@@ -343,6 +343,14 @@ export const ja = {
     `${total ? "合計 " : ""}${number(n)} 件`,
   coverage: (observed: number, count: number) =>
     `${number(count)} 件中 ${number(observed)} 件`,
+  resultCounts: (
+    indexed: string,
+    available: string,
+    matched: string,
+    page: string,
+  ) =>
+    `登録済み ${indexed} 件 · 読み取り可能 ${available} 件 · 一致 ${matched} 件 · このページに ${page} 件`,
+  incompleteRecords: "一部の記録が不完全です。",
   pageCount: (n: number) => `このページに ${number(n)} 件`,
 
   language: "言語",

@@ -339,6 +339,14 @@ export const en = {
   eventLabel: (n: number, total = false) =>
     `${n} ${total ? "total " : ""}${n === 1 ? "event" : "events"}`,
   coverage: (observed: number, count: number) => `${observed} of ${count}`,
+  resultCounts: (
+    indexed: string,
+    available: string,
+    matched: string,
+    page: string,
+  ) =>
+    `Indexed ${indexed} · Readable ${available} · Matches ${matched} · On this page ${page}`,
+  incompleteRecords: "Some records are incomplete.",
   pageCount: (n: number) =>
     `${n} ${n === 1 ? "session" : "sessions"} on this page`,
 

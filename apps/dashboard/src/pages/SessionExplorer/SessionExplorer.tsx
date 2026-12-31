@@ -263,9 +263,21 @@ export function SessionExplorer({
         </p>
       ) : (
         <>
+          {result.coverage && (
+            <output className={styles.counts}>
+              {m.resultCounts(
+                number(result.coverage.indexed),
+                number(result.coverage.available),
+                number(result.coverage.matched),
+                number(result.items.length),
+              )}
+            </output>
+          )}
           {result.partial && (
             <p className={styles.partial} role="alert">
-              {m.partial}{" "}
+              {result.coverage && !result.coverage.unavailable
+                ? m.incompleteRecords
+                : m.partial}{" "}
               <button type="button" onClick={() => filter(filters)}>
                 {m.refresh}
               </button>
@@ -281,7 +293,9 @@ export function SessionExplorer({
           )}
           {!!result.items.length && (
             <>
-              <output>{pageCount(result.items.length)}</output>
+              {!result.coverage && (
+                <output>{pageCount(result.items.length)}</output>
+              )}
               <div className={facets ? styles.results : undefined}>
                 <ul aria-label={m.sessions}>
                   {result.items.map((row, i) => (
