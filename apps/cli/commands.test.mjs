@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -11,8 +11,8 @@ for (const [args, status, pattern] of [
   [[], 0, /trace-mentor.*sync.*sessions/s],
   [["--help"], 0, /Usage/],
   [["help"], 0, /Usage/],
-  [["version"], 0, /^trace-mentor 0\.0\.11\n$/],
-  [["--version"], 0, /0\.0\.11/],
+  [["version"], 0, /^trace-mentor 0\.1\.0\n$/],
+  [["--version"], 0, /0\.1\.0/],
   [["unknown"], 2, /Usage/],
   [["--help", "--private"], 2, /Usage/],
   [["sync", "--private"], 2, /Usage/],
