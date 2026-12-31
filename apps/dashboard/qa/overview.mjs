@@ -112,6 +112,16 @@ test("recent session opens its exact revision and resync invalidates totals", as
   await page.getByRole("list", { name: "Event timeline" }).waitFor();
   await page.getByRole("button", { name: "Back to sessions" }).click();
   await recent.waitFor();
+  await recent.click();
+  await page.getByRole("list", { name: "Event timeline" }).waitFor();
+  await page
+    .getByRole("navigation")
+    .first()
+    .getByRole("link", { name: "Session Explorer" })
+    .press("Enter");
+  await page.getByRole("list", { name: "Sessions" }).waitFor();
+  await page.goBack();
+  await recent.waitFor();
   rmSync(join(root, "codex-normal.jsonl"));
   run("sync");
   assert.deepEqual(await page.evaluate(() => window.traceLocal.stats({})), {
