@@ -12,6 +12,7 @@ export type ProjectionRow = {
   raw: Record<string, unknown> | null;
   supported: boolean;
   child: boolean;
+  usageTarget?: string;
 };
 export type ProjectionInput = {
   session: Session;
@@ -36,6 +37,20 @@ export function project(
     log.events = logEvents(input, log.events);
   log.executions = executions(input);
   log.usage = usage(input);
+  if (log.usage?.samples.some((sample) => sample.target)) {
+    const visible = new Set(
+      log.events
+        .filter(
+          (e) =>
+            e.role === "assistant" &&
+            e.confidence === "observed" &&
+            e.agent === null,
+        )
+        .map((e) => e.event),
+    );
+    for (const sample of log.usage.samples)
+      if (sample.target && !visible.has(sample.target)) delete sample.target;
+  }
   const { directory, title } = facets(input);
   log.directory = directory;
   return {

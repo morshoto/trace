@@ -117,7 +117,7 @@ export function usage(input: ProjectionInput): LogUsage | null {
     measured: boolean | undefined;
   let activeTurn: string | undefined;
   let partial = false;
-  for (const { raw: row, line, supported, child } of input.rows) {
+  for (const { raw: row, line, supported, child, usageTarget } of input.rows) {
     if (!row || !supported || child) continue;
     const payload = claude ? row.message : row.payload;
     const body = object(payload) ? payload : undefined;
@@ -205,7 +205,12 @@ export function usage(input: ProjectionInput): LogUsage | null {
       else totals[k] = (totals[k] ?? 0) + v;
     }
     if (delta.output !== undefined)
-      samples.push({ event, time, output: delta.output });
+      samples.push({
+        event,
+        ...(usageTarget ? { target: usageTarget } : {}),
+        time,
+        output: delta.output,
+      });
   }
   if (!models.length && !Object.keys(totals).length) return null;
   if (measured === false) partial = true;
