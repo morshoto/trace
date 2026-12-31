@@ -340,7 +340,7 @@ function Frame({
   const pickerId = useId();
   const picker = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [detail, setDetail] = useState(false);
+  const [detail, setDetail] = useState<{ close: () => void }>();
   const title =
     detail && !reviewing && (owner === "overview" || owner === "explorer")
       ? m.detailHeading
@@ -379,7 +379,21 @@ function Frame({
               : (["overview", "session"] as const)
             ).map((id) => (
               <a
-                onClick={reviewing ? exitReview : undefined}
+                onClick={(event) => {
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  if (reviewing) exitReview?.();
+                  if (id === "explorer" && owner === id && detail) {
+                    // Same-fragment links do not dispatch hashchange.
+                    event.preventDefault();
+                    detail.close();
+                  }
+                }}
                 key={id}
                 href={`#${id}`}
                 aria-current={current === id ? "page" : undefined}

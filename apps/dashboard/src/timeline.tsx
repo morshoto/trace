@@ -58,7 +58,7 @@ export function matches(key: Key, value: Replay) {
 
 type OpenReview = (key: Key) => void;
 export const DetailContext = createContext<
-  ((active: boolean) => void) | undefined
+  ((active: { close: () => void } | undefined) => void) | undefined
 >(undefined);
 export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 type DetailProps = {
@@ -90,9 +90,9 @@ function ScopedDetail({
   const { m } = useLocale();
   const setDetail = useContext(DetailContext);
   useLayoutEffect(() => {
-    setDetail?.(true);
-    return () => setDetail?.(false);
-  }, [setDetail]);
+    setDetail?.({ close });
+    return () => setDetail?.(undefined);
+  }, [setDetail, close]);
   const visit = useContext(EvidenceContext);
   const studio = useContext(ExportContext);
   const skills = useContext(SkillContext);

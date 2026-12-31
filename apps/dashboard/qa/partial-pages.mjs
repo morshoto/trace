@@ -66,7 +66,31 @@ test("connected partial pages retain order and reject replaced membership", asyn
       await page.keyboard.press("Escape");
       await open.waitFor();
       assert.ok(await open.evaluate((el) => el === document.activeElement));
-      assert.equal(await rows.first().textContent(), expected[25]);
+      const explorer = page.getByRole("link", { name: "Session Explorer" });
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 720 });
+        await row.focus();
+        const top = await page.evaluate(() => scrollY);
+        await row.press("Enter");
+        await page.getByRole("button", { name: "Back to sessions" }).waitFor();
+        assert.equal(new URL(page.url()).hash, "#explorer");
+        if (width === 1280) await explorer.click();
+        else await explorer.press("Enter");
+        await row.waitFor();
+        assert.ok(await row.evaluate((el) => el === document.activeElement));
+        assert.equal(await page.evaluate(() => scrollY), top);
+        assert.equal(await page.getByLabel("Provider").inputValue(), "codex");
+        assert.equal(await rows.first().textContent(), expected[25]);
+      }
+      await page.getByRole("link", { name: "Overview" }).first().click();
+      await page.goBack();
+      await rows.first().filter({ hasText: expected[25] }).waitFor();
+      await page.goForward();
+      await page
+        .getByRole("heading", { name: "Overview", exact: true })
+        .waitFor();
+      await page.goBack();
+      await rows.first().filter({ hasText: expected[25] }).waitFor();
     }
     if (i === 0 && (await back.isEnabled())) throw Error("unexpected previous");
     if (i === 2) break;
