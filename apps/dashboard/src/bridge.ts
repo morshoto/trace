@@ -129,7 +129,13 @@ const request = z.discriminatedUnion("op", [
   }),
   z.strictObject({
     op: z.literal("stats"),
-    filters: query.pick({ facets: true, provider: true, from: true, to: true }),
+    filters: query.pick({
+      facets: true,
+      directory: true,
+      provider: true,
+      from: true,
+      to: true,
+    }),
   }),
   z.strictObject({ op: z.literal("review"), key }),
   z.strictObject({

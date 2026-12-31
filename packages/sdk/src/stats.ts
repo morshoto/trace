@@ -10,12 +10,22 @@ import type { Provider, Usage } from "./ports.js";
 
 export type StatsFilters = {
   facets?: boolean;
+  directory?: string;
   provider?: Provider;
   from?: string;
   to?: string;
 };
 type Day = { date: string; events: number; tokens: number | null };
+export type IndexCoverage = {
+  version: 1;
+  indexed: number;
+  available: number;
+  unavailable: number;
+  partial: number;
+  matched: number;
+};
 export type SessionStats = {
+  coverage?: IndexCoverage;
   sessions: number;
   events: number;
   unknownDates: number;
@@ -33,7 +43,7 @@ export function validStatsFilters(filters: unknown): filters is StatsFilters {
     typeof filters === "object" &&
     !Array.isArray(filters) &&
     Object.keys(filters).every((k) =>
-      ["provider", "from", "to", "facets"].includes(k),
+      ["provider", "from", "to", "facets", "directory"].includes(k),
     ) &&
     validQuery({ ...filters, limit: 1 })
   );
@@ -81,7 +91,11 @@ export function sessionStats(
   const { provider, from, to } = filters;
   const days = new Map<string, Day>();
   const recent: PreviewRow[] = [];
-  const items = [...latest(inputs)];
+  const items = [...latest(inputs)].filter(
+    (item) =>
+      !filters.directory ||
+      (item.log?.directory?.key ?? "unknown") === filters.directory,
+  );
   const dirs = directoryLabels(items);
   let tokens: number | null = null,
     events = 0,
