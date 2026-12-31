@@ -50,10 +50,19 @@ export function Overview({
 }
 
 function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
-  const { m, date, eventLabel } = useLocale();
-  const [result, setResult] = useState<SessionStats | "loading" | "failed">(
-    "loading",
-  );
+  const { m, date, eventLabel, number } = useLocale();
+  const [result, setResult] = useState<
+    SessionStats | "loading" | "failed" | "stale"
+  >("loading");
+  const [refresh, retry] = useState(0);
+  const [choices, setChoices] = useState<{ key: string; label: string }[]>([]);
+  const [source, setSource] = useState({ stats, filters });
+  if (source.stats !== stats || source.filters !== filters) {
+    setSource({ stats, filters });
+    setResult("loading");
+    if (source.stats !== stats || source.filters.provider !== filters.provider)
+      setChoices([]);
+  }
   const [selected, select] = useState<Key>();
   const close = useCallback(() => select(undefined), []);
   const restore = useRef<{ index: number; top: number } | undefined>(undefined);
@@ -84,6 +93,8 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           (scope.fromDate !== (filters.from ?? null) ||
             scope.toDate !== (filters.to ?? null) ||
             scope.timezone !== "UTC" ||
+            (filters.directory &&
+              scope.directories.some((d) => d.key !== filters.directory)) ||
             scope.hours.some((h) => !keys.has(h.directory)) ||
             (filters.provider &&
               scope.directories.some((d) =>
@@ -91,7 +102,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
               )))
         )
           return setResult("failed");
-        setResult(r.ok ? r.value : "failed");
+        if (scope && (!filters.directory || scope.directories.length))
+          setChoices((previous) =>
+            filters.directory &&
+            previous.some((d) => d.key === filters.directory)
+              ? previous
+              : scope.directories.map(({ key, label }) => ({ key, label })),
+          );
+        setResult(r.ok ? r.value : r.error === "stale" ? "stale" : "failed");
       })
       .catch(() => {
         if (current) setResult("failed");
@@ -99,11 +117,13 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
     return () => {
       current = false;
     };
-  }, [stats, filters, invalid]);
+  }, [stats, filters, invalid, refresh]);
   function apply(next: StatsFilters) {
     setResult("loading");
     change(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   }
+  const coverage = typeof result === "string" ? undefined : result.coverage;
+  const unavailable = coverage && coverage.indexed > 0 && !coverage.available;
   if (selected)
     return (
       <div className={styles.recentDetail}>
@@ -135,6 +155,24 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           </select>
         </label>
         <label>
+          {m.directory}
+          <select
+            value={filters.directory ?? ""}
+            onChange={(e) => apply({ ...filters, directory: e.target.value })}
+          >
+            <option value="">{m.allDirectories}</option>
+            {filters.directory &&
+              !choices.some((d) => d.key === filters.directory) && (
+                <option value={filters.directory}>{m.unknown}</option>
+              )}
+            {choices.map((d) => (
+              <option key={d.key} value={d.key}>
+                {d.key === "unknown" ? m.unknown : d.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           {m.from}
           <input
             type="date"
@@ -150,17 +188,40 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
             onChange={(e) => apply({ ...filters, to: e.target.value })}
           />
         </label>
+        <button
+          type="button"
+          disabled={invalid || result === "loading"}
+          onClick={() => {
+            setResult("loading");
+            retry((n) => n + 1);
+          }}
+        >
+          {m.refresh}
+        </button>
         <button type="button" onClick={() => apply({})}>
           {m.clear}
         </button>
       </div>
+      {coverage && (coverage.unavailable > 0 || coverage.partial > 0) && (
+        <p role="alert" className={styles.warning}>
+          {m.indexCoverage(
+            number(coverage.available),
+            number(coverage.indexed),
+            number(coverage.unavailable),
+            number(coverage.partial),
+          )}
+          {unavailable && " " + m.repairIndex}
+        </p>
+      )}
       {invalid ? (
         <p role="alert">{m.invalidRange}</p>
       ) : result === "loading" ? (
         <output>{m.loadingActivity}</output>
+      ) : result === "stale" ? (
+        <p role="alert">{m.staleIndex}</p>
       ) : result === "failed" ? (
         <p role="alert">{m.unavailable}</p>
-      ) : (
+      ) : unavailable ? null : (
         <>
           <ActivityChart
             label={m.daily}
@@ -264,6 +325,7 @@ function DirectoryActivity({
   open: (facet: { hour: number } | { directory: string }) => void;
 }) {
   const { m, date, number } = useLocale();
+  const [hint, setHint] = useState("");
   const dirs = data.directories.map((d, i) => ({
     ...d,
     name: d.key === "unknown" ? m.unknown : d.label,
@@ -347,6 +409,14 @@ function DirectoryActivity({
                             ", " +
                             summary
                           }
+                          onFocus={() =>
+                            setHint(period(hour) + " · " + summary)
+                          }
+                          onBlur={() => setHint("")}
+                          onMouseEnter={() =>
+                            setHint(period(hour) + " · " + summary)
+                          }
+                          onMouseLeave={() => setHint("")}
                           title={summary}
                         >
                           <span>{period(hour).slice(0, 5)}</span>
@@ -366,6 +436,7 @@ function DirectoryActivity({
                       );
                     })}
                   </div>
+                  <div className={styles.hint}>{hint}</div>
                   <details>
                     <summary>{m.breakdown}</summary>
                     {groups.map(({ hour, parts }) => (

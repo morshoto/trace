@@ -225,3 +225,15 @@
     margin: 0;
   }
 }
+
+.warning {
+  border-inline-start: 3px solid var(--accent);
+  padding: .5rem .75rem;
+  background: var(--surface);
+}
+.hint {
+  min-height: 1.5em;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  color: var(--muted);
+}

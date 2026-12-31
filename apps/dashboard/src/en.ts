@@ -439,6 +439,17 @@ export const en = {
   recent: "Recent sessions",
   viewMatches: "View matching sessions",
   noMatches: "No matching sessions.",
+  staleIndex:
+    "Activity unavailable. The index changed. Reopen this workspace to load the latest snapshot.",
+  repairIndex:
+    "No indexed sources are readable. Repair the sources, sync, then refresh. Reopen if the index changed.",
+  indexCoverage: (
+    available: string,
+    indexed: string,
+    unavailable: string,
+    partial: string,
+  ) =>
+    `Readable: ${available} of ${indexed} · Unavailable: ${unavailable} · Partial: ${partial}`,
   noIndex: "No indexed sessions.",
   search: "Search sessions",
   anyEvent: "Dates match any event in the session.",
