@@ -310,9 +310,8 @@ export function createSessionBrowser(
       return { ok: false, error: "failed" };
     }
   }
-  // Retain at most one query digest and one boolean per pinned source, never text.
-  let lastQuery = "";
-  let cachedHits = new Map<string, boolean>();
+  // Bound alternating searches by digest. Never retain text or decoded logs.
+  const queries = new Map<string, Map<string, boolean>>();
   const search: SessionSearch = async (input) => {
     const q = { ...input };
     if (!validQuery(q)) return { ok: false, error: "invalid" };
@@ -334,30 +333,42 @@ export function createSessionBrowser(
       const need = !!(keyword || dateMode || rich);
       const inputs = rich ? scoped : need ? candidates : [];
       const query = digest(keyword);
-      if (keyword && lastQuery !== query) {
-        lastQuery = query;
-        cachedHits = new Map();
+      const hits = queries.get(query) ?? new Map<string, boolean>();
+      if (keyword) {
+        queries.delete(query);
+        queries.set(query, hits);
+        for (const oldest of queries.keys()) {
+          if (queries.size <= 4) break;
+          queries.delete(oldest);
+        }
       }
-      const hits = cachedHits;
+      function decided(file: Checkpoint) {
+        if (!keyword || hits.has(file.fingerprint)) return true;
+        if (
+          q.directory &&
+          (file.summary.directory?.key ?? "unknown") !== q.directory
+        )
+          return true;
+        const idMatch = fold(file.row.id).includes(keyword);
+        if (!idMatch && possible(file.summary, keyword)) return false;
+        hits.set(file.fingerprint, idMatch);
+        return true;
+      }
       const found = await projections(
         root,
         files,
         inputs,
         (file, bytes) => {
-          if (keyword && !hits.has(file.fingerprint)) {
+          if (!decided(file)) {
             hits.set(
               file.fingerprint,
-              fold(file.row.id).includes(keyword) ||
-                (possible(file.summary, keyword) &&
-                  permitted(decode(file, bytes), (s) =>
-                    fold(s).includes(keyword),
-                  )),
+              permitted(decode(file, bytes), (s) => fold(s).includes(keyword)),
             );
           }
           return file;
         },
         monitor,
-        (file) => !keyword || hits.has(file.fingerprint),
+        decided,
       );
       const within = (date: string) =>
         (!from || date >= from) && (!to || date <= to);
