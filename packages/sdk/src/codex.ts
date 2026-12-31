@@ -1,7 +1,7 @@
-import { standaloneGoal } from "./codex-log.js";
 import { z } from "zod";
-import { project, type ProjectionRow } from "./projection.js";
-import type { Reader, Session, ReplayEvent, ReplayDetail } from "./ports.js";
+import { standaloneGoal } from "./codex-log.js";
+import type { Reader, ReplayDetail, ReplayEvent, Session } from "./ports.js";
+import { type ProjectionRow, project } from "./projection.js";
 import { finish, record, timestamp } from "./replay.js";
 
 function identifier(value: unknown): value is string {
@@ -163,6 +163,69 @@ function semanticCounts(
   return counts;
 }
 
+// Keep classification private to the exact parsed session. Never trust a
+// flag from a serialized replay or turn an omitted row into scoring evidence.
+const metadata = new WeakMap<Session, Set<string>>();
+export function metadataAnchors(session: Session) {
+  return metadata.get(session) as ReadonlySet<string> | undefined;
+}
+function telemetry(row: ReturnType<typeof record>) {
+  const b = row?.payload;
+  if (!b || typeof b !== "object" || Array.isArray(b)) return false;
+  if (row.type === "world_state")
+    return typeof b.full === "boolean" && b.state != null;
+  if (row.type === "turn_context")
+    return identifier(b.turn_id) && typeof b.model === "string";
+  if (row.type === "token_usage_record")
+    return identifier(b.turn_id) && !!b.usage && typeof b.usage === "object";
+  if (row.type === "event_msg") {
+    switch (b.type) {
+      case "thread_settings_applied":
+        return identifier(b.thread_id);
+      case "task_started":
+      case "task_complete":
+        return identifier(b.turn_id);
+      case "item_completed":
+        return identifier(b.turn_id) && typeof b.item?.type === "string";
+      case "token_count":
+        return (
+          !!b.info &&
+          typeof b.info === "object" &&
+          !!(b.info.total_token_usage || b.info.last_token_usage)
+        );
+    }
+  }
+  if (row.type !== "response_item") return false;
+  switch (b.type) {
+    case "reasoning":
+      return (
+        Array.isArray(b.summary) && typeof b.encrypted_content === "string"
+      );
+    case "configuration_update":
+      return b.reasoning != null;
+    case "additional_tools":
+      return b.role === "developer" && Array.isArray(b.tools);
+    case "message": {
+      if (!text(b.content)) return false;
+      if (b.role === "developer" || b.role === "system") return true;
+      const kinds =
+        b.internal_chat_message_metadata_passthrough?.content_item_kinds;
+      return (
+        b.role === "user" &&
+        Array.isArray(kinds) &&
+        kinds.length === b.content.length &&
+        kinds.every(
+          (kind: unknown) =>
+            kind === "agents_md.instructions" ||
+            kind === "environments.environment_context",
+        )
+      );
+    }
+    default:
+      return false;
+  }
+}
+
 export const codexReader: Reader = {
   provider: "codex",
   read(raw) {
@@ -180,6 +243,8 @@ export const codexReader: Reader = {
         revision: meta.revision ?? header.revision ?? 1,
         events: [],
       };
+      const anchors = new Set<string>();
+      metadata.set(session, anchors);
       const times: (number | null)[] = [];
       const accepted: ProjectionRow[] = [];
       const details: ReplayDetail[] = [];
@@ -207,6 +272,16 @@ export const codexReader: Reader = {
           }
           segments.add(bytes);
           if (i > 0) {
+            // Native child logs may embed the parent rollout. Do not
+            // attribute either side to the other or import a partial child.
+            if (
+              meta.cli_version === "0.169.1" &&
+              meta.source?.subagent &&
+              identifier(meta.forked_from_id) &&
+              meta.forked_from_id === body?.id &&
+              body.id !== session.id
+            )
+              return { ok: false, error: "partial" };
             const next = body?.revision ?? row.revision ?? session.revision + 1;
             if (
               body?.id !== session.id ||
@@ -285,6 +360,8 @@ export const codexReader: Reader = {
           source,
         };
         let event: ReplayEvent;
+        if (attributed && !child && !inherited(row) && telemetry(row))
+          anchors.add(base.id);
         const callId = body?.call_id;
         const call = ["function_call", "custom_tool_call"].includes(body?.type);
         const result = [
@@ -390,9 +467,15 @@ export const codexReader: Reader = {
         times.push(timestamp(row?.timestamp));
       }
       if (deriveRevision) session.revision = history.length + segment;
+      const replay = finish(session, times);
+      if (
+        replay.ok &&
+        session.events.every((e) => e.kind !== "gap" || anchors.has(e.id))
+      )
+        replay.warnings = [];
       return project(
         {
-          ...finish(session, times),
+          ...replay,
           ...(details.length ? { details } : {}),
         },
         accepted,

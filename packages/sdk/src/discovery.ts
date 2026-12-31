@@ -1,3 +1,4 @@
+import { constants as limits } from "node:buffer";
 import {
   closeSync,
   constants,
@@ -89,6 +90,10 @@ export function* sources(root: string, report: Report): Generator<Source> {
             realpathSync(path) !== path
           ) {
             report("unsafe", provider);
+            continue;
+          }
+          if (rollout && opened.size > limits.MAX_STRING_LENGTH) {
+            report("partial", provider);
             continue;
           }
           bytes = readFileSync(fd);

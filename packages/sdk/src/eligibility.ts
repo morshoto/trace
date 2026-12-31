@@ -1,5 +1,6 @@
 import { capability } from "../../../contracts/v2/eligibility.mjs";
 import { createSessionBrowser, type Inspection } from "./browser.js";
+import { metadataAnchors } from "./codex.js";
 import { correctionStore } from "./corrections.js";
 import { localIndex } from "./local.js";
 import type { Key } from "./ports.js";
@@ -23,7 +24,9 @@ function refusal({ session, log, unresolvedBranch }: Inspection) {
   if (providerVersion !== (provider === "codex" ? "0.169.1" : "2.1.231"))
     return "version";
   if (unresolvedBranch || events.some((e) => e.source.agent)) return "child";
-  if (events.some((e) => e.kind === "gap")) return "gap";
+  const metadata = metadataAnchors(session);
+  if (events.some((e) => e.kind === "gap" && !metadata?.has(e.id)))
+    return "gap";
   if (events.some((e) => e.kind === "message" && e.speaker === "unknown"))
     return "ambiguous";
   // A paired tool acknowledgement is deliberately hidden in v3.
@@ -31,7 +34,12 @@ function refusal({ session, log, unresolvedBranch }: Inspection) {
   const paired = new Set(
     events.filter((e) => e.kind === "tool" && e.parent).map((e) => e.id),
   );
-  if (log?.events.some((e) => e.kind === "gap" && !paired.has(e.event)))
+  if (
+    log?.events.some(
+      (e) =>
+        e.kind === "gap" && !paired.has(e.event) && !metadata?.has(e.event),
+    )
+  )
     return "gap";
   // Multiple roots and siblings have no selected branch. Blocks within an
   // envelope share its parent and are already ordered by the reader.
