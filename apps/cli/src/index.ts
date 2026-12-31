@@ -18,7 +18,7 @@ import { printRows, query } from "./query.js";
 export { project } from "@trace-internal/sdk";
 
 const usage =
-  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | growth | profile | evaluate | history | briefing | export | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --eligibility | --evaluator local-rubric-v1|codex [--profile FILE] [--preview | --confirm] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--no-open] [--port PORT] [--headless] [--profile FILE]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]\n  " +
+  "Usage: trace-mentor help | version | sync | sessions | inspect | analyze | decisions | stats | growth | profile | evaluate | history | briefing | export | dashboard\n  evaluate, history: --root DIR --cache DIR --provider codex|claude --id ID --revision N [--json]\n  evaluate: --eligibility | --evaluator local-rubric-v1 [--profile FILE] [--preview] [--force]\n  profile: [--profile FILE] [--json]\n  dashboard: --root DIR --cache DIR [--no-open] [--port PORT] [--headless] [--profile FILE]\n  sync, sessions, inspect, analyze, decisions, stats: --root DIR --cache DIR [--json]\n  sessions: [--provider codex|claude] [--keyword TEXT] [--facets] [--directory KEY] [--hour UTC_HOUR] [--from DATE] [--to DATE] [--limit N] [--cursor TOKEN]\n  inspect, analyze, decisions: --provider codex|claude --id ID --revision N\n  stats: [--facets] [--provider codex|claude] [--from DATE] [--to DATE]\n  " +
   growthUsage;
 
 function sync(cache: string, root: string, json: boolean) {
@@ -50,7 +50,7 @@ export async function main(args: string[]): Promise<number> {
       return 0;
     }
     if (["version", "--version", "-v"].includes(command)) {
-      console.log("trace-mentor 0.0.11");
+      console.log("trace-mentor 0.1.0");
       return 0;
     }
   }

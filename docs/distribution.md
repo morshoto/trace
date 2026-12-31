@@ -54,3 +54,21 @@ license for dual-licensed components.
 Before packaging, inspect the actual tarball, platform dependencies and bundled
 code for additional notices. Repeat the inventory and review any changes.
 Run `sh tests/distribution.sh` to check foundation metadata.
+
+## Local-only 0.1.0 trial
+
+On 2026-12-31 the public registry returned HTTP 404 for `trace-mentor`
+and the test shell had no executable by that name. Recheck both before
+publication. This observation reserves no name and establishes no rights.
+
+Keep workspace manifests private. After a frozen install and `pnpm build`,
+run `node scripts/package.mjs "$EMPTY_PRIVATE_DIRECTORY"` to stage a
+publishable archive outside the checkout. The build substitutes a
+local-only SDK adapter and checks the bundle's input graph. Run
+`node --test tests/package.test.mjs` and
+`node --test apps/dashboard/qa/browser-parity.mjs` to inspect a trial pack
+and verify offline installation, refusal of unsupported evaluators and the
+connected browser. The [shipped readme](package.md) covers prerequisites
+and rollback. Check the manifest, dependency notices and contents again
+at [freeze](https://github.com/morshoto/trace/issues/145) on integrated main.
+Trial bytes are ineligible for publication.

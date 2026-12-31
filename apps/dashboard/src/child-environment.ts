@@ -1,8 +1,11 @@
-// Only the evaluator worker needs the trusted launch configuration.
+// Exclude provider settings before looking up values, even for the worker.
 export function childEnvironment(source: NodeJS.ProcessEnv = process.env) {
   const env: Record<string, string> = {};
-  for (const [name, value] of Object.entries(source)) {
-    if (value !== undefined && !/^TRACE_CODEX_/i.test(name)) env[name] = value;
+  for (const name of Object.keys(source)) {
+    if (/^(TRACE_CODEX_|(?:OPENAI|CODEX|ANTHROPIC)_API_KEY$)/i.test(name))
+      continue;
+    const value = source[name];
+    if (value !== undefined) env[name] = value;
   }
   return env;
 }

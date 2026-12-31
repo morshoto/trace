@@ -92,9 +92,12 @@ test("the public local-only archive installs offline without workspace modules",
   for (const file of files) {
     if (/^package\/(apps|chunks)\/.*\.js$/.test(file))
       // Historical records still validate their literal destination URL.
-      assert.ok(!/TRACE_CODEX_API_KEY|TRACE_CODEX_MODEL|trace_scores/.test(
-        readFileSync(join(base, file.slice(8)), "utf8")
-      ), file);
+      assert.ok(
+        !/TRACE_CODEX_API_KEY|TRACE_CODEX_MODEL|trace_scores/.test(
+          readFileSync(join(base, file.slice(8)), "utf8"),
+        ),
+        file,
+      );
   }
   const root = join(dir, "input"),
     cache = join(dir, ".trace");
