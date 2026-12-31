@@ -43,7 +43,7 @@ dates appear in unfiltered totals and have no chart bar. Usage coverage
 counts sessions with any observation, so token totals may be partial.
 An empty index stays empty. After a resync, reopen the dashboard.
 
-After the workspace build, run `sh tests/browser-suite.sh overview 5`.
+After the workspace build, run `sh tests/browser-suite.sh overview 6`.
 The tests compare visible values to the built CLI, exercise both themes,
 open a day spanning a UTC boundary and reject stale or invalid requests.
 
