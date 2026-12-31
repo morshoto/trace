@@ -258,6 +258,95 @@ function telemetry(row: ReturnType<typeof record>) {
   }
 }
 
+// A native completion identifies both the turn and the message. Require
+// its exact transport copy and the immediately following turn measurement.
+// Count IDs before linking so a later duplicate also invalidates a match.
+function linkTurnUsage(
+  rows: ReturnType<typeof record>[],
+  accepted: ProjectionRow[],
+) {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const b = row?.payload;
+    const id =
+      row?.type === "event_msg" && b?.type === "item_completed"
+        ? b.item?.id
+        : row?.type === "response_item"
+          ? b?.id
+          : undefined;
+    if (identifier(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  let turn: string | undefined;
+  for (const [i, measurement] of accepted.entries()) {
+    const { raw, line, segment } = measurement;
+    const row = rows[line - 1],
+      body = row?.payload;
+    if (
+      raw?.type === "session_meta" ||
+      (row?.type === "event_msg" &&
+        ["task_started", "task_complete", "turn_aborted"].includes(body?.type))
+    )
+      turn = undefined;
+    if (row?.type === "turn_context")
+      turn = !measurement.child && telemetry(row) ? body.turn_id : undefined;
+    if (
+      !turn ||
+      row?.type !== "token_usage_record" ||
+      !measurement.supported ||
+      measurement.child ||
+      body?.turn_id !== turn ||
+      !telemetry(row)
+    )
+      continue;
+    const done = accepted[i - 2],
+      message = accepted[i - 1];
+    if (
+      !done ||
+      done.line !== line - 2 ||
+      message.line !== line - 1 ||
+      done.segment !== segment ||
+      message.segment !== segment ||
+      done.child ||
+      message.child
+    )
+      continue;
+    const completionRow = rows[line - 3],
+      transport = rows[line - 2];
+    const c = completionRow?.payload,
+      item = c?.item,
+      m = transport?.payload;
+    if (
+      completionRow?.type !== "event_msg" ||
+      c?.type !== "item_completed" ||
+      c.turn_id !== turn ||
+      item?.type !== "AgentMessage" ||
+      !identifier(item.id) ||
+      counts.get(item.id) !== 2 ||
+      transport?.type !== "response_item" ||
+      m?.type !== "message" ||
+      m.role !== "assistant" ||
+      m.id !== item.id ||
+      m.phase !== item.phase ||
+      (m.turn_id !== undefined && m.turn_id !== turn) ||
+      (transport.id !== undefined && transport.id !== m.id) ||
+      !Array.isArray(item.content) ||
+      !Array.isArray(m.content) ||
+      !item.content.length ||
+      item.content.length !== m.content.length ||
+      !item.content.every(
+        (part: Record<string, unknown>, j: number) =>
+          part?.type === "Text" &&
+          typeof part.text === "string" &&
+          part.text.trim() &&
+          m.content[j]?.type === "output_text" &&
+          m.content[j].text === part.text,
+      )
+    )
+      continue;
+    measurement.usageTarget = "line" + message.line;
+  }
+}
+
 export const codexReader: Reader = {
   provider: "codex",
   read(raw) {
@@ -513,6 +602,7 @@ export const codexReader: Reader = {
         times.push(timestamp(row?.timestamp));
       }
       if (deriveRevision) session.revision = history.length + segment;
+      if (session.providerVersion === "0.169.1") linkTurnUsage(rows, accepted);
       const replay = finish(session, times);
       if (
         replay.ok &&
