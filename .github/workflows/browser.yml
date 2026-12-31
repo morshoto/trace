@@ -49,7 +49,7 @@ jobs:
           path: ${{ runner.temp }}/shell-diffs/shell-*.png
           retention-days: 1
       - run: sh tests/browser-suite.sh integration 6
-      - run: sh tests/browser-suite.sh explorer 4
+      - run: sh tests/browser-suite.sh explorer 5
       - run: sh tests/browser-suite.sh timeline 4
       - run: sh tests/browser-suite.sh png 3
       - run: sh tests/browser-suite.sh studio 3

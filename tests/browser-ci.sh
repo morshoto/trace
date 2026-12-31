@@ -9,7 +9,7 @@ for requirement in 'sh tests/browser-suite.sh png 3' 'sh tests/browser-suite.sh 
   'sh tests/browser-suite.sh meeting 4' \
   'sh tests/browser-suite.sh share-html 2' \
   'playwright install --with-deps chromium' 'sh tests/browser-suite.sh smoke 4' \
-  'sh tests/browser-suite.sh integration 6' 'sh tests/browser-suite.sh explorer 4' 'sh tests/browser-suite.sh timeline 4' 'sh tests/browser-suite.sh goals 1' 'if: failure()' 'shell-*.png'; do
+  'sh tests/browser-suite.sh integration 6' 'sh tests/browser-suite.sh explorer 5' 'sh tests/browser-suite.sh timeline 4' 'sh tests/browser-suite.sh goals 1' 'if: failure()' 'shell-*.png'; do
   grep -Fq "$requirement" "$workflow" || { echo "Missing $requirement"; exit 1; }
 done
 if grep -E 'secrets\.|continue-on-error|: write|TRACE_CANDIDATES|\|\| true' "$workflow"; then exit 1; fi
