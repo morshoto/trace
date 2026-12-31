@@ -4,6 +4,7 @@ import { browse, inspectProject, project } from "./facet-example.js";
 // Mirror the scoped project fixture. Other states exercise missing data and model changes.
 export function summaryExample(
   mode: "project" | "mixed" | "missing" | "long" = "project",
+  commands?: string[],
 ): LocalClient {
   return {
     search: browse,
@@ -53,6 +54,13 @@ export function summaryExample(
           durationMs: mixed ? 120 + i : null,
           skills: mixed && i ? [{ name: null, pattern: true }] : [],
         }));
+        if (commands) {
+          log.executions = commands.length ? log.executions : [];
+          if (commands.length) {
+            log.executions[0].names = commands;
+            log.executions[1].names = [commands[0]];
+          }
+        }
         log.usage = {
           coverage: mixed ? "complete" : "partial",
           input: mixed ? 70 : null,
@@ -83,14 +91,20 @@ export function summaryExample(
           ...result.value,
           ok: true,
           warnings: ["partial"],
-          commandCounts:
-            log.executions?.map((e) => ({
-              name: e.names[0],
-              count:
-                log.executions?.filter((row) => row.names.includes(e.names[0]))
-                  .length ?? 0,
-              heuristic: 0,
-            })) ?? null,
+          commandCounts: commands
+            ? commands.map((name, i) => ({
+                name,
+                count: i === 0 ? 2 : 1,
+                heuristic: 0,
+              }))
+            : (log.executions?.map((e) => ({
+                name: e.names[0],
+                count:
+                  log.executions?.filter((row) =>
+                    row.names.includes(e.names[0]),
+                  ).length ?? 0,
+                heuristic: 0,
+              })) ?? null),
         },
       };
     },

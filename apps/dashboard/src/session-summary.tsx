@@ -11,6 +11,7 @@ import type { ReplayV3, commandCounts } from "@trace-internal/sdk";
 import { useLocale } from "./locale.js";
 import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 
+const rankLimit = 5;
 type Panel = "models" | "usage" | "history";
 type Props = {
   log: ReplayV3;
@@ -30,6 +31,8 @@ export function SessionSummary({
   const { key, directory, executions, usage } = log;
   const model = usage?.models.at(-1)?.model ?? m.unknown;
   const [panel, setPanel] = useState<Panel>();
+  const [expanded, setExpanded] = useState(false);
+  const ranksId = useId();
   const [filter, choose] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -143,25 +146,40 @@ export function SessionSummary({
           </header>
           {counts?.length ? (
             <>
-              <div className={styles.ranks}>
-                {counts.slice(0, 4).map((c) => (
+              <div className={styles.ranks} id={ranksId}>
+                {(expanded ? counts : counts.slice(0, rankLimit)).map((c) => (
                   <button
                     type="button"
                     key={c.name}
                     onClick={(e) => open(e, "history", c.name)}
                   >
-                    <span>{c.name}</span> <b>{number(c.count)}</b>
+                    <span>
+                      {c.name}{" "}
+                      {c.heuristic > 0 && <small>{m.summaryEstimate}</small>}
+                    </span>{" "}
+                    <b>{number(c.count)}</b>
                     <meter
                       aria-hidden="true"
                       min="0"
                       max={counts[0].count}
                       value={c.count}
                     />
-                    {c.heuristic > 0 && <small>{m.summaryEstimate}</small>}
                   </button>
                 ))}
               </div>
-              <small>{m.commandOverlap}</small>
+              <div className={styles.rankFooter}>
+                <small>{m.commandOverlap}</small>
+                {counts.length > rankLimit && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={ranksId}
+                    onClick={() => setExpanded((value) => !value)}
+                  >
+                    {expanded ? m.commandsLess : m.commandsAll}
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <p>

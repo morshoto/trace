@@ -294,8 +294,11 @@ export const MissingPreview: Story = {
 
 import { summaryExample } from "../../../qa/summary-example.js";
 
-function summary(mode: Parameters<typeof summaryExample>[0]): Story {
-  const client = summaryExample(mode);
+function summary(
+  mode: Parameters<typeof summaryExample>[0],
+  commands?: string[],
+): Story {
+  const client = summaryExample(mode, commands);
   return {
     parameters: { local: true },
     render: () => <SessionExplorer facets {...client} />,
@@ -348,6 +351,18 @@ export const TokenIntervals: Story = {
     await expect(canvas.getByRole("tooltip")).toHaveTextContent(/11/);
   },
 };
+export const ManyCommands = summary(
+  "mixed",
+  "git rg cat cd cp curl deno echo find grep head jq ls node sed".split(" "),
+);
+export const LongCommands = summary("mixed", [
+  "git",
+  "rg",
+  "synthetic-command-".repeat(5),
+  "cd",
+  "cp",
+  "curl",
+]);
 export const LongModel = summary("long");
 export const MissingSummary = summary("missing");
 

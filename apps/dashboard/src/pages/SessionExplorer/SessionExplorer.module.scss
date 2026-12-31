@@ -259,6 +259,14 @@
  .bins span {width:100%;background:currentColor;border-radius:3px 3px 0 0;}
  .bins button:is(:hover,:focus-visible,[aria-pressed=true]) {color:var(--accent);outline:2px solid currentColor;outline-offset:1px;}
  .intervalHint {position:absolute;z-index:2;inset-inline:0;top:100%;background:var(--surface);color:var(--ink);padding:.5rem;border:var(--border);border-radius:.5rem;font-size:.8rem;pointer-events:none;}
+ .rankFooter {
+   display:flex;
+   align-items:center;
+   justify-content:space-between;
+   flex-wrap:wrap;
+   gap:.25rem;
+   button {min-height:1.5rem;padding:0 .25rem;border:0;background:transparent;}
+ }
  .ranks {
    display:grid;
    grid-template-columns:fit-content(42%) minmax(2rem,1fr) auto;
@@ -272,10 +280,9 @@
      background:transparent;
      border:0;
      text-align:left;
-     min-height:2rem;
+     min-height:1.5rem;
    }
    b {grid-column:3;grid-row:1;color:var(--ink);text-align:right;}
-   small{grid-column:1/-1;}
    meter {
      grid-column:2;
      grid-row:1;
@@ -311,7 +318,10 @@
  .summary .panels section{padding:.25rem .75rem .7rem;}
  .summary .crumb{gap:.4rem;}
  .summary .crumb button:last-child{max-width:100%;margin-left:0;}
- .summary .ranks{gap:.375rem;}
+ .summary .ranks{row-gap:.125rem;}
+ .summary .rankFooter{flex-wrap:nowrap;}
+ .summary .rankFooter button{flex-shrink:0;min-height:2rem;}
+ .summary .panels header{row-gap:0;}
 }
 @media (max-width: 32rem) {
   .results li {
