@@ -700,3 +700,60 @@ test("Detail owns the localized heading and counts shell runs once", async () =>
     localStorage.clear();
   }
 });
+
+test("token intervals reveal folded off-window events and dismiss without closing Detail", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup(),
+    close = vi.fn();
+  const client = exchange("long");
+  const detail: typeof client.detail = async (key) => {
+    const r = await client.detail(key);
+    if (r.ok && r.value.log)
+      r.value.log.usage = {
+        coverage: "partial",
+        input: null,
+        cachedInput: null,
+        output: 19,
+        total: null,
+        models: [],
+        samples: [
+          { event: "line3", time: null, output: 0 },
+          { event: "line508", time: 5, output: 19 },
+        ],
+        bins: [
+          { start: 0, end: 1, output: 0 },
+          { start: 1, end: 2, output: 19 },
+        ],
+      };
+    return r;
+  };
+  const app = render(
+    <SessionDetail sessionKey={harbor} detail={detail} close={close} />,
+  );
+  const first = await screen.findByRole("button", {
+    name: /Measurements 1 · Output tokens 0/,
+  });
+  await user.hover(first);
+  expect(screen.getByRole("tooltip").textContent).toContain("Partial coverage");
+  await user.unhover(first);
+  first.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 19");
+  expect(document.querySelector('[data-event="line508"]')).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
+  expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelectorAll("[data-event]").length).toBeLessThan(16);
+  app.rerender(
+    <SessionDetail
+      sessionKey={{ ...harbor, revision: 3 }}
+      detail={detail}
+      close={close}
+    />,
+  );
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Measurements 2/ })).toBeNull();
+});
