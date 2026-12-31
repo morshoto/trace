@@ -2,8 +2,6 @@ import { directoryLabels, permitted, preview } from "./facets.js";
 import { realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { Result } from "../../../contracts/v2/client.mjs";
-import { claudeReader } from "./claude.js";
-import { codexReader } from "./codex.js";
 import { sourceWatch, type Witness } from "./source-watch.js";
 import { sources } from "./discovery.js";
 import { pinCheckpoints, type Checkpoint } from "./local.js";
@@ -17,7 +15,7 @@ import {
   type IndexCoverage,
 } from "./stats.js";
 import { fold, possible, utcDay, type Projected } from "./summary.js";
-import { hash, hashPrefix, replayDigest } from "./sync.js";
+import { hash, hashPrefix, readSource, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 const identity = ({ provider, id, revision }: Key) =>
@@ -153,10 +151,7 @@ async function projections(
 
 function decode(file: Checkpoint, bytes: Buffer) {
   const { provider } = file.row;
-  const raw = new TextDecoder("utf-8", { fatal: true }).decode(
-    bytes.subarray(0, file.offset),
-  );
-  const item = (provider === "codex" ? codexReader : claudeReader).read(raw);
+  const item = readSource(provider, bytes.subarray(0, file.offset));
   if (
     !item.ok ||
     identity(item.session) !== identity(file.row) ||

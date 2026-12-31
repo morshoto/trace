@@ -229,3 +229,113 @@ test("an explicitly forked Codex child with embedded parent is isolated, not mer
   write();
   expect(() => syncSessions(cache, root, () => {})).toThrow("conflict");
 });
+
+test("large Codex replays decode by line across revisions and torn writes", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-large.jsonl");
+  const tool = (type: string, fields: object) =>
+    JSON.stringify({
+      type: "response_item",
+      payload: { type, call_id: "call", ...fields },
+    });
+  const lines = [
+    header(1).trim(),
+    line,
+    "invalid",
+    "\uFEFF" + line,
+    tool("function_call", { name: "echo", arguments: "{}" }),
+    tool("function_call_output", { output: "a".repeat(600000) + "🐦" }),
+    tool("custom_tool_call", { name: "echo", input: "input" }),
+    tool("custom_tool_call_output", { output: "b".repeat(600000) }),
+  ];
+  const raw = "\uFEFF" + lines.join("\r\n") + "\r\n";
+  const next = Buffer.from(
+    line +
+      "\n" +
+      JSON.stringify({
+        type: "session_meta",
+        payload: { id: "demo1", revision: 2, cli_version: "synthetic-1" },
+      }) +
+      "\n" +
+      line,
+  );
+  const split = next.indexOf("🐦") + 1;
+  writeFileSync(file, raw);
+  appendFileSync(file, next.subarray(0, split));
+  const decode = vi.spyOn(TextDecoder.prototype, "decode");
+  onTestFinished(() => {
+    decode.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  for (const complete of [false, true]) {
+    if (complete) appendFileSync(file, next.subarray(split));
+    syncSessions(cache, root, () => {});
+    const browser = createSessionBrowser(cache, root);
+    const key = {
+      provider: "codex" as const,
+      id: "demo1",
+      revision: complete ? 2 : 1,
+    };
+    const expected = codexReader.read(
+      raw.slice(1) + next.subarray(0, complete ? next.length : 0).toString(),
+    );
+    if (!expected.ok) throw Error(expected.error);
+    for (let i = 0; i < 2; i++) {
+      const result = await browser.inspect(key);
+      if (!result.ok) throw Error(result.error);
+      expect(result.value.log).toEqual(expected.log);
+      expect(result.value.session.events).toEqual(expected.session.events);
+      expect(result.value.warnings).toEqual(expected.warnings);
+    }
+    browser.close();
+  }
+  expect(
+    Math.max(...decode.mock.calls.map(([input]) => input?.byteLength ?? 0)),
+  ).toBeLessThan(610000);
+});
+
+test("large replay validates UTF-8 and compares complete repeated segments", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-segments.jsonl");
+  const segment = header(1) + line + " ".repeat(550000) + "\n";
+  const raw = segment + segment + header(1) + line.replace("🐦", "🐟") + "\n";
+  writeFileSync(file, raw);
+  const run = () => syncSessions(cache, root, () => {});
+  expect(run()).toEqual({ count: 1, warnings: 0 });
+  const browser = createSessionBrowser(cache, root);
+  const key = { provider: "codex" as const, id: "demo1", revision: 2 };
+  const replay = await browser.inspect(key);
+  expect(replay.ok && replay.value.session.events).toHaveLength(2);
+  appendFileSync(file, Buffer.from([0xff, 10]));
+  expect(run().warnings).toBe(1);
+  expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
+  browser.close();
+});
+
+test("trailing blank lines do not allocate one view per newline", async () => {
+  const { readSource } = await import("./sync.js");
+  const raw = header(1) + line;
+  const bytes = Buffer.from(raw + "\n\u3000\r\n".repeat(180000));
+  let views = 0;
+  function track(buffer: Buffer): Buffer {
+    const slice = buffer.subarray.bind(buffer);
+    buffer.subarray = (start, end) => {
+      if (++views >= 1000) throw Error("too many views");
+      return track(slice(start, end));
+    };
+    return buffer;
+  }
+  expect(readSource("codex", track(bytes))).toEqual(codexReader.read(raw));
+  expect(views).toBeLessThan(1000);
+});
