@@ -45,7 +45,12 @@ function scan<T>(
   const size =
     only && only.complete === only.fingerprint ? only.offset : undefined;
   if (wanted.size)
-    for (const { provider, bytes } of sources(root, () => {}, size)) {
+    for (const { provider, bytes } of sources(
+      root,
+      () => {},
+      size,
+      only?.position,
+    )) {
       const file = byHash.get(hash(provider, bytes));
       if (!file) continue;
       result.set(identity(file.row), project(file, bytes));

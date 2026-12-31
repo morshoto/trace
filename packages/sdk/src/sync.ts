@@ -48,6 +48,7 @@ function completeOffset(bytes: Buffer) {
 function checkpoint(
   provider: Provider,
   bytes: Buffer,
+  position: number[],
   previous: Map<string, Checkpoint>,
   prefixes: Map<string, Checkpoint>,
   warn: Report,
@@ -96,10 +97,11 @@ function checkpoint(
         digest: replayDigest(result),
         partial: result.warnings.includes("partial"),
         summary: summarize(result),
+        position,
       };
     }
   }
-  return file;
+  return { ...file, position };
 }
 
 export function syncSessions(cache: string, root: string, report: Report) {
@@ -116,8 +118,15 @@ export function syncSessions(cache: string, root: string, report: Report) {
     if (code === "unreadable" || code === "missing") failed = true;
     report(code, provider);
   };
-  for (const { provider, bytes } of sources(root, warn)) {
-    const file = checkpoint(provider, bytes, previous, prefixes, warn);
+  for (const { provider, bytes, position } of sources(root, warn)) {
+    const file = checkpoint(
+      provider,
+      bytes,
+      position,
+      previous,
+      prefixes,
+      warn,
+    );
     if (!file) continue;
     if (file.partial || file.offset < bytes.length) warn("partial", provider);
     const key = JSON.stringify([provider, file.row.id, file.row.revision]);

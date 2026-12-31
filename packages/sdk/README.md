@@ -45,7 +45,9 @@ index, then combine only readable latest revisions. A negative trigram
 test skips replay. Possible hits still require permitted-field verification
 unless the ID itself matches. Short or common terms may require many
 reads. Only the last query digest and per-source match bits are reused
-in memory. Detail still validates the original replay digest on demand.
+in memory. Detail tries the saved ordinal in each sorted directory first. It
+uses only current directory entries, falls back to the full scan after
+rotation and still verifies source bytes, identity and replay digest.
 
 See the [evaluation profile](profile.md) for the built-in criteria, strict
 schema and synthetic calibration controls.

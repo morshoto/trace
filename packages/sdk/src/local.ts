@@ -47,6 +47,7 @@ export type Checkpoint = {
   row: SessionRow;
   partial: boolean;
   summary: Summary;
+  position: number[];
 };
 type Local = SessionIndex & {
   checkpoints(): Checkpoint[];
@@ -54,13 +55,25 @@ type Local = SessionIndex & {
 };
 function normalized(files: Checkpoint[]) {
   return files.map(
-    ({ fingerprint, complete, offset, digest, row, partial, summary }) => {
+    ({
+      fingerprint,
+      complete,
+      offset,
+      digest,
+      row,
+      partial,
+      summary,
+      position,
+    }) => {
       if (
         ![fingerprint, complete, digest].every(
           (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
         ) ||
         !Number.isSafeInteger(offset) ||
         offset < 0 ||
+        !Array.isArray(position) ||
+        !position.length ||
+        !position.every((v) => Number.isSafeInteger(v) && v >= 0) ||
         typeof partial !== "boolean"
       )
         throw new IndexError("invalid cache");
@@ -73,6 +86,7 @@ function normalized(files: Checkpoint[]) {
         row: snapshot([row])[0],
         partial,
         summary: summarySchema.parse(summary),
+        position,
       };
     },
   );
