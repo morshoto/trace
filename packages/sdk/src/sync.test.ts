@@ -322,3 +322,17 @@ test("large replay validates UTF-8 and compares complete repeated segments", asy
   expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
   browser.close();
 });
+
+test("trailing blank lines do not allocate one view per newline", async () => {
+  const { readSource } = await import("./sync.js");
+  const raw = header(1) + line;
+  const bytes = Buffer.from(raw + "\n\u3000\r\n".repeat(180000));
+  const slice = bytes.subarray.bind(bytes);
+  let views = 0;
+  bytes.subarray = (start, end) => {
+    views++;
+    return slice(start, end);
+  };
+  expect(readSource("codex", bytes)).toEqual(codexReader.read(raw));
+  expect(views).toBeLessThan(1000);
+});
