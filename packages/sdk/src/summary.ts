@@ -38,8 +38,11 @@ export function add(current: number | null, delta: number) {
   if (!Number.isSafeInteger(value) || delta < 0) throw Error("invalid usage");
   return value;
 }
-function day(time: number | null) {
-  return time === null ? null : new Date(time).toISOString().slice(0, 10);
+export function utcDay(time: number | null) {
+  if (time === null) return null;
+  const date = new Date(time);
+  const year = date.getUTCFullYear();
+  return year >= 0 && year <= 9999 ? date.toISOString().slice(0, 10) : null;
 }
 export const fold = (s: string) => s.normalize("NFC").toLowerCase();
 
@@ -92,7 +95,7 @@ export function summarize(item: Inspection): Summary {
     const n = delta(
       event.kind === "message" ? event.usage : toolUsage.get(event.id),
     );
-    const date = day(activity.events[event.order].time);
+    const date = utcDay(activity.events[event.order].time);
     if (date === null) {
       unknownDates++;
       if (n !== undefined) unknownTokens = add(unknownTokens, n);
@@ -105,24 +108,24 @@ export function summarize(item: Inspection): Summary {
   }
   const active = new Set(days.keys());
   for (const e of log?.events ?? []) {
-    const d = day(e.time);
+    const d = utcDay(e.time);
     if (d) active.add(d);
   }
   const outputs = new Map<string | null, number>();
   for (const sample of log?.usage?.samples ?? []) {
-    const d = day(sample.time);
+    const d = utcDay(sample.time);
     outputs.set(d, add(outputs.get(d) ?? null, sample.output));
   }
   const hours = new Map<string, [string, number, number]>();
   let undatedShell = 0;
   for (const e of log?.executions ?? []) {
     if (e.kind !== "shell") continue;
-    if (e.time === null) {
+    const d = utcDay(e.time);
+    if (e.time === null || d === null) {
       undatedShell++;
       continue;
     }
-    const d = day(e.time)!,
-      h = new Date(e.time).getUTCHours(),
+    const h = new Date(e.time).getUTCHours(),
       key = d + ":" + h;
     hours.set(key, [d, h, (hours.get(key)?.[2] ?? 0) + 1]);
   }

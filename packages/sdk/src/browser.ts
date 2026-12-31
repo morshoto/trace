@@ -15,7 +15,7 @@ import {
   type SessionStats,
   type IndexCoverage,
 } from "./stats.js";
-import { fold, possible, type Projected } from "./summary.js";
+import { fold, possible, utcDay, type Projected } from "./summary.js";
 import { hash, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
@@ -205,8 +205,8 @@ export function createSessionBrowser(cache: string, root: string) {
       const keyword = fold(q.keyword ?? "");
       const inRange = (ms: number | null) => {
         if (!from && !to) return true;
-        if (ms === null) return false;
-        const day = new Date(ms).toISOString().slice(0, 10);
+        const day = utcDay(ms);
+        if (day === null) return false;
         return (!from || day >= from) && (!to || day <= to);
       };
       const scoped = rows.filter((r) => !provider || r.provider === provider);
