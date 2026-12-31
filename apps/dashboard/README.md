@@ -19,7 +19,7 @@ the server and removes its temporary workspace. Restart for worker changes.
 - `pnpm dev:demo` and `pnpm preview` (after build, from this directory) are
   standalone sample views. `pnpm storybook` opens the component catalog.
 - Run `pnpm build` at the root for production assets. With Playwright Chromium
-  provisioned, run `sh tests/browser-suite.sh browser-local 11` at the root.
+  provisioned, run `sh tests/browser-suite.sh browser-local 12` at the root.
   For cross-engine QA install Playwright Firefox and WebKit too and run
   `TRACE_MATRIX=all node --test apps/dashboard/qa/browser-parity.mjs`.
 
