@@ -51,6 +51,7 @@ export function* sources(
     owner?: Provider,
     position: number[] = [],
     hint = preferred,
+    origin = dir,
   ): Generator<Source> {
     const names = readdirSync(dir).sort();
     // A directory ordinal only changes scan order. Always use names from
@@ -85,6 +86,7 @@ export function* sources(
             child,
             [...position, index],
             index === first ? hint?.slice(1) : [],
+            origin,
           );
           continue;
         }
@@ -135,7 +137,7 @@ export function* sources(
           const before = observe ? fileStamp(fd) : undefined;
           bytes = readFileSync(fd);
           if (before && before === fileStamp(fd))
-            witness = { path, stamp: before };
+            witness = { root: origin, path, stamp: before };
         } finally {
           closeSync(fd);
         }

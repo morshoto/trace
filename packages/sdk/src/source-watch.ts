@@ -4,9 +4,12 @@ import {
   fstatSync,
   openSync,
   realpathSync,
+  readdirSync,
   watch,
   type FSWatcher,
 } from "node:fs";
+
+import { basename, dirname } from "node:path";
 
 export function fileStamp(fd: number) {
   const s = fstatSync(fd, { bigint: true });
@@ -26,7 +29,7 @@ export function fileStamp(fd: number) {
     s.nlink,
   ].join(":");
 }
-export type Witness = { path: string; stamp: string };
+export type Witness = { root: string; path: string; stamp: string };
 
 // Only hold hashes and watches inside a running dashboard worker. A watch
 // alone can be delayed. Check the opened file again even without an event.
@@ -37,10 +40,24 @@ export function sourceWatch() {
     pins.delete(key);
     entry?.watcher.close();
   }
-  function valid(key: string) {
+  function valid(key: string, listings = new Map<string, Set<string>>()) {
     const entry = pins.get(key);
     if (!entry) return false;
     try {
+      // Opening by known name requires only search permission. Match discovery
+      // by checking every listing, with reuse limited to this synchronous scan.
+      let child = entry.path;
+      while (child !== entry.root) {
+        const parent = dirname(child);
+        if (parent === child) throw Error("outside source");
+        let names = listings.get(parent);
+        if (!names) {
+          names = new Set(readdirSync(parent));
+          listings.set(parent, names);
+        }
+        if (!names.has(basename(child))) throw Error("missing entry");
+        child = parent;
+      }
       const fd = openSync(
         entry.path,
         constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
@@ -73,7 +90,6 @@ export function sourceWatch() {
         .on("change", invalidate)
         .on("close", invalidate);
       pins.set(key, { ...source, watcher });
-      valid(key);
     } catch {
       /* Watch limits or unsupported filesystems fall back to hashing. */
     }

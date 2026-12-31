@@ -76,10 +76,15 @@ async function projections(
 ) {
   const cached = new Map<string, Checkpoint>();
   if (monitor) {
+    const listings = new Map<string, Set<string>>();
     const wanted = new Set(keys.map(identity));
     for (const file of files) {
       const id = identity(file.row);
-      if (wanted.has(id) && reusable(file) && monitor.valid(file.fingerprint))
+      if (
+        wanted.has(id) &&
+        reusable(file) &&
+        monitor.valid(file.fingerprint, listings)
+      )
         cached.set(id, file);
     }
   }
