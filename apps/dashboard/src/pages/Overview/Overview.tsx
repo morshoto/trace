@@ -54,7 +54,6 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
   const [result, setResult] = useState<
     SessionStats | "loading" | "failed" | "stale"
   >("loading");
-  const [refresh, retry] = useState(0);
   const [choices, setChoices] = useState<{ key: string; label: string }[]>([]);
   const [source, setSource] = useState({ stats, filters });
   if (source.stats !== stats || source.filters !== filters) {
@@ -83,6 +82,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
   useEffect(() => {
     if (invalid) return;
     let current = true;
+    const { stats, filters } = source;
     stats({ ...filters, facets: true })
       .then((r) => {
         if (!current) return;
@@ -117,7 +117,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
     return () => {
       current = false;
     };
-  }, [stats, filters, invalid, refresh]);
+  }, [source, invalid]);
   function apply(next: StatsFilters) {
     setResult("loading");
     change(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
@@ -193,7 +193,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           disabled={invalid || result === "loading"}
           onClick={() => {
             setResult("loading");
-            retry((n) => n + 1);
+            setSource({ stats, filters });
           }}
         >
           {m.refresh}

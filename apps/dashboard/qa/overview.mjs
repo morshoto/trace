@@ -230,7 +230,7 @@ test("Overview refresh suppresses unavailable totals and restores repaired input
     if (i === 0) assert.equal(await totals.innerText(), "1");
     else assert.equal(await totals.count(), 0);
   }
-  paths.forEach((p, i) => writeFileSync(p, bytes[i]));
+  for (const [i, path] of paths.entries()) writeFileSync(path, bytes[i]);
   await refresh.click();
   await totals.waitFor();
   assert.equal(await totals.innerText(), "2");
