@@ -1,17 +1,20 @@
 import {
-  mkdtempSync,
+  appendFileSync,
   mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
   rmSync,
   writeFileSync,
-  appendFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, expect } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
-  syncSessions,
+  codexReader,
   createSessionBrowser,
   readIndexedSessions,
+  syncSessions,
 } from "./index.js";
 
 test("pin cursors to their source and invalidate stale workers", async ({
@@ -71,4 +74,78 @@ test("pin cursors to their source and invalidate stale workers", async ({
   expect(
     await createSessionBrowser(a.cache, a.root).search({ limit: 10 }),
   ).toMatchObject({ ok: true, value: { partial: true } });
+});
+
+test("inspect validates a pinned snapshot once and checks it before and after replay", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-query-"));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const root = join(dir, "input"),
+    cache = join(dir, "cache"),
+    index = join(cache, "index.json");
+  mkdirSync(root);
+  const data =
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id: "last", cli_version: "synthetic-1" },
+    }) + "\n";
+  const record =
+    JSON.stringify({
+      type: "event_msg",
+      payload: { type: "user_message", message: "invented" },
+    }) + "\n";
+  writeFileSync(
+    join(root, "codex-a.jsonl"),
+    data.replace("last", "first") + record + record,
+  );
+  const file = join(root, "codex-b.jsonl");
+  writeFileSync(file, data + record);
+  syncSessions(cache, root, () => {});
+  const bytes = readFileSync(index, "utf8");
+  const parse = vi.spyOn(JSON, "parse");
+  const key = { provider: "codex" as const, id: "last", revision: 1 };
+  const browser = createSessionBrowser(cache, root);
+  const open = vi.mocked(openSync);
+  open.mockClear();
+  expect(await browser.inspect(key)).toMatchObject({ ok: true });
+  expect(parse.mock.calls.filter(([s]) => s === bytes)).toHaveLength(1);
+  expect(
+    open.mock.calls.filter(([p]) => String(p).endsWith(".jsonl")),
+  ).toHaveLength(1);
+  expect(await browser.inspect({ ...key, revision: 2 })).toEqual({
+    ok: false,
+    error: "conflict",
+  });
+  const other = join(dir, "other");
+  mkdirSync(other);
+  expect(() => createSessionBrowser(cache, other)).toThrow("source mismatch");
+  const changed = bytes.replace('"count":2', '"count":3');
+  expect(changed).not.toEqual(bytes);
+  writeFileSync(index, changed);
+  open.mockClear();
+  expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
+  expect(open).not.toHaveBeenCalled();
+  writeFileSync(index, bytes);
+  const read = codexReader.read;
+  vi.spyOn(codexReader, "read").mockImplementationOnce((raw) => {
+    writeFileSync(index, changed);
+    return read(raw);
+  });
+  expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
+  writeFileSync(index, bytes);
+  writeFileSync(file, data + record.replace("invented", "modified"));
+  expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
+  appendFileSync(file, "{");
+  syncSessions(cache, root, () => {});
+  expect(await createSessionBrowser(cache, root).inspect(key)).toMatchObject({
+    ok: true,
+  });
+});
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, openSync: vi.fn(fs.openSync) };
 });
