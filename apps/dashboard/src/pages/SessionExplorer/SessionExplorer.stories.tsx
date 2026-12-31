@@ -355,6 +355,14 @@ export const ManyCommands = summary(
   "mixed",
   "git rg cat cd cp curl deno echo find grep head jq ls node sed".split(" "),
 );
+export const LongCommands = summary("mixed", [
+  "git",
+  "rg",
+  "synthetic-command-".repeat(5),
+  "cd",
+  "cp",
+  "curl",
+]);
 export const LongModel = summary("long");
 export const MissingSummary = summary("missing");
 

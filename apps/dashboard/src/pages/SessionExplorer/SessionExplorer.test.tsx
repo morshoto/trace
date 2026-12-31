@@ -903,9 +903,13 @@ test.each([
   expect(less.getAttribute("aria-expanded")).toBe("true");
   const last = screen.getByRole("button", { name: names[size - 1] + " 1" });
   await user.click(last);
-  expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe(
-    names[size - 1],
-  );
+  expect(
+    (
+      screen.getByRole("combobox", {
+        name: "Common commands",
+      }) as HTMLSelectElement
+    ).value,
+  ).toBe(names[size - 1]);
   expect(screen.getByRole("dialog").textContent).not.toContain("121 ms");
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(last);
@@ -914,7 +918,7 @@ test.each([
   expect(document.activeElement).toBe(toggle);
   await user.click(less);
   await user.click(screen.getByRole("button", { name: "Back to sessions" }));
-  await user.click(await screen.findByText("調査"));
+  await user.click(await screen.findByRole("button", { name: /調査/ }));
   await screen.findByRole("button", { name: "Show all" });
   expect(ranks()).toHaveLength(5);
 });

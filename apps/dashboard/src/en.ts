@@ -272,6 +272,8 @@ export const en = {
     "Bars group consecutive measurements in record order. Width does not represent elapsed time.",
   summaryHistory: "Execution history",
   recordedShare: "Share of recorded output",
+  commandsAll: "Show all",
+  commandsLess: "Show less",
   commandOverlap: "One execution can include several commands.",
   summaryCounts:
     "A command counts once per execution. A pipeline may count under multiple names. A nonzero exit reports a process failure only.",
