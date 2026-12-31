@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { standaloneGoal } from "./codex-log.js";
+import { nativeCommand } from "./executions.js";
 import type { Reader, ReplayDetail, ReplayEvent, Session } from "./ports.js";
 import { type ProjectionRow, project } from "./projection.js";
 import { finish, record, timestamp } from "./replay.js";
@@ -184,12 +185,7 @@ const completion = z.discriminatedUnion("type", [
     id: z.string().min(1),
     content: z.array(z.object({ type: z.string().min(1) })).nonempty(),
   }),
-  z.object({
-    type: z.literal("CommandExecution"),
-    id: z.string().min(1),
-    command: z.array(z.string()).nonempty(),
-    status: z.string().min(1),
-  }),
+  nativeCommand,
 ]);
 function telemetry(row: ReturnType<typeof record>) {
   const b = row?.payload;

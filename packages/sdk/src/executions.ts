@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Execution, Session } from "./index.js";
 import { timestamp } from "./replay.js";
 
@@ -15,7 +16,7 @@ function references(word: string): Execution["skills"] {
   const match = word.match(/(?:^|\/)skills\/([^/]{1,120})\/SKILL\.md$/);
   if (!match) return [];
   const value = match[1];
-  if (/[*?\[\]]/.test(value)) return [{ name: null, pattern: true }];
+  if (/[*?[\]]/.test(value)) return [{ name: null, pattern: true }];
   const pattern = value.startsWith("{") && value.endsWith("}");
   const names = pattern ? value.slice(1, -1).split(",") : [value];
   return names
@@ -140,6 +141,15 @@ function fromArgs(args: unknown): Summary {
   }
 }
 
+export const nativeCommand = z.object({
+  type: z.literal("CommandExecution"),
+  id: z.string().min(1),
+  command: z.array(z.string()).nonempty(),
+  status: z.enum(["completed", "failed"]),
+  exit_code: z.int().nullish(),
+  duration: z.unknown().optional(),
+});
+
 type Input = {
   session: Session;
   rows: {
@@ -163,7 +173,24 @@ export function executions({ session, rows }: Input): Execution[] | null {
     const event = anchors.get(line);
     if (!supported || !raw || !event || event.source.segment !== segment)
       continue;
-    const b = raw.payload;
+    let b = raw.payload;
+    if (
+      session.providerVersion === "0.169.1" &&
+      raw.type === "event_msg" &&
+      b &&
+      typeof b === "object" &&
+      "type" in b &&
+      b.type === "item_completed" &&
+      "turn_id" in b &&
+      typeof b.turn_id === "string" &&
+      b.turn_id &&
+      "item" in b
+    ) {
+      const item = nativeCommand.safeParse(b.item);
+      if (!item.success) continue;
+      // Share the direct completion key with legacy end events and wrappers.
+      b = { ...item.data, type: "exec_command_end", call_id: item.data.id };
+    }
     if (
       !b ||
       typeof b !== "object" ||
