@@ -337,7 +337,7 @@ test("warm details require listable directories through the source root", async 
     browser.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  const key = { provider: "codex", id: "a", revision: 1 };
+  const key = { provider: "codex", id: "a", revision: 1 } as const;
   const check = async (count: number) => {
     expect(await browser.stats({})).toMatchObject({
       ok: true,
