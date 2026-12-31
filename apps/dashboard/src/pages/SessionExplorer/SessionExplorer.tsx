@@ -257,9 +257,13 @@ export function SessionExplorer({
       ) : result === "stale" ? (
         <p role="alert">
           {m.changed}{" "}
-          <button type="button" onClick={() => filter(filters)}>
-            {m.restart}
-          </button>
+          {pages.length > 1 ? (
+            <button type="button" onClick={() => filter(filters)}>
+              {m.restart}
+            </button>
+          ) : (
+            m.reopenDashboard
+          )}
         </p>
       ) : (
         <>

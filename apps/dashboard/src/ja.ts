@@ -485,6 +485,8 @@ export const ja = {
   failedSearch: "検索に失敗しました。",
   retry: "再試行",
   changed: "インデックスが変更されました。",
+  reopenDashboard:
+    "ダッシュボードを開き直して最新のインデックスを読み込んでください。",
   restart: "最初から検索",
   partial: "一部のセッションを表示できません。",
   refresh: "結果を更新",

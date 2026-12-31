@@ -483,6 +483,7 @@ export const en = {
   failedSearch: "Search failed.",
   retry: "Retry search",
   changed: "The index changed.",
+  reopenDashboard: "Reopen the dashboard to load the updated index.",
   restart: "Restart search",
   partial: "Some sessions are unavailable.",
   refresh: "Refresh results",
