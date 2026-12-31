@@ -5,84 +5,153 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
 import { sources } from "./discovery.js";
-import { localIndex, pinCheckpoints, type Checkpoint } from "./local.js";
+import { pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
 import {
-  sessionStats,
+  aggregate,
   validStatsFilters,
   type StatsFilters,
   type SessionStats,
   type IndexCoverage,
 } from "./stats.js";
-import { hash, replayDigest } from "./sync.js";
+import { fold, possible, utcDay, type Projected } from "./summary.js";
+import { hash, hashPrefix, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 const identity = ({ provider, id, revision }: Key) =>
   JSON.stringify([provider, id, revision]);
 const digest = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const fold = (s: string) => s.normalize("NFC").toLowerCase();
+
 const latest = (files: Checkpoint[]) => snapshot(files.map((f) => f.row));
 
-function load(root: string, files: Checkpoint[], keys: Key[]) {
+function planScan<T>(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  project: (file: Checkpoint, bytes: Buffer) => T,
+) {
   const wanted = new Set(keys.map(identity));
   const byHash = new Map(
     files
       .filter((f) => wanted.has(identity(f.row)))
       .map((f) => [f.fingerprint, f]),
   );
-  const result = new Map<string, Inspection>();
+  const result = new Map<string, T>();
   // Only a complete checkpoint gives the exact byte length. An incomplete
   // tail still participates in the fingerprint and must be read in full.
   const only = byHash.size === 1 ? byHash.values().next().value : undefined;
   const size =
     only && only.complete === only.fingerprint ? only.offset : undefined;
-  if (wanted.size)
-    for (const { provider, bytes } of sources(root, () => {}, size)) {
-      const file = byHash.get(hash(provider, bytes));
-      if (!file) continue;
-      const raw = new TextDecoder("utf-8", { fatal: true }).decode(
-        bytes.subarray(0, file.offset),
-      );
-      const item = (provider === "codex" ? codexReader : claudeReader).read(
-        raw,
-      );
-      if (
-        !item.ok ||
-        identity(item.session) !== identity(file.row) ||
-        replayDigest(item) !== file.digest
-      )
-        throw Error("stale");
-      // Verify the original digest before dropping private provider wrappers.
-      if (provider === "codex" && item.log) {
-        const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
-        for (const e of item.session.events) {
-          const kind = kinds.get(e.id);
-          if (
-            e.kind === "message" &&
-            (e.speaker === "context" ||
-              kind === "reply" ||
-              kind === "goal" ||
-              kind === "gap")
-          ) {
-            e.speaker = "context";
-            e.text = "[omitted]";
-          }
-          if (e.kind === "tool" && (kind === "gap" || kind === "question"))
-            e.output = "";
-        }
-      }
-      result.set(identity(file.row), item);
-      if (result.size === wanted.size) break;
+  return {
+    result,
+    inputs: wanted.size ? sources(root, () => {}, size, only?.position) : [],
+    accept(fingerprint: string, bytes: Buffer) {
+      const file = byHash.get(fingerprint);
+      if (file) result.set(identity(file.row), project(file, bytes));
+      return result.size === wanted.size;
+    },
+  };
+}
+
+// Keep small records synchronous. For larger inputs overlap at most 24
+// SHA-256 jobs, consuming results in discovery order. WebCrypto copies its
+// input, so cap queued source bytes and hash oversized files in place.
+async function projections(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  project: (file: Checkpoint, bytes: Buffer) => Checkpoint,
+) {
+  const { result, inputs, accept } = planScan(root, files, keys, project);
+  const pending: {
+    bytes: Buffer;
+    fingerprint: Promise<string | null> | string;
+  }[] = [];
+  const budget = 128 * 1024 * 1024;
+  let queued = 0;
+  async function consume() {
+    const next = pending.shift();
+    if (!next) throw Error("missing source");
+    queued -= next.bytes.length;
+    const key = await next.fingerprint;
+    if (key === null) throw Error("verification failed");
+    return accept(key, next.bytes);
+  }
+  for (const { provider, bytes } of inputs) {
+    while (pending.length && queued + bytes.length > budget)
+      if (await consume()) return result;
+    const parallel =
+      keys.length > 1 && bytes.length >= 256 * 1024 && bytes.length <= budget;
+    if (!parallel && !pending.length) {
+      if (accept(hash(provider, bytes), bytes)) return result;
+      continue;
     }
+    const fingerprint = parallel
+      ? crypto.subtle
+          .digest(
+            "SHA-256",
+            Buffer.concat([Buffer.from(hashPrefix(provider)), bytes]),
+          )
+          .then(
+            (value) => Buffer.from(value).toString("hex"),
+            () => null,
+          )
+      : hash(provider, bytes);
+    pending.push({ bytes, fingerprint });
+    queued += bytes.length;
+    if (pending.length === 24 && (await consume())) return result;
+  }
+  while (pending.length) if (await consume()) break;
+  return result;
+}
+
+function decode(file: Checkpoint, bytes: Buffer) {
+  const { provider } = file.row;
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(
+    bytes.subarray(0, file.offset),
+  );
+  const item = (provider === "codex" ? codexReader : claudeReader).read(raw);
+  if (
+    !item.ok ||
+    identity(item.session) !== identity(file.row) ||
+    replayDigest(item) !== file.digest
+  )
+    throw Error("stale");
+  // Verify the original digest before dropping private provider wrappers.
+  if (provider === "codex" && item.log) {
+    const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
+    for (const e of item.session.events) {
+      const kind = kinds.get(e.id);
+      if (
+        e.kind === "message" &&
+        (e.speaker === "context" ||
+          kind === "reply" ||
+          kind === "goal" ||
+          kind === "gap")
+      ) {
+        e.speaker = "context";
+        e.text = "[omitted]";
+      }
+      if (e.kind === "tool" && (kind === "gap" || kind === "question"))
+        e.output = "";
+    }
+  }
+  return item;
+}
+function load(root: string, files: Checkpoint[], keys: Key[]) {
+  const { result, inputs, accept } = planScan(root, files, keys, decode);
+  for (const { provider, bytes } of inputs)
+    if (accept(hash(provider, bytes), bytes)) break;
   return result;
 }
 
 export function readIndexedSessions(cache: string, root: string): Inspection[] {
-  const files = localIndex(cache, root).checkpoints();
+  const { files, current } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const found = load(root, files, rows);
+  if (!current()) throw Error("stale");
   return rows.map((row) => {
     const item = found.get(identity(row));
     if (!item) throw Error("stale");
@@ -138,10 +207,10 @@ export function validQuery(q: SessionQuery) {
 }
 
 export function createSessionBrowser(cache: string, root: string) {
-  const { files, current } = pinCheckpoints(cache, root);
+  const { files, current, checksum: pin } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const scope = digest(realpathSync(root));
-  const pin = digest(files);
+
   const partialKeys = new Set(
     files
       .filter((f) => f.partial || f.fingerprint !== f.complete)
@@ -149,7 +218,7 @@ export function createSessionBrowser(cache: string, root: string) {
   );
   function coverage(
     indexed: number,
-    found: Map<string, Inspection>,
+    found: Map<string, Projected>,
     matched: number,
   ): IndexCoverage {
     return {
@@ -161,22 +230,30 @@ export function createSessionBrowser(cache: string, root: string) {
       matched,
     };
   }
-  async function stats(filters: StatsFilters): Promise<Result<SessionStats>> {
+  async function stats(input: StatsFilters): Promise<Result<SessionStats>> {
+    const filters =
+      input && !Array.isArray(input) && typeof input === "object"
+        ? { ...input }
+        : input;
     if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
     try {
       if (!current()) return { ok: false, error: "stale" };
       const scoped = rows.filter(
         (r) => !filters.provider || r.provider === filters.provider,
       );
-      const found = load(root, files, scoped);
-      const value = sessionStats([...found.values()], filters);
+      const found = await projections(root, files, scoped, (file) => file);
+      const value = aggregate([...found.values()], filters);
       value.coverage = coverage(scoped.length, found, value.sessions);
       return current() ? { ok: true, value } : { ok: false, error: "stale" };
     } catch {
       return { ok: false, error: "failed" };
     }
   }
-  const search: SessionSearch = async (q) => {
+  // Retain at most one query digest and one boolean per pinned source, never text.
+  let lastQuery = "";
+  let cachedHits = new Map<string, boolean>();
+  const search: SessionSearch = async (input) => {
+    const q = { ...input };
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {
       if (!current()) return { ok: false, error: "stale" };
@@ -184,8 +261,8 @@ export function createSessionBrowser(cache: string, root: string) {
       const keyword = fold(q.keyword ?? "");
       const inRange = (ms: number | null) => {
         if (!from && !to) return true;
-        if (ms === null) return false;
-        const day = new Date(ms).toISOString().slice(0, 10);
+        const day = utcDay(ms);
+        if (day === null) return false;
         return (!from || day >= from) && (!to || day <= to);
       };
       const scoped = rows.filter((r) => !provider || r.provider === provider);
@@ -195,7 +272,27 @@ export function createSessionBrowser(cache: string, root: string) {
       const rich = !!(q.facets || q.directory || q.hour !== undefined);
       const need = !!(keyword || dateMode || rich);
       const inputs = rich ? scoped : need ? candidates : [];
-      const found = load(root, files, inputs);
+      const query = digest(keyword);
+      if (keyword && lastQuery !== query) {
+        lastQuery = query;
+        cachedHits = new Map();
+      }
+      const hits = cachedHits;
+      const found = await projections(root, files, inputs, (file, bytes) => {
+        if (keyword && !hits.has(file.fingerprint)) {
+          hits.set(
+            file.fingerprint,
+            fold(file.row.id).includes(keyword) ||
+              (possible(file.summary, keyword) &&
+                permitted(decode(file, bytes), (s) =>
+                  fold(s).includes(keyword),
+                )),
+          );
+        }
+        return file;
+      });
+      const within = (date: string) =>
+        (!from || date >= from) && (!to || date <= to);
       const dirs = directoryLabels(found.values());
       const readable = digest(
         inputs.filter((r) => found.has(identity(r))).map(identity),
@@ -235,30 +332,22 @@ export function createSessionBrowser(cache: string, root: string) {
           q.hour === undefined &&
           dateMode &&
           (from || to) &&
-          !item.activity.events.some((e) => inRange(e.time)) &&
-          !item.log?.events.some((e) => inRange(e.time))
+          !item.summary.activity.some(within)
         )
           return false;
         if (
           q.directory &&
-          (item.log?.directory?.key ?? "unknown") !== q.directory
+          (item.summary.directory?.key ?? "unknown") !== q.directory
         )
           return false;
         if (
           q.hour !== undefined &&
-          !item.log?.executions?.some(
-            (e) =>
-              e.kind === "shell" &&
-              e.time !== null &&
-              inRange(e.time) &&
-              new Date(e.time).getUTCHours() === q.hour,
+          !item.summary.hours?.some(
+            ([date, hour]) => within(date) && hour === q.hour,
           )
         )
           return false;
-        return (
-          fold(r.id).includes(keyword) ||
-          permitted(item, (s) => fold(s).includes(keyword))
-        );
+        return !keyword || hits.get(item.fingerprint);
       });
       if (!current() || (start > 0 && start >= matches.length))
         return { ok: false, error: "stale" };
@@ -311,5 +400,18 @@ export function createSessionBrowser(cache: string, root: string) {
       return { ok: false, error: "failed" };
     }
   }
-  return { search, inspect, stats };
+  // Revalidate a previously inspected response against this exact pin.
+  function verifySource(key: Key) {
+    try {
+      if (!current() || !rows.some((row) => identity(row) === identity(key)))
+        return false;
+      const { inputs, accept } = planScan(root, files, [key], () => true);
+      for (const { provider, bytes } of inputs)
+        if (accept(hash(provider, bytes), bytes)) return current();
+    } catch {
+      return false;
+    }
+    return false;
+  }
+  return { search, inspect, stats, verifySource };
 }

@@ -1,18 +1,16 @@
 import { createHash } from "node:crypto";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
+import { summarize } from "./summary.js";
 import { sources } from "./discovery.js";
 import { type Checkpoint, localIndex } from "./local.js";
 import { type Provider, type Reader, type Report, snapshot } from "./ports.js";
 
 // Bump when a reader changes the projection of previously indexed bytes.
-const readerEpoch = "replay-v3.7-native-commands";
+const readerEpoch = "replay-v3.8-calendar-dates";
+export const hashPrefix = (provider: Provider) => readerEpoch + provider;
 export const hash = (provider: Provider, input: Buffer | string) =>
-  createHash("sha256")
-    .update(readerEpoch)
-    .update(provider)
-    .update(input)
-    .digest("hex");
+  createHash("sha256").update(hashPrefix(provider)).update(input).digest("hex");
 
 export function replayDigest(
   item: Extract<ReturnType<Reader["read"]>, { ok: true }>,
@@ -47,6 +45,7 @@ function completeOffset(bytes: Buffer) {
 function checkpoint(
   provider: Provider,
   bytes: Buffer,
+  position: number[],
   previous: Map<string, Checkpoint>,
   prefixes: Map<string, Checkpoint>,
   warn: Report,
@@ -94,10 +93,12 @@ function checkpoint(
         row,
         digest: replayDigest(result),
         partial: result.warnings.includes("partial"),
+        summary: summarize(result),
+        position,
       };
     }
   }
-  return file;
+  return { ...file, position };
 }
 
 export function syncSessions(cache: string, root: string, report: Report) {
@@ -114,8 +115,15 @@ export function syncSessions(cache: string, root: string, report: Report) {
     if (code === "unreadable" || code === "missing") failed = true;
     report(code, provider);
   };
-  for (const { provider, bytes } of sources(root, warn)) {
-    const file = checkpoint(provider, bytes, previous, prefixes, warn);
+  for (const { provider, bytes, position } of sources(root, warn)) {
+    const file = checkpoint(
+      provider,
+      bytes,
+      position,
+      previous,
+      prefixes,
+      warn,
+    );
     if (!file) continue;
     if (file.partial || file.offset < bytes.length) warn("partial", provider);
     const key = JSON.stringify([provider, file.row.id, file.row.revision]);

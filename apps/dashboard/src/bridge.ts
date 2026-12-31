@@ -229,7 +229,11 @@ function scopedAttempt(key: Key, run: RunRecord) {
   );
 }
 
-export async function dispatch(browser: SessionBrowser, input: unknown) {
+export async function dispatch(
+  browser: SessionBrowser,
+  input: unknown,
+  details?: ReturnType<typeof workerDetails>,
+) {
   try {
     const parsed = request.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid" } as const;
@@ -326,35 +330,78 @@ export async function dispatch(browser: SessionBrowser, input: unknown) {
       }));
       return { ok: true, value: { items, cursor: page.value.cursor } } as const;
     }
-    const result = await browser.inspect(q.key);
-    if (!result.ok) return result;
-    const { session, activity, ...metadata } = result.value;
-    const detail = privateDetail(
-      q.key,
-      { version: 1, session, decisions: [], corrections: [], runs: [] },
-      activity,
-    );
-    if (!detail.ok) return detail;
-    if (metadata.log !== undefined)
-      metadata.log = readReplay(q.key, metadata.log);
-    const { key, capability } = detail.value;
-    return {
-      ok: true,
-      value: {
-        ...metadata,
-        ...(metadata.log
-          ? {
-              answers: matchReplies(metadata.log),
-              commandCounts: commandCounts(metadata.log.executions),
-            }
-          : {}),
-        session,
-        activity,
-        key,
-        capability,
-      },
-    } as const;
+    return await (details?.inspect === browser.inspect
+      ? details.read(q.key)
+      : readDetail(browser, q.key));
   } catch {
     return { ok: false, error: "failed" } as const;
   }
+}
+
+async function readDetail(browser: SessionBrowser, requested: Key) {
+  const result = await browser.inspect(requested);
+  if (!result.ok) return result;
+  const { session, activity, ...metadata } = result.value;
+  const detail = privateDetail(
+    requested,
+    { version: 1, session, decisions: [], corrections: [], runs: [] },
+    activity,
+  );
+  if (!detail.ok) return detail;
+  if (metadata.log !== undefined)
+    metadata.log = readReplay(requested, metadata.log);
+  const { key, capability } = detail.value;
+  return {
+    ok: true,
+    value: {
+      ...metadata,
+      ...(metadata.log
+        ? {
+            answers: matchReplies(metadata.log),
+            commandCounts: commandCounts(metadata.log.executions),
+          }
+        : {}),
+      session,
+      activity,
+      key,
+      capability,
+    },
+  } as const;
+}
+
+// The worker posts a structured clone. Never share this object with callers
+// that can mutate the stored response, or with other workers or workspaces.
+export function workerDetails(
+  browser: SessionBrowser & { verifySource: (key: Key) => boolean },
+) {
+  let last:
+    | Extract<Awaited<ReturnType<typeof readDetail>>, { ok: true }>
+    | undefined;
+  const lifetime = 30000;
+  let expires = 0;
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function clear() {
+    generation++;
+    clearTimeout(timer);
+    last = undefined;
+  }
+  async function read(key: Key) {
+    if (last && performance.now() < expires && sameKey(last.value.key, key)) {
+      if (browser.verifySource(key)) return last;
+      clear();
+      return { ok: false, error: "stale" } as const;
+    }
+    clear();
+    const ticket = generation;
+    const result = await readDetail(browser, key);
+    if (ticket === generation && result.ok) {
+      last = result;
+      expires = performance.now() + lifetime;
+      timer = setTimeout(clear, lifetime);
+      timer.unref();
+    }
+    return result;
+  }
+  return { inspect: browser.inspect, read, clear };
 }

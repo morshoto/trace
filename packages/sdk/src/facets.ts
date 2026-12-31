@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import type { ProjectionInput } from "./projection.js";
 import type { Inspection } from "./browser.js";
 import type { SessionRow, Key } from "./ports.js";
-import { readWorkspace, readReplay, type WorkspaceV3 } from "./replay-v3.js";
+import type { Projected } from "./summary.js";
+import { readWorkspace, type WorkspaceV3 } from "./replay-v3.js";
 import type { StatsFilters } from "./stats.js";
 function safe(value: unknown) {
   return typeof value === "string" &&
@@ -56,14 +57,14 @@ export type PreviewRow = SessionRow &
     executionCount: number | null;
   }>;
 const unknown = { key: "unknown", label: "Unknown" };
-export function directoryLabels(items: Iterable<Inspection>) {
+export function directoryLabels(items: Iterable<Projected>) {
   const all = new Map<string, Directory>();
   const names = new Set<string>(),
     duplicates = new Set<string>();
   for (const item of items) {
-    const d = item.log?.directory ?? unknown;
+    const d = item.summary.directory ?? unknown;
     if (all.has(d.key)) continue;
-    all.set(d.key, d);
+    all.set(d.key, { ...d });
     if (names.has(d.label)) duplicates.add(d.label);
     names.add(d.label);
   }
@@ -72,22 +73,25 @@ export function directoryLabels(items: Iterable<Inspection>) {
       all.set(key, { key, label: d.label + " · " + key.slice(4, 12) });
   return all;
 }
-function resolveDirectory(item: Inspection, dirs: Map<string, Directory>) {
-  const directory = dirs.get(item.log?.directory?.key ?? "unknown");
+function resolveDirectory(item: Projected, dirs: Map<string, Directory>) {
+  const directory = dirs.get(item.summary.directory?.key ?? "unknown");
   if (!directory) throw Error("Missing directory");
   return directory;
 }
 export function preview(
-  item: Inspection | undefined,
+  item: Projected | undefined,
   dirs: Map<string, Directory>,
 ) {
   if (!item) throw Error("Missing session");
   return {
-    label: item.title ?? item.session.id,
-    labelSource: item.title ? ("recorded" as const) : ("id" as const),
+    label: item.summary.title ?? item.row.id,
+    labelSource: item.summary.title ? ("recorded" as const) : ("id" as const),
     directory: resolveDirectory(item, dirs),
     executionCount:
-      item.log?.executions?.filter((e) => e.kind === "shell").length ?? null,
+      item.summary.hours?.reduce(
+        (n, h) => n + h[2],
+        item.summary.undatedShell,
+      ) ?? null,
   };
 }
 export function permitted(item: Inspection, match: (text: string) => boolean) {
@@ -111,7 +115,7 @@ export function permitted(item: Inspection, match: (text: string) => boolean) {
   );
 }
 export function workspace(
-  items: Inspection[],
+  items: Projected[],
   filters: StatsFilters,
   dirs: Map<string, Directory>,
 ) {
@@ -120,16 +124,15 @@ export function workspace(
   const hours = new Map<string, WorkspaceV3["hours"][number]>();
   const incomplete = new Set<string>();
   const { from, to, provider } = filters;
-  const within = (time: number | null) => {
+  const within = (date: string | null) => {
     if (!from && !to) return true;
-    if (time === null) return false;
-    const date = new Date(time).toISOString().slice(0, 10);
+    if (date === null) return false;
     return (!from || date >= from) && (!to || date <= to);
   };
   let tracked = false,
     missing = false;
   for (const item of items) {
-    const { session, activity } = item;
+    const { row: session, summary } = item;
     if (provider && provider !== session.provider) continue;
     const key = {
       provider: session.provider,
@@ -137,13 +140,7 @@ export function workspace(
       revision: session.revision,
     };
     scope.push(key);
-    const log = item.log && readReplay(key, item.log);
-    if (
-      (from || to) &&
-      !activity.events.some((e) => within(e.time)) &&
-      !log?.events.some((e) => within(e.time))
-    )
-      continue;
+    if ((from || to) && !summary.activity.some(within)) continue;
     const directory = resolveDirectory(item, dirs);
     const d = groups.get(directory.key) ?? {
       ...directory,
@@ -153,28 +150,22 @@ export function workspace(
     };
     groups.set(d.key, d);
     d.sessions.push(key);
-    const usage = log?.usage;
     if (
-      usage?.coverage !== "complete" ||
-      usage.samples.some((s) => s.time === null && (from || to))
+      !summary.complete ||
+      ((from || to) && summary.outputs.some(([date]) => date === null))
     )
       incomplete.add(d.key);
-    for (const s of usage?.samples ?? [])
-      if (within(s.time)) d.output = (d.output ?? 0) + s.output;
-    if (!log?.executions) {
+    for (const [date, output] of summary.outputs)
+      if (within(date)) d.output = (d.output ?? 0) + output;
+    if (!summary.hours) {
       missing = true;
       continue;
     }
     tracked = true;
+    if (summary.undatedShell) missing = true;
     const seen = new Set<number>();
-    for (const e of log.executions) {
-      if (e.kind !== "shell") continue;
-      if (e.time === null) {
-        missing = true;
-        continue;
-      }
-      if (!within(e.time)) continue;
-      const hour = new Date(e.time).getUTCHours();
+    for (const [date, hour, count] of summary.hours) {
+      if (!within(date)) continue;
       const id = d.key + ":" + hour;
       const b = hours.get(id) ?? {
         hour,
@@ -183,7 +174,7 @@ export function workspace(
         sessions: [] as Key[],
       };
       hours.set(id, b);
-      b.count++;
+      b.count += count;
       if (!seen.has(hour)) b.sessions.push(key);
       seen.add(hour);
     }
