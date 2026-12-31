@@ -1,13 +1,13 @@
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import {
   evaluationEligibility,
-  prepareEvaluation,
-  localRubric,
-  syncSessions,
   type Key,
+  localRubric,
+  prepareEvaluation,
+  syncSessions,
 } from "./index.js";
 
 const prompt = "I chose to check the garden.";
@@ -176,4 +176,67 @@ test("replay branch markers without agent IDs block the entire request", async (
     await expect(prepareEvaluation(...args, { evaluator })).rejects.toThrow();
   }
   expect(evaluator.evaluate).not.toHaveBeenCalled();
+});
+
+test("native lifecycle and usage anchors never supply evidence or mask real gaps", async () => {
+  const event = (type: string, fields = {}) => ({
+    type: "event_msg",
+    payload: { type, ...fields },
+  });
+  const response = (type: string, fields = {}) => ({
+    type: "response_item",
+    payload: { type, ...fields },
+  });
+  const rows = [
+    meta,
+    event("task_started", { turn_id: "turn" }),
+    { type: "turn_context", payload: { turn_id: "turn", model: "demo" } },
+    response("message", {
+      role: "developer",
+      content: [
+        { type: "input_text", text: "<permissions>excluded</permissions>" },
+      ],
+    }),
+    response("message", {
+      role: "user",
+      content: [{ type: "input_text", text: "excluded" }],
+      internal_chat_message_metadata_passthrough: {
+        content_item_kinds: ["agents_md.instructions"],
+      },
+    }),
+    user,
+    response("reasoning", { summary: [], encrypted_content: "excluded" }),
+    event("item_completed", { turn_id: "turn", item: { type: "Reasoning" } }),
+    event("agent_message", { message: "excluded" }),
+    event("token_count", { info: { total_token_usage: { total_tokens: 42 } } }),
+    event("task_complete", { turn_id: "turn" }),
+  ];
+  const args = setup("codex", 1, rows);
+  expect(await evaluationEligibility(...args)).toMatchObject({
+    tier: "supported",
+    eligible: 1,
+  });
+  const evaluate = vi.fn(localRubric.evaluate);
+  await (
+    await prepareEvaluation(...args, {
+      evaluator: { ...localRubric, evaluate },
+    })
+  ).run();
+  expect(evaluate.mock.calls[0][0].evidence.map((e) => e.text)).toEqual([
+    prompt,
+  ]);
+  for (const extra of [
+    { type: "compacted" },
+    event("unknown"),
+    event("item_completed"),
+    response("message", {
+      role: "user",
+      content: [{ type: "input_text", text: "unknown" }],
+    }),
+  ]) {
+    expect(
+      (await evaluationEligibility(...setup("codex", 1, [...rows, extra])))
+        .tier,
+    ).toBe("view_only");
+  }
 });
