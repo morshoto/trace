@@ -873,3 +873,52 @@ test("touch previews before jumping and an unmapped interval stays inspectable",
   expect(next.getAttribute("aria-pressed")).toBe("true");
   expect(document.activeElement?.getAttribute("data-event")).toBeTruthy();
 });
+
+test.each([
+  0, 5, 6, 15,
+])("shows five ranked rows and preserves history for %i commands", async (size) => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const names = "git awk cat cd cp curl deno echo find grep head jq ls node sed"
+    .split(" ")
+    .slice(0, size);
+  render(<SessionExplorer facets {...summaryExample("mixed", names)} />);
+  await user.click(await screen.findByText("調査"));
+  await screen.findByRole("heading", { name: "Common commands" });
+  const ranks = () => screen.queryAllByRole("meter", { hidden: true });
+  expect(ranks()).toHaveLength(Math.min(5, size));
+  const toggle = screen.queryByRole("button", { name: "Show all" });
+  if (size <= 5) {
+    expect(toggle).toBeNull();
+    if (!size)
+      expect(screen.getByText("No completed executions.")).toBeTruthy();
+    return;
+  }
+  expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+  toggle?.focus();
+  await user.keyboard("{Enter}");
+  expect(ranks()).toHaveLength(size);
+  const less = screen.getByRole("button", { name: "Show less" });
+  expect(document.activeElement).toBe(less);
+  expect(less.getAttribute("aria-expanded")).toBe("true");
+  const last = screen.getByRole("button", { name: names[size - 1] + " 1" });
+  await user.click(last);
+  expect(
+    (
+      screen.getByRole("combobox", {
+        name: "Common commands",
+      }) as HTMLSelectElement
+    ).value,
+  ).toBe(names[size - 1]);
+  expect(screen.getByRole("dialog").textContent).not.toContain("121 ms");
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(last);
+  await user.click(less);
+  expect(ranks()).toHaveLength(5);
+  expect(document.activeElement).toBe(toggle);
+  await user.click(less);
+  await user.click(screen.getByRole("button", { name: "Back to sessions" }));
+  await user.click(await screen.findByRole("button", { name: /調査/ }));
+  await screen.findByRole("button", { name: "Show all" });
+  expect(ranks()).toHaveLength(5);
+});
