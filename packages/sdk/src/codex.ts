@@ -1,7 +1,8 @@
-import { standaloneGoal } from "./codex-log.js";
 import { z } from "zod";
-import { project, type ProjectionRow } from "./projection.js";
-import type { Reader, Session, ReplayEvent, ReplayDetail } from "./ports.js";
+import { standaloneGoal } from "./codex-log.js";
+import { nativeCommand } from "./executions.js";
+import type { Reader, ReplayDetail, ReplayEvent, Session } from "./ports.js";
+import { type ProjectionRow, project } from "./projection.js";
 import { finish, record, timestamp } from "./replay.js";
 
 function identifier(value: unknown): value is string {
@@ -163,6 +164,100 @@ function semanticCounts(
   return counts;
 }
 
+// Keep classification private to the exact parsed session. Never trust a
+// flag from a serialized replay or turn an omitted row into scoring evidence.
+const metadata = new WeakMap<Session, Set<string>>();
+export function metadataAnchors(session: Session) {
+  return metadata.get(session) as ReadonlySet<string> | undefined;
+}
+const counters = z
+  .object({ total_tokens: z.int().nonnegative() })
+  .catchall(z.int().nonnegative());
+const completion = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("Reasoning"),
+    id: z.string().min(1),
+    summary_text: z.array(z.string()),
+    raw_content: z.array(z.string()),
+  }),
+  z.object({
+    type: z.enum(["UserMessage", "AgentMessage"]),
+    id: z.string().min(1),
+    content: z.array(z.object({ type: z.string().min(1) })).nonempty(),
+  }),
+  nativeCommand,
+]);
+function telemetry(row: ReturnType<typeof record>) {
+  const b = row?.payload;
+  if (!b || typeof b !== "object" || Array.isArray(b)) return false;
+  if (row.type === "world_state")
+    return (
+      typeof b.full === "boolean" &&
+      typeof b.state?.environments === "object" &&
+      !!b.state.environments
+    );
+  if (row.type === "turn_context")
+    return identifier(b.turn_id) && typeof b.model === "string";
+  if (row.type === "token_usage_record")
+    return identifier(b.turn_id) && counters.safeParse(b.usage).success;
+  if (row.type === "event_msg") {
+    switch (b.type) {
+      case "thread_settings_applied":
+        return identifier(b.thread_id);
+      case "task_started":
+      case "task_complete":
+        return identifier(b.turn_id);
+      case "item_completed":
+        return identifier(b.turn_id) && completion.safeParse(b.item).success;
+      case "token_count":
+        return (
+          !!b.info &&
+          typeof b.info === "object" &&
+          counters.safeParse(
+            b.info.total_token_usage ?? b.info.last_token_usage,
+          ).success &&
+          (b.info.last_token_usage == null ||
+            counters.safeParse(b.info.last_token_usage).success)
+        );
+    }
+  }
+  if (row.type !== "response_item") return false;
+  switch (b.type) {
+    case "reasoning":
+      return (
+        Array.isArray(b.summary) && typeof b.encrypted_content === "string"
+      );
+    case "configuration_update":
+      return typeof b.reasoning?.effort === "string";
+    case "additional_tools":
+      return b.role === "developer" && Array.isArray(b.tools);
+    case "message": {
+      if (!text(b.content)) return false;
+      if (b.role === "developer" || b.role === "system") return true;
+      const meta = b.internal_chat_message_metadata_passthrough;
+      const kinds = meta?.content_item_kinds,
+        parts = meta?.content_item_metadata;
+      return (
+        b.role === "user" &&
+        Array.isArray(kinds) &&
+        Array.isArray(b.content) &&
+        kinds.length === b.content.length &&
+        Array.isArray(parts) &&
+        parts.length === kinds.length &&
+        kinds.every(
+          (kind: unknown, i: number) =>
+            (kind === "agents_md.instructions" &&
+              parts[i]?.provenance?.type === "agents_md") ||
+            (kind === "environments.environment_context" &&
+              parts[i]?.provenance?.type === "harness"),
+        )
+      );
+    }
+    default:
+      return false;
+  }
+}
+
 export const codexReader: Reader = {
   provider: "codex",
   read(raw) {
@@ -180,6 +275,8 @@ export const codexReader: Reader = {
         revision: meta.revision ?? header.revision ?? 1,
         events: [],
       };
+      const anchors = new Set<string>();
+      metadata.set(session, anchors);
       const times: (number | null)[] = [];
       const accepted: ProjectionRow[] = [];
       const details: ReplayDetail[] = [];
@@ -207,6 +304,16 @@ export const codexReader: Reader = {
           }
           segments.add(bytes);
           if (i > 0) {
+            // Native child logs may embed the parent rollout. Do not
+            // attribute either side to the other or import a partial child.
+            if (
+              meta.cli_version === "0.169.1" &&
+              meta.source?.subagent &&
+              identifier(meta.forked_from_id) &&
+              meta.forked_from_id === body?.id &&
+              body.id !== session.id
+            )
+              return { ok: false, error: "partial" };
             const next = body?.revision ?? row.revision ?? session.revision + 1;
             if (
               body?.id !== session.id ||
@@ -220,7 +327,7 @@ export const codexReader: Reader = {
             deriveRevision = false;
           segment++;
           firstEvent = session.events.length;
-          child ||= inherited(row);
+          child ||= inherited(row) || body.forked_from_id != null;
           const version = body.cli_version ?? null;
           if (version !== session.providerVersion)
             session.providerVersion = null;
@@ -285,6 +392,8 @@ export const codexReader: Reader = {
           source,
         };
         let event: ReplayEvent;
+        if (attributed && !child && !inherited(row) && telemetry(row))
+          anchors.add(base.id);
         const callId = body?.call_id;
         const call = ["function_call", "custom_tool_call"].includes(body?.type);
         const result = [
@@ -390,9 +499,15 @@ export const codexReader: Reader = {
         times.push(timestamp(row?.timestamp));
       }
       if (deriveRevision) session.revision = history.length + segment;
+      const replay = finish(session, times);
+      if (
+        replay.ok &&
+        session.events.every((e) => e.kind !== "gap" || anchors.has(e.id))
+      )
+        replay.warnings = [];
       return project(
         {
-          ...finish(session, times),
+          ...replay,
           ...(details.length ? { details } : {}),
         },
         accepted,

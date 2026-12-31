@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
 import { sources } from "./discovery.js";
-import { localIndex, type Checkpoint } from "./local.js";
-import { snapshot, type Reader, type Report, type Provider } from "./ports.js";
+import { type Checkpoint, localIndex } from "./local.js";
+import { type Provider, type Reader, type Report, snapshot } from "./ports.js";
 
 // Bump when a reader changes the projection of previously indexed bytes.
-const readerEpoch = "replay-v3.5-goals";
+const readerEpoch = "replay-v3.7-native-commands";
 export const hash = (provider: Provider, input: Buffer | string) =>
   createHash("sha256")
     .update(readerEpoch)

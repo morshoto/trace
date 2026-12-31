@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import {
-  createSessionBrowser,
   codexReader,
+  createSessionBrowser,
   localIndex,
   syncSessions,
 } from "./index.js";
@@ -191,4 +191,41 @@ test("native dated Codex rollouts reach the session browser without renaming", a
   const detail = await browser.inspect({ provider, id, revision });
   expect(detail.ok && detail.value.session.events.length).toBeGreaterThan(0);
   expect(readFileSync(path, "utf8")).toBe(raw);
+});
+
+test("an explicitly forked Codex child with embedded parent is isolated, not merged", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const child = {
+    type: "session_meta",
+    payload: {
+      id: "leaf",
+      cli_version: "0.169.1",
+      source: { subagent: {} },
+      forked_from_id: "demo1",
+    },
+  };
+  const parent = header(1).replace("synthetic-1", "0.169.1");
+  writeFileSync(join(root, "codex-parent.jsonl"), parent + line);
+  const file = join(root, "codex-leaf.jsonl");
+  const write = () =>
+    writeFileSync(file, JSON.stringify(child) + "\n" + parent + line);
+  write();
+  expect(syncSessions(cache, root, () => {})).toEqual({
+    count: 1,
+    warnings: 1,
+  });
+  expect(
+    localIndex(cache, root)
+      .list()
+      .map((r) => r.id),
+  ).toEqual(["demo1"]);
+  child.payload.forked_from_id = "other";
+  write();
+  expect(() => syncSessions(cache, root, () => {})).toThrow("conflict");
 });

@@ -101,3 +101,55 @@ test("count one match per execution with observed and heuristic provenance", () 
   expect(producer.commandCounts(null)).toBeNull();
   expect(producer.commandCounts([])).toEqual([]);
 });
+
+test("native command completions count once and exclude arguments and pending records", () => {
+  const meta = {
+    type: "session_meta",
+    payload: { id: "orchard", cli_version: "0.169.1" },
+  };
+  const done = (id: string, status: string) => ({
+    type: "event_msg",
+    payload: {
+      type: "item_completed",
+      turn_id: "turn",
+      item: {
+        type: "CommandExecution",
+        id,
+        status,
+        command: ["/bin/zsh", "-lc", "git status CANARY"],
+        exit_code: status === "failed" ? 1 : 0,
+        duration: { secs: 1, nanos: 0 },
+      },
+    },
+  });
+  const rows = [
+    meta,
+    done("a", "completed"),
+    done("a", "completed"),
+    done("b", "failed"),
+    done("c", "in_progress"),
+    {
+      type: "event_msg",
+      payload: {
+        type: "exec_command_end",
+        call_id: "a",
+        command: ["git", "status"],
+      },
+    },
+  ];
+  const result = codexReader.read(
+    rows.map((r) => JSON.stringify(r)).join("\n"),
+  );
+  if (!result.ok) throw Error("fixture");
+  expect(result.log?.executions).toMatchObject([
+    {
+      kind: "shell",
+      event: "line2",
+      names: ["git"],
+      exit: 0,
+      durationMs: 1000,
+    },
+    { kind: "shell", event: "line4", names: ["git"], exit: 1 },
+  ]);
+  expect(JSON.stringify(result.log?.executions)).not.toContain("CANARY");
+});
