@@ -109,6 +109,7 @@ function ScopedDetail({
           (row) =>
             ids.has(row.event) &&
             row.role === "assistant" &&
+            ["message", "progress", "final"].includes(row.kind) &&
             row.confidence === "observed" &&
             row.agent === null,
         )

@@ -326,12 +326,14 @@ function Intervals({
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const touchPreview = useRef(false);
+  const focused = useRef<number | undefined>(undefined);
   const visible = active !== undefined;
   useLayoutEffect(() => {
     if (!visible) return;
     function dismiss(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
+      focused.current = undefined;
       highlight(undefined);
     }
     document.addEventListener("keydown", dismiss);
@@ -387,15 +389,16 @@ function Intervals({
             }}
             // Commit before the current frame paints, even on continuous pointer input.
             onMouseEnter={() => flushSync(() => highlight(i))}
-            onMouseLeave={(e) => {
-              if (document.activeElement !== e.currentTarget)
-                highlight(undefined);
-            }}
+            onMouseLeave={() => highlight(focused.current)}
             onFocus={() => {
+              focused.current = i;
               setTab(i);
               highlight(i);
             }}
-            onBlur={() => highlight(undefined)}
+            onBlur={() => {
+              focused.current = undefined;
+              highlight(undefined);
+            }}
             onKeyDown={(e) => {
               touchPreview.current = false;
               const delta =

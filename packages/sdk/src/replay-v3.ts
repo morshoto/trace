@@ -203,6 +203,7 @@ export function readReplay(scope: Key, input: unknown): ReplayV3 {
           !!target &&
           !!measurement &&
           target.role === "assistant" &&
+          ["message", "progress", "final"].includes(target.kind) &&
           target.confidence === "observed" &&
           target.agent === null &&
           measurement.kind === "gap" &&
