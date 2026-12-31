@@ -298,3 +298,27 @@ test("large Codex replays decode by line across revisions and torn writes", asyn
     Math.max(...decode.mock.calls.map(([input]) => input?.byteLength ?? 0)),
   ).toBeLessThan(610000);
 });
+
+test("large replay validates UTF-8 and compares complete repeated segments", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-segments.jsonl");
+  const segment = header(1) + line + " ".repeat(550000) + "\n";
+  const raw = segment + segment + header(1) + line.replace("🐦", "🐟") + "\n";
+  writeFileSync(file, raw);
+  const run = () => syncSessions(cache, root, () => {});
+  expect(run()).toEqual({ count: 1, warnings: 0 });
+  const browser = createSessionBrowser(cache, root);
+  const key = { provider: "codex" as const, id: "demo1", revision: 2 };
+  const replay = await browser.inspect(key);
+  expect(replay.ok && replay.value.session.events).toHaveLength(2);
+  appendFileSync(file, Buffer.from([0xff, 10]));
+  expect(run().warnings).toBe(1);
+  expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
+  browser.close();
+});

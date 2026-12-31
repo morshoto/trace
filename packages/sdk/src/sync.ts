@@ -1,6 +1,7 @@
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { claudeReader } from "./claude.js";
-import { codexReader } from "./codex.js";
+import { codexReader, readCodexBytes } from "./codex.js";
 import { summarize } from "./summary.js";
 import { sources } from "./discovery.js";
 import { type Checkpoint, localIndex } from "./local.js";
@@ -25,6 +26,15 @@ export function replayDigest(
       item.title ?? null,
     ]),
   );
+}
+
+export function readSource(provider: Provider, bytes: Buffer) {
+  if (provider === "codex" && bytes.length >= 1024 * 1024) {
+    if (!isUtf8(bytes)) throw Error("unreadable");
+    return readCodexBytes(bytes);
+  }
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return (provider === "codex" ? codexReader : claudeReader).read(raw);
 }
 
 // Check the final record separately. A valid JSON record needs no trailing LF.
@@ -61,16 +71,13 @@ function checkpoint(
     if (prior && prior.offset === offset) {
       file = { ...prior, fingerprint };
     } else {
-      let raw: string;
+      let result: ReturnType<Reader["read"]>;
       try {
-        raw = new TextDecoder("utf-8", { fatal: true }).decode(prefix);
+        result = readSource(provider, prefix);
       } catch {
         warn("unreadable", provider);
         return;
       }
-      const result = (provider === "codex" ? codexReader : claudeReader).read(
-        raw,
-      );
       if (!result.ok) {
         if (result.error === "conflict") throw Error("conflict");
         warn(result.error, provider);

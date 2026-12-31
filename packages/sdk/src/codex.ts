@@ -101,10 +101,41 @@ function text(output: unknown, format = "input_text") {
   return undefined;
 }
 
+type Line = string | Buffer;
+function sameLine(a: Line, b: Line) {
+  return typeof a === "string" ? a === b : typeof b !== "string" && a.equals(b);
+}
+
+// The caller has verified UTF-8. LF cannot occur inside a multibyte character.
+// Match TextDecoder (one initial BOM) and trimEnd without widening the file.
+function byteLines(bytes: Buffer) {
+  const lines: Buffer[] = [];
+  let start =
+    bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  for (
+    let end = bytes.indexOf(10, start);
+    end >= 0;
+    end = bytes.indexOf(10, start)
+  ) {
+    lines.push(bytes.subarray(start, end));
+    start = end + 1;
+  }
+  lines.push(bytes.subarray(start));
+  while (lines.length) {
+    const last = lines.pop()!;
+    const trimmed = last.toString().trimEnd();
+    if (trimmed) {
+      lines.push(last.subarray(0, Buffer.byteLength(trimmed)));
+      break;
+    }
+  }
+  return lines;
+}
+
 // Without IDs, compare the complete timestamped prefix, never just the text.
 function repeatsHistory(
-  history: string[],
-  lines: string[],
+  history: Line[],
+  lines: Line[],
   rows: ReturnType<typeof record>[],
   start: number,
   end: number,
@@ -114,7 +145,7 @@ function repeatsHistory(
     end - start >= history.length &&
     history.every(
       (line, j) =>
-        line === lines[start + j] &&
+        sameLine(line, lines[start + j]) &&
         timestamp(rows[start + j]?.timestamp) !== null,
     )
   );
@@ -347,12 +378,13 @@ function linkTurnUsage(
   }
 }
 
-export const codexReader: Reader = {
+const replay = {
   provider: "codex",
-  read(raw) {
+  read(raw: string | Buffer): ReturnType<Reader["read"]> {
     try {
-      const lines = raw.trimEnd().split("\n");
-      const rows = lines.map(record);
+      const lines =
+        typeof raw === "string" ? raw.trimEnd().split("\n") : byteLines(raw);
+      const rows = lines.map((line) => record(line.toString()));
       const header = rows[0];
       if (header?.type !== "session_meta") throw Error();
       const meta = header.payload;
@@ -370,9 +402,9 @@ export const codexReader: Reader = {
       const accepted: ProjectionRow[] = [];
       const details: ReplayDetail[] = [];
       const calls = new Map<string, string>();
-      const identities = new Map<string, string>();
-      const segments = new Set<string>();
-      const history: string[] = [];
+      const identities = new Map<string, Line>();
+      const segments = new Map<string, number[]>();
+      const history: Line[] = [];
       let deriveRevision = meta.cli_version === "0.169.1";
       let child = false;
       let segment = 0;
@@ -386,12 +418,22 @@ export const codexReader: Reader = {
         if (row?.type === "session_meta") {
           let end = i + 1;
           while (end < rows.length && rows[end]?.type !== "session_meta") end++;
-          const bytes = lines.slice(i, end).join("\n");
-          if (segments.has(bytes)) {
+          // Compare candidate ranges in place. Joining a native history can
+          // otherwise allocate a second full UTF-16 copy of every line.
+          const key = end - i + ":" + lines[i].toString();
+          const candidates = segments.get(key) ?? [];
+          if (
+            candidates.some((start) => {
+              for (let j = i + 1; j < end; j++)
+                if (!sameLine(lines[j], lines[start + j - i])) return false;
+              return true;
+            })
+          ) {
             i = end - 1;
             continue;
           }
-          segments.add(bytes);
+          candidates.push(i);
+          segments.set(key, candidates);
           if (i > 0) {
             // Native child logs may embed the parent rollout. Do not
             // attribute either side to the other or import a partial child.
@@ -456,7 +498,8 @@ export const codexReader: Reader = {
           const key = JSON.stringify([agent, providerId]);
           const prior = identities.get(key);
           if (prior !== undefined) {
-            if (prior !== lines[i]) return { ok: false, error: "conflict" };
+            if (!sameLine(prior, lines[i]))
+              return { ok: false, error: "conflict" };
             continue;
           }
           identities.set(key, lines[i]);
@@ -620,4 +663,6 @@ export const codexReader: Reader = {
       return { ok: false, error: "malformed" };
     }
   },
-};
+} satisfies Reader;
+export const codexReader: Reader = replay;
+export const readCodexBytes = (bytes: Buffer) => replay.read(bytes);
