@@ -326,6 +326,17 @@ function Intervals({
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const touchPreview = useRef(false);
+  const visible = active !== undefined;
+  useLayoutEffect(() => {
+    if (!visible) return;
+    function dismiss(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      highlight(undefined);
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [visible]);
   const intervals = useMemo(
     () =>
       bins.map(({ start, end, output }) => {
@@ -387,12 +398,6 @@ function Intervals({
             onBlur={() => highlight(undefined)}
             onKeyDown={(e) => {
               touchPreview.current = false;
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                e.preventDefault();
-                highlight(undefined);
-                return;
-              }
               const delta =
                 e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
               if (delta) {
