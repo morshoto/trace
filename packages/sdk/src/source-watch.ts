@@ -96,6 +96,16 @@ export function sourceWatch() {
   }
   return {
     valid,
+    // Discovery has just checked the opened descriptor before and after
+    // reading. Reuse only the hash witnessed for this exact file and root.
+    matches(key: string, source: Witness) {
+      const entry = pins.get(key);
+      return (
+        entry?.root === source.root &&
+        entry.path === source.path &&
+        entry.stamp === source.stamp
+      );
+    },
     record,
     close() {
       for (const key of pins.keys()) release(key);

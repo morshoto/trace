@@ -1,4 +1,7 @@
 import {
+  appendFileSync,
+  chmodSync,
+  renameSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -16,6 +19,7 @@ import {
   codexReader,
   type SessionQuery,
 } from "../../../packages/sdk/src/index.js";
+import * as sync from "../../../packages/sdk/src/sync.js";
 import { workerDetails, dispatch } from "./bridge.js";
 
 const records = [claudeReader, codexReader].map((reader) => {
@@ -438,4 +442,77 @@ test("worker reuses two verified details and revokes both", async ({
   writeFileSync(file, raw + "\n");
   syncSessions(cache, root, () => {});
   expect(await get()).toEqual({ ok: false, error: "stale" });
+});
+
+test("expired A/B/A reconstructs from a verified source and rejects changes", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "expiry-"));
+  const root = join(dir, "source"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-a.jsonl");
+  const raw = readFileSync("fixtures/synthetic/v1/codex-normal.jsonl", "utf8");
+  writeFileSync(file, raw);
+  writeFileSync(
+    join(root, "codex-b.jsonl"),
+    raw.replaceAll("codex-normal", "other"),
+  );
+  syncSessions(cache, root, () => {});
+  const browser = createSessionBrowser(cache, root, { watchSources: true });
+  const hash = vi.spyOn(sync, "hash");
+  const inspect = vi.spyOn(browser, "inspect");
+  vi.useFakeTimers();
+  const memo = workerDetails(browser);
+  onTestFinished(() => {
+    memo.clear();
+    browser.close();
+    hash.mockRestore();
+    vi.useRealTimers();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const key = { provider: "codex" as const, id: "codex-normal", revision: 1 };
+  const read = (id = key.id) => memo.read({ ...key, id });
+  const first = await read();
+  expect(first.ok).toBe(true);
+  expect((await read("other")).ok).toBe(true);
+  expect(hash).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(30001);
+  expect(memo.encoded(first)).toBeUndefined();
+  const reopened = await read();
+  expect(reopened).toEqual(first);
+  expect(reopened).not.toBe(first);
+  expect(inspect).toHaveBeenCalledTimes(3);
+  expect(hash).toHaveBeenCalledTimes(2);
+  memo.clear();
+  expect(memo.encoded(reopened)).toBeUndefined();
+  expect(await read()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(4);
+  const stale = { ok: false, error: "stale" };
+  vi.advanceTimersByTime(30001);
+  appendFileSync(file, "\n");
+  expect(await read()).toEqual(stale);
+  writeFileSync(file, raw);
+  expect(await read()).toEqual(first);
+  vi.advanceTimersByTime(30001);
+  renameSync(file, join(dir, "old"));
+  writeFileSync(file, raw.replaceAll("codex-normal", "codex-change"));
+  expect(await read()).toEqual(stale);
+  writeFileSync(file, raw);
+  expect(await read()).toEqual(first);
+  if (process.getuid?.() !== 0) {
+    vi.advanceTimersByTime(30001);
+    chmodSync(file, 0);
+    try {
+      expect(await read()).toEqual(stale);
+    } finally {
+      chmodSync(file, 0o600);
+    }
+  }
+  expect(await read()).toEqual(first);
+  vi.advanceTimersByTime(30001);
+  renameSync(root, join(dir, "old-root"));
+  mkdirSync(root);
+  writeFileSync(file, raw.replaceAll("codex-normal", "codex-change"));
+  expect(await read()).toEqual(stale);
 });

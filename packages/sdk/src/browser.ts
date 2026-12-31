@@ -47,6 +47,7 @@ function planScan<T>(
     : undefined;
   return {
     result,
+    only,
     inputs: wanted.size
       ? sources(root, () => {}, size, only?.position, !!monitor)
       : [],
@@ -185,15 +186,25 @@ function load(
   keys: Key[],
   monitor?: ReturnType<typeof sourceWatch>,
 ) {
-  const { result, inputs, accept } = planScan(
+  const { result, inputs, accept, only } = planScan(
     root,
     files,
     keys,
     decode,
     monitor,
   );
-  for (const { provider, bytes, witness } of inputs)
-    if (accept(hash(provider, bytes), bytes, witness)) break;
+  for (const { provider, bytes, witness } of inputs) {
+    if (
+      only &&
+      only.row.provider === provider &&
+      witness &&
+      monitor?.matches(only.fingerprint, witness)
+    ) {
+      // Rebuild the expired projection and check its replay digest. No
+      // payload or encoded response survives in the watcher.
+      if (accept(only.fingerprint, bytes)) break;
+    } else if (accept(hash(provider, bytes), bytes, witness)) break;
+  }
   return result;
 }
 
