@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import {
   useId,
   useMemo,
@@ -373,7 +374,8 @@ function Intervals({
             onPointerDown={(e) => {
               touchPreview.current = e.pointerType === "touch" && active !== i;
             }}
-            onMouseEnter={() => highlight(i)}
+            // Commit before the current frame paints, even on continuous pointer input.
+            onMouseEnter={() => flushSync(() => highlight(i))}
             onMouseLeave={(e) => {
               if (document.activeElement !== e.currentTarget)
                 highlight(undefined);
