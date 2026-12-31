@@ -108,11 +108,17 @@ export function analysisFile(
 ) {
   return openIndex(cache, root, beforeCommit).analysis(id, kind);
 }
+export function pinCheckpoints(cache: string, root: string) {
+  return sanitized(() => openIndex(cache, root).pin());
+}
 function openIndex(
   cache: string,
   source: string,
   beforeCommit?: () => void,
-): Local & { analysis(id: string, kind: Kind): AnalysisFile } {
+): Local & {
+  analysis(id: string, kind: Kind): AnalysisFile;
+  pin(): { files: Checkpoint[]; current(): boolean };
+} {
   if (!cache || !source) throw new IndexError("missing");
   const path = resolve(source);
   const absolute = resolve(cache);
@@ -147,9 +153,11 @@ function openIndex(
     !lstatSync(root).isDirectory()
   )
     throw new IndexError("unsafe");
-  function readSnapshot() {
-    if (!check()) return;
-    const bytes = readFileSync(file, "utf8");
+  function readBytes() {
+    return check() ? readFileSync(file) : null;
+  }
+  function readSnapshot(bytes = readBytes()) {
+    if (bytes === null) return;
     let data: {
       binding?: unknown;
       version?: unknown;
@@ -157,7 +165,7 @@ function openIndex(
       files?: unknown;
     } | null;
     try {
-      data = JSON.parse(bytes);
+      data = JSON.parse(bytes.toString("utf8"));
     } catch {
       // Only explicit replacement may recover unreadable JSON.
       return null;
@@ -197,6 +205,22 @@ function openIndex(
   }
   return {
     checkpoints,
+    pin() {
+      // Bind validation to the exact bytes read. Every comparison rechecks the
+      // cache path and file, even for a same-size replacement.
+      const bytes = readBytes();
+      const files = bytes === null ? [] : checkpoints(readSnapshot(bytes));
+      return {
+        files,
+        current: () =>
+          sanitized(() => {
+            const next = readBytes();
+            return bytes === null
+              ? next === null
+              : next !== null && bytes.equals(next);
+          }),
+      };
+    },
     analysis(id, kind) {
       if (!/^[a-f0-9]{64}$/.test(id)) throw new IndexError("invalid key");
       const path = join(dir, `${kind}-${id}.json`);
