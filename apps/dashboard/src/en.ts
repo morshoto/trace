@@ -262,6 +262,8 @@ export const en = {
   summarySkillNote:
     "File references do not prove a skill ran. Wildcard matches are uncertain.",
   summaryPattern: "Wildcard",
+  detailHeading: "Session Detail",
+  shellRuns: "Shell executions",
   summaryOutput: "Output tokens",
   summaryCommands: "Common commands",
   summaryUsage: "Usage details",

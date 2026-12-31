@@ -2,7 +2,7 @@ import { ExportContext } from "./export-context.js";
 import { SkillContext } from "./skills.js";
 import { EvidenceContext, matchesCitation } from "./evidence.js";
 import type { Citation } from "./review.js";
-import { ReviewContext } from "./timeline.js";
+import { DetailContext, ReviewContext } from "./timeline.js";
 import {
   useLocale,
   LocaleProvider,
@@ -340,9 +340,14 @@ function Frame({
   const pickerId = useId();
   const picker = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [detail, setDetail] = useState(false);
+  const title =
+    detail && !reviewing && (owner === "overview" || owner === "explorer")
+      ? m.detailHeading
+      : m[current];
   const previous = useRef(current);
   useLayoutEffect(() => {
-    document.title = `${m[current]} · Trace`;
+    document.title = `${title} · Trace`;
     if (
       previous.current !== current &&
       (previous.current !== "review" || current === "oneOnOne") &&
@@ -352,7 +357,7 @@ function Frame({
     )
       heading.current?.focus();
     previous.current = current;
-  }, [current, m]);
+  }, [current, title]);
   return (
     <div className={local ? "workspace-shell" : undefined}>
       <header className="mast">
@@ -432,9 +437,11 @@ function Frame({
             : m.syntheticWorkspace}
         </p>
         <h1 ref={heading} tabIndex={-1}>
-          {m[current]}
+          {title}
         </h1>
-        {children}
+        <DetailContext.Provider value={setDetail}>
+          {children}
+        </DetailContext.Provider>
       </main>
       <footer ref={picker} className="language">
         <LanguagePicker id={pickerId} />
