@@ -8,6 +8,7 @@ import type {
 } from "@trace-internal/sdk";
 import {
   useCallback,
+  useMemo,
   useLayoutEffect,
   useEffect,
   useRef,
@@ -29,11 +30,31 @@ export type SessionExplorerProps = {
 };
 export function SessionExplorer({
   search,
-  detail,
+  detail: readDetail,
   initialFilters,
   memory,
   facets = false,
 }: SessionExplorerProps) {
+  // A pointer can start a preview just before the click opens that replay.
+  // Reuse only the in-flight read from this client, never a settled payload.
+  const detail = useMemo<Detail | undefined>(() => {
+    if (!readDetail) return;
+    let pending: { key: Key; result: ReturnType<Detail> } | undefined;
+    return (key) => {
+      if (
+        pending &&
+        pending.key.provider === key.provider &&
+        pending.key.id === key.id &&
+        pending.key.revision === key.revision
+      )
+        return pending.result;
+      const result = readDetail(key).finally(() => {
+        if (pending?.result === result) pending = undefined;
+      });
+      pending = { key, result };
+      return result;
+    };
+  }, [readDetail]);
   const { m, date: formatDate, eventLabel, pageCount, number } = useLocale();
   function date(time: number | null) {
     return time === null
