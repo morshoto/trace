@@ -140,6 +140,7 @@ test("skip impossible keywords, verify hits and rebuild v3 checkpoints", async (
   for (const file of files) delete file.summary;
   writeFileSync(index, JSON.stringify({ version: 3, binding, files }));
   expect(() => createSessionBrowser(cache, root)).toThrow();
+  expect(() => readIndexedSessions(cache, root)).toThrow();
   sync();
   expect(readFileSync(index, "utf8")).toBe(bytes);
   expect(bytes).not.toMatch(/EXCLUDED|Sentinel|ordinary|Café/);
@@ -163,4 +164,5 @@ test("skip impossible keywords, verify hits and rebuild v3 checkpoints", async (
   expect(await search("é")).toMatchObject({ ok: true, value: { items: [] } });
   writeFileSync(index, bytes.replace('"team"', '"fake"'));
   expect(() => createSessionBrowser(cache, root)).toThrow();
+  expect(() => readIndexedSessions(cache, root)).toThrow();
 });
