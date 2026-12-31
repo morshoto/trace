@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { fireEvent, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { replayExample } from "../../../qa/replay-example.js";
@@ -109,7 +109,7 @@ test("empty and failed indexed activity never shows sample totals", async () => 
     />,
   );
   expect((await screen.findByRole("alert")).textContent).toContain(
-    "unavailable",
+    "unavailable. The index changed",
   );
   expect(screen.queryByText("Synthetic example")).toBeNull();
   expect(screen.queryByText("No indexed sessions.")).toBeNull();
@@ -557,4 +557,58 @@ test("the single Export action passes only the current session key", async () =>
   } finally {
     scroll.mockRestore();
   }
+});
+
+test("directory changes clear old charts and preserve the UTC drill-down", async () => {
+  const user = userEvent.setup();
+  const open = vi.fn(),
+    change = vi.fn(),
+    detail = vi.fn();
+  const stats = vi.fn().mockResolvedValue({ ok: true, value: activity });
+  const indexed = { open, change, detail, stats, filters: range };
+  const view = render(<Overview indexed={indexed} />);
+  const hour = await screen.findByRole("button", { name: /23:00 UTC/ });
+  fireEvent.focus(hour);
+  expect(screen.getByText(/23:00 UTC.*作業 2/)).toBeTruthy();
+  const select = screen.getByRole("combobox", { name: "Directory" });
+  await user.selectOptions(select, "folder");
+  const filters = { ...range, directory: "folder" };
+  expect(change).toHaveBeenCalledWith(filters);
+  expect(screen.queryByRole("button", { name: /23:00 UTC/ })).toBeNull();
+  view.rerender(<Overview indexed={{ ...indexed, filters }} />);
+  await user.click(await screen.findByRole("button", { name: /23:00 UTC/ }));
+  expect(stats).toHaveBeenLastCalledWith({ ...filters, facets: true });
+  expect(open).toHaveBeenCalledWith({ ...filters, hour: 23 });
+});
+
+test("repair refresh replaces unavailable coverage without fabricated totals", async () => {
+  const user = userEvent.setup();
+  const coverage = {
+    version: 1,
+    indexed: 2,
+    available: 0,
+    unavailable: 2,
+    partial: 0,
+    matched: 0,
+  };
+  const { stats } = show({ ...activity, sessions: 0, recent: [], coverage });
+  expect((await screen.findByRole("alert")).textContent).toContain("Repair");
+  expect(document.querySelector(".totals")).toBeNull();
+  stats.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      ...activity,
+      coverage: { ...coverage, available: 1, unavailable: 1, matched: 1 },
+    },
+  });
+  const refresh = screen.getByRole("button", { name: "Refresh results" });
+  await user.click(refresh);
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Unavailable: 1",
+  );
+  expect(document.querySelector(".totals")).toBeTruthy();
+  stats.mockResolvedValueOnce({ ok: true, value: activity });
+  await user.click(refresh);
+  await screen.findByRole("button", { name: /23:00 UTC/ });
+  expect(screen.queryByRole("alert")).toBeNull();
 });

@@ -211,3 +211,28 @@ test("connected Overview keeps readable sessions and recovers", async (t) => {
     assert.deepEqual(await stats(), before);
   }
 });
+
+test("Overview refresh suppresses unavailable totals and restores repaired inputs", async (t) => {
+  const { page, root } = await fixture(t);
+  await page.getByRole("link", { name: "Overview" }).click();
+  const refresh = page.getByRole("button", { name: "Refresh results" });
+  const totals = page.locator(".totals dd").first();
+  await totals.waitFor();
+  const paths = ["claude", "codex"].map((p) => join(root, p + "-normal.jsonl"));
+  const bytes = paths.map((p) => readFileSync(p));
+  for (const [i, path] of paths.entries()) {
+    rmSync(path);
+    await refresh.click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "Unavailable: " + (i + 1) })
+      .waitFor();
+    if (i === 0) assert.equal(await totals.innerText(), "1");
+    else assert.equal(await totals.count(), 0);
+  }
+  for (const [i, path] of paths.entries()) writeFileSync(path, bytes[i]);
+  await refresh.click();
+  await totals.waitFor();
+  assert.equal(await totals.innerText(), "2");
+  assert.equal(await page.getByRole("alert").count(), 0);
+});

@@ -499,3 +499,32 @@ export const ExportEntry: Story = {
     await expect(trigger).toHaveFocus();
   },
 };
+
+export const UnavailableSources = workspace(async () => ({
+  ok: true,
+  value: {
+    ...empty,
+    coverage: {
+      version: 1,
+      indexed: 2,
+      available: 0,
+      unavailable: 2,
+      partial: 0,
+      matched: 0,
+    },
+  },
+}));
+export const PartialSources = workspace(async () => ({
+  ok: true,
+  value: {
+    ...projects(3),
+    coverage: {
+      version: 1,
+      indexed: 4,
+      available: 3,
+      unavailable: 1,
+      partial: 1,
+      matched: 3,
+    },
+  },
+}));

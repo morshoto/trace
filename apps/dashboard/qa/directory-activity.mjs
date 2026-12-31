@@ -86,3 +86,41 @@ for (const width of [360, 1280, 2326]) {
     assert.equal(await page.locator("main li").count(), 1);
   });
 }
+
+test("directory selection updates the connected charts and recent list together", async (t) => {
+  const page = await facetFixture(t, 3, true);
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("region", { name: "Indexed activity" }).waitFor();
+  const select = page.getByRole("combobox", { name: "Directory" });
+  await select.locator("option").nth(2).waitFor({ state: "attached" });
+  const directory = await select.selectOption({ index: 1 });
+  const expected = await page.evaluate(
+    async (directory) =>
+      (await window.traceLocal.stats({ facets: true, directory })).value,
+    directory[0],
+  );
+  await page.waitForFunction(
+    (count) => document.querySelectorAll("main li strong").length === count,
+    expected.sessions,
+  );
+  const recent = page.locator("main li strong");
+  await recent.first().waitFor();
+  assert.deepEqual(
+    await recent.allInnerTexts(),
+    expected.recent.map((r) => r.label),
+  );
+  assert.equal(
+    await page.locator(".totals dd").first().innerText(),
+    String(expected.sessions),
+  );
+  assert.equal(
+    await page
+      .getByRole("region", { name: "Output tokens by directory" })
+      .getByRole("button")
+      .count(),
+    1,
+  );
+  await page.getByRole("button", { name: /^Clear/ }).click();
+  await recent.nth(2).waitFor();
+  assert.equal(await select.inputValue(), "");
+});
