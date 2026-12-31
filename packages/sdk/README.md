@@ -22,6 +22,31 @@ damaged snapshots. Explicit replace rebuilds unbound or unreadable JSON
 from validated rows. A different binding blocks replacement as well as
 listing. No cache directory is automatically removed.
 
+## Synced index v4
+
+Run sync once before opening a v3 workspace. The first sync rebuilds from
+the bound source. Keep the old cache intact until the atomic replacement
+succeeds. Reopen the dashboard after a changed snapshot. To rebuild a
+damaged index without losing private notes, use a fresh separate cache.
+Removing the entire cache also removes notes, history and corrections.
+
+Each source checkpoint carries a validated preview, UTC day and shell-hour
+counts, covered usage, missing-time counters and a 256-byte trigram filter
+over permitted search fields. This local index is sensitive. The filter can
+suggest text membership and the preview may contain a recorded title and
+directory basename. Keep it private. No transcript, command arguments or
+absolute source paths are stored in these projections. Cache creation uses
+0700 for directories and 0600 for files. The checksum catches accidental
+damage. It cannot authenticate an index written by another local process.
+
+Sync reuses unchanged fingerprints and complete prefixes. It drops deleted
+sources on a successful scan. Views recheck source bytes and the pinned
+index, then combine only readable latest revisions. A negative trigram
+test skips replay. Possible hits still require permitted-field verification
+unless the ID itself matches. Short or common terms may require many
+reads. Only the last query digest and per-source match bits are reused
+in memory. Detail still validates the original replay digest on demand.
+
 See the [evaluation profile](profile.md) for the built-in criteria, strict
 schema and synthetic calibration controls.
 

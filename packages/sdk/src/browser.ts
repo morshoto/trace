@@ -5,7 +5,7 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
 import { sources } from "./discovery.js";
-import { localIndex, pinCheckpoints, type Checkpoint } from "./local.js";
+import { pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
 import {
@@ -92,9 +92,10 @@ function load(root: string, files: Checkpoint[], keys: Key[]) {
 }
 
 export function readIndexedSessions(cache: string, root: string): Inspection[] {
-  const files = localIndex(cache, root).checkpoints();
+  const { files, current } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const found = load(root, files, rows);
+  if (!current()) throw Error("stale");
   return rows.map((row) => {
     const item = found.get(identity(row));
     if (!item) throw Error("stale");
