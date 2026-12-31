@@ -37,7 +37,7 @@ jobs:
       - run: sh tests/browser-suite.sh browser-local 11
       - run: sh tests/browser-suite.sh local 4
       - run: sh tests/browser-suite.sh redraw 9
-      - run: sh tests/browser-suite.sh overview 5
+      - run: sh tests/browser-suite.sh overview 7
       - run: sh tests/browser-suite.sh smoke 4
         env:
           TRACE_SHELL_DIFFS: ${{ runner.temp }}/shell-diffs
@@ -69,7 +69,7 @@ jobs:
       - run: sh tests/browser-suite.sh presentation 4
       - run: sh tests/browser-suite.sh evidence 2
       - run: sh tests/browser-suite.sh goals 1
-      - run: sh tests/browser-suite.sh directory-activity 3
+      - run: sh tests/browser-suite.sh directory-activity 4
       - run: sh tests/browser-suite.sh facet-preview 4
       - run: sh tests/browser-suite.sh disclosure 3
       - run: sh tests/browser-suite.sh locale 4

@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 workflow=.github/workflows/browser.yml
-for requirement in 'sh tests/browser-suite.sh png 3' 'sh tests/browser-suite.sh studio 3' 'sh tests/browser-suite.sh mentoring 3' 'sh tests/browser-suite.sh agenda 2' 'sh tests/browser-suite.sh profile-parity 2' 'sh tests/browser-suite.sh history 1' 'sh tests/browser-suite.sh evaluation 3' 'sh tests/browser-suite.sh growth 1' 'sh tests/browser-suite.sh skills 2' 'sh tests/browser-suite.sh rehearsal 3' 'sh tests/browser-suite.sh corrections 2' 'sh tests/browser-suite.sh directory-activity 3' 'sh tests/browser-suite.sh facet-preview 4' 'sh tests/browser-suite.sh locale 4' 'sh tests/browser-suite.sh acceptance 2' 'sh tests/pages.sh' 'pull_request:' 'branches: [main]' 'contents: read' 'runs-on: ubuntu-24.04' \
-  'persist-credentials: false' 'pnpm install --frozen-lockfile' 'pnpm build' 'sh tests/browser-suite.sh local 4' 'sh tests/browser-suite.sh redraw 9' 'sh tests/browser-suite.sh overview 5' \
+for requirement in 'sh tests/browser-suite.sh png 3' 'sh tests/browser-suite.sh studio 3' 'sh tests/browser-suite.sh mentoring 3' 'sh tests/browser-suite.sh agenda 2' 'sh tests/browser-suite.sh profile-parity 2' 'sh tests/browser-suite.sh history 1' 'sh tests/browser-suite.sh evaluation 3' 'sh tests/browser-suite.sh growth 1' 'sh tests/browser-suite.sh skills 2' 'sh tests/browser-suite.sh rehearsal 3' 'sh tests/browser-suite.sh corrections 2' 'sh tests/browser-suite.sh directory-activity 4' 'sh tests/browser-suite.sh facet-preview 4' 'sh tests/browser-suite.sh locale 4' 'sh tests/browser-suite.sh acceptance 2' 'sh tests/pages.sh' 'pull_request:' 'branches: [main]' 'contents: read' 'runs-on: ubuntu-24.04' \
+  'persist-credentials: false' 'pnpm install --frozen-lockfile' 'pnpm build' 'sh tests/browser-suite.sh local 4' 'sh tests/browser-suite.sh redraw 9' 'sh tests/browser-suite.sh overview 7' \
   'sh tests/browser-suite.sh disclosure 3' \
   'sh tests/browser-suite.sh presentation 4' \
   'sh tests/browser-suite.sh file-export 6' \

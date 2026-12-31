@@ -701,6 +701,29 @@ test("Detail owns the localized heading and counts shell runs once", async () =>
   }
 });
 
+test("opening a pending preview shares one read and returning revalidates", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  let release!: () => void;
+  const pending = new Promise<void>((done) => {
+    release = done;
+  });
+  const detail = vi.fn(async (key: Key) => {
+    await pending;
+    return evidence(key);
+  });
+  render(<SessionExplorer facets search={richPage} detail={detail} />);
+  const row = await screen.findByText("Study plan");
+  await user.hover(row);
+  await user.click(row);
+  expect(detail).toHaveBeenCalledTimes(1);
+  release();
+  await screen.findByRole("list", { name: "Event timeline" });
+  await user.keyboard("{Escape}");
+  await screen.findByText(/demo-0 <img> 参考/);
+  expect(detail).toHaveBeenCalledTimes(2);
+});
+
 test("token intervals reveal folded off-window events and dismiss without closing Detail", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup(),

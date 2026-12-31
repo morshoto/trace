@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rmSync } from "node:fs";
+import { rmSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fixture } from "./overview-fixture.mjs";
 for (const [theme, width] of [
@@ -179,4 +179,60 @@ test("large daily counts and repeated days stay readable and focusable", async (
   await page.getByText("Dates match any event in the session.").waitFor();
   assert.equal(await page.getByLabel("From").inputValue(), "1970-02-01");
   await page.getByRole("button", { name: /codex-normal/ }).waitFor();
+});
+
+test("connected Overview keeps readable sessions and recovers", async (t) => {
+  const { page, root, run } = await fixture(t);
+  const path = join(root, "claude-normal.jsonl");
+  const bytes = readFileSync(path);
+  const stats = () =>
+    page.evaluate(() => window.traceLocal.stats({ facets: true }));
+
+  const before = await stats();
+  for (const change of [
+    null,
+    Buffer.concat([bytes, Buffer.from("\n{}")]),
+    bytes.subarray(0, 20),
+    Buffer.from("invalid"),
+  ]) {
+    if (change === null) rmSync(path);
+    else writeFileSync(path, change);
+    const value = await stats();
+    assert.equal(value.ok, true);
+    assert.equal(value.value.sessions, 1);
+    assert.equal(value.value.coverage.unavailable, 1);
+    assert.equal(value.value.recent[0].provider, "codex");
+    const scoped = await page.evaluate(() =>
+      window.traceLocal.stats({ provider: "codex" }),
+    );
+    assert.equal(scoped.value.coverage.unavailable, 0);
+    writeFileSync(path, bytes);
+    run("sync");
+    assert.deepEqual(await stats(), before);
+  }
+});
+
+test("Overview refresh suppresses unavailable totals and restores repaired inputs", async (t) => {
+  const { page, root } = await fixture(t);
+  await page.getByRole("link", { name: "Overview" }).click();
+  const refresh = page.getByRole("button", { name: "Refresh results" });
+  const totals = page.locator(".totals dd").first();
+  await totals.waitFor();
+  const paths = ["claude", "codex"].map((p) => join(root, p + "-normal.jsonl"));
+  const bytes = paths.map((p) => readFileSync(p));
+  for (const [i, path] of paths.entries()) {
+    rmSync(path);
+    await refresh.click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "Unavailable: " + (i + 1) })
+      .waitFor();
+    if (i === 0) assert.equal(await totals.innerText(), "1");
+    else assert.equal(await totals.count(), 0);
+  }
+  for (const [i, path] of paths.entries()) writeFileSync(path, bytes[i]);
+  await refresh.click();
+  await totals.waitFor();
+  assert.equal(await totals.innerText(), "2");
+  assert.equal(await page.getByRole("alert").count(), 0);
 });

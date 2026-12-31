@@ -444,6 +444,17 @@ export const ja = {
   recent: "最近のセッション",
   viewMatches: "該当するセッションを表示",
   noMatches: "該当するセッションはありません。",
+  staleIndex:
+    "インデックスが変更されました。最新のデータを読み込むにはワークスペースを開き直してください。",
+  repairIndex:
+    "読み取れるソースがありません。修復して同期後に更新してください。インデックスが変わった場合は再度開いてください。",
+  indexCoverage: (
+    available: string,
+    indexed: string,
+    unavailable: string,
+    partial: string,
+  ) =>
+    `読み取り可能: ${available} / ${indexed} · 利用不可: ${unavailable} · 一部のみ: ${partial}`,
   noIndex: "登録済みのセッションはありません。",
   search: "セッションを検索",
   anyEvent: "セッション内の各イベントの日付を検索します。",

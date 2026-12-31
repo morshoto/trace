@@ -100,6 +100,7 @@ main h1 {
 }
 @media (min-width: 60rem) {
   .workspace-shell {
+    --frame-width: 113.75rem;
     display: grid;
     grid-template-columns: clamp(12rem, 17vw, 14.5rem) minmax(0, 1fr);
     grid-template-rows: 1fr auto;

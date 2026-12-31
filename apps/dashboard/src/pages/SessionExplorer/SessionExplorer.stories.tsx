@@ -199,7 +199,15 @@ export const Japanese: Story = { globals: { locale: "ja" } };
 
 import { browse, inspectProject, project } from "../../../qa/facet-example.js";
 export const DirectoryPreview: Story = {
-  parameters: { local: true },
+  parameters: {
+    local: true,
+    docs: {
+      description: {
+        story:
+          "Compare the stacked phone preview with the wide list and 28% preview. Arrow Right moves focus into the preview.",
+      },
+    },
+  },
   render: () => (
     <SessionExplorer facets search={browse} detail={inspectProject} />
   ),
