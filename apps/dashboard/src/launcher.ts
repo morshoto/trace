@@ -24,7 +24,7 @@ export async function startWorker(
   profileFile?: string,
 ) {
   const worker = new Worker(new URL("./worker.js", import.meta.url), {
-    workerData: { cache, root, profileFile },
+    workerData: { cache, root, profileFile, encodedDetails: true },
     env: childEnvironment(),
   });
   const pending = new Map<number, (response: WireResponse | string) => void>();

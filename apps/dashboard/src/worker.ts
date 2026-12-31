@@ -117,7 +117,7 @@ port.on("message", async (message: Incoming) => {
     input,
     details,
   );
-  const json = details.encoded(result);
+  const json = workerData.encodedDetails ? details.encoded(result) : undefined;
   port.postMessage(json === undefined ? { id, result } : { id, json });
 });
 port.postMessage({ ready: true });
