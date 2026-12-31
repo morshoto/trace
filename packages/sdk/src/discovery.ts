@@ -27,20 +27,33 @@ export function* discover(root: string, report: Report): Generator<Input> {
   }
 }
 
-type Source = { provider: Provider; bytes: Buffer };
+type Source = { provider: Provider; bytes: Buffer; position: number[] };
 export function* sources(
   root: string,
   report: Report,
   size?: number,
+  preferred?: readonly number[],
 ): Generator<Source> {
   if (!root || root.includes("\0")) {
     report("malformed");
     return;
   }
   const seen = new Set<string>();
-  function* walk(dir: string, owner?: Provider): Generator<Source> {
+  function* walk(
+    dir: string,
+    owner?: Provider,
+    position: number[] = [],
+    hint = preferred,
+  ): Generator<Source> {
     const names = readdirSync(dir).sort();
-    for (const name of names) {
+    // A directory ordinal only changes scan order. Always use names from
+    // the current listing and fall back to every other entry on a miss.
+    const first = hint?.[0] ?? -1;
+    const prioritize = first >= 0 && first < names.length;
+    for (let order = prioritize ? -1 : 0; order < names.length; order++) {
+      if (order === first) continue;
+      const index = order < 0 ? first : order;
+      const name = names[index];
       const path = join(dir, name);
       try {
         const info = lstatSync(path);
@@ -55,7 +68,12 @@ export function* sources(
             report("malformed", owner);
             continue;
           }
-          yield* walk(path, child);
+          yield* walk(
+            path,
+            child,
+            [...position, index],
+            index === first ? hint?.slice(1) : [],
+          );
           continue;
         }
         if (!name.endsWith(".jsonl")) continue;
@@ -106,7 +124,7 @@ export function* sources(
           closeSync(fd);
         }
         seen.add(key);
-        yield { provider, bytes };
+        yield { provider, bytes, position: [...position, index] };
       } catch {
         report("unreadable", owner);
       }

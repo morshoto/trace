@@ -130,7 +130,7 @@ failures and uses the v2 Result envelope. A stale cursor requires starting
 again. The browser keeps search terms and selection in memory. The frozen
 v2 sample client and its fixture selectors stay separate.
 
-Run `sh tests/browser-suite.sh explorer 4` after the regular build.
+Run `sh tests/browser-suite.sh explorer 5` after the regular build.
 The QA bundle alone accepts a synthetic search probe for exercising 1,000
 rows, delayed responses, partial reads, failures and stale cursors.
 

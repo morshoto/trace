@@ -6,7 +6,8 @@ import {
 } from "./facets.js";
 import { isDeepStrictEqual } from "node:util";
 import { validQuery, type Inspection } from "./browser.js";
-import type { Provider, Usage } from "./ports.js";
+import { add, summarize, type Projected } from "./summary.js";
+import type { Provider } from "./ports.js";
 
 export type StatsFilters = {
   facets?: boolean;
@@ -65,36 +66,41 @@ function latest(inputs: readonly Inspection[]) {
   return selected.values();
 }
 
-function add(current: number | null, delta: number) {
-  const value = (current ?? 0) + delta;
-  if (!Number.isSafeInteger(value) || delta < 0) throw Error("invalid usage");
-  return value;
-}
-
-// Compute the counter delta in replay order, before filtering on UTC dates.
-function counter() {
-  let previous = 0;
-  return (usage?: Usage) => {
-    if (usage?.scope !== "cumulative") return usage?.tokens;
-    const delta =
-      usage.tokens >= previous ? usage.tokens - previous : usage.tokens;
-    previous = usage.tokens;
-    return delta;
-  };
-}
-
 export function sessionStats(
   inputs: readonly Inspection[],
   filters: StatsFilters = {},
 ): SessionStats {
   if (!validStatsFilters(filters)) throw Error("invalid filters");
+  return aggregate(
+    [...latest(inputs)].map((item) => {
+      const { provider, id, revision, events } = item.session;
+      const { startedAt, lastActivity } = item.activity;
+      return {
+        row: {
+          provider,
+          id,
+          revision,
+          count: events.length,
+          startedAt,
+          lastActivity,
+        },
+        summary: summarize(item),
+      };
+    }),
+    filters,
+  );
+}
+export function aggregate(
+  inputs: Projected[],
+  filters: StatsFilters,
+): SessionStats {
   const { provider, from, to } = filters;
   const days = new Map<string, Day>();
   const recent: PreviewRow[] = [];
-  const items = [...latest(inputs)].filter(
-    (item) =>
+  const items = inputs.filter(
+    ({ summary }) =>
       !filters.directory ||
-      (item.log?.directory?.key ?? "unknown") === filters.directory,
+      (summary.directory?.key ?? "unknown") === filters.directory,
   );
   const dirs = directoryLabels(items);
   let tokens: number | null = null,
@@ -102,47 +108,35 @@ export function sessionStats(
     unknownDates = 0,
     observedSessions = 0;
   for (const item of items) {
-    const { session, activity, details } = item;
-    if (provider && session.provider !== provider) continue;
-    const toolUsage = new Map(details?.map((d) => [d.id, d.usage]));
-    const count = counter();
-    let observed = false;
-    let matched = !from && !to;
-    for (const event of session.events) {
-      const usage =
-        event.kind === "message" ? event.usage : toolUsage.get(event.id);
-      const delta = count(usage);
-      const { time } = activity.events[event.order];
-      const date =
-        time === null ? null : new Date(time).toISOString().split("T")[0];
-      if ((from && (!date || date < from)) || (to && (!date || date > to)))
-        continue;
-      matched = true;
-      events++;
-      if (delta !== undefined) {
-        tokens = add(tokens, delta);
+    const { row, summary } = item;
+    if (provider && row.provider !== provider) continue;
+    let observed = false,
+      matched = !from && !to;
+    if (matched) {
+      unknownDates += summary.unknownDates;
+      events += summary.unknownDates;
+      if (summary.unknownTokens !== null) {
+        tokens = add(tokens, summary.unknownTokens);
         observed = true;
       }
-      if (date === null) {
-        unknownDates++;
-        continue;
-      }
+    }
+    for (const day of summary.days) {
+      const { date } = day;
+      if ((from && date < from) || (to && date > to)) continue;
+      matched = true;
+      events += day.events;
       const bucket = days.get(date) ?? { date, events: 0, tokens: null };
-      bucket.events++;
-      if (delta !== undefined) bucket.tokens = add(bucket.tokens, delta);
+      bucket.events += day.events;
+      if (day.tokens !== null) {
+        bucket.tokens = add(bucket.tokens, day.tokens);
+        tokens = add(tokens, day.tokens);
+        observed = true;
+      }
       days.set(date, bucket);
     }
     if (!matched) continue;
     if (observed) observedSessions++;
-    recent.push({
-      ...(filters.facets ? preview(item, dirs) : {}),
-      provider: session.provider,
-      id: session.id,
-      revision: session.revision,
-      count: session.events.length,
-      startedAt: activity.startedAt,
-      lastActivity: activity.lastActivity,
-    });
+    recent.push({ ...row, ...(filters.facets ? preview(item, dirs) : {}) });
   }
   recent.sort(
     (a, b) =>

@@ -40,7 +40,18 @@ const search: Record<string, SessionSearch> = {
   }),
   Partial: async (query) => {
     const page = await demoSearch(query);
-    if (page.ok) page.value.partial = true;
+    if (page.ok) {
+      page.value.partial = true;
+      const available = query.provider ? 7 : 14;
+      page.value.coverage = {
+        version: 1,
+        indexed: available + 1,
+        available,
+        unavailable: 1,
+        partial: 0,
+        matched: page.value.items.length,
+      };
+    }
     return page;
   },
   Error: async () => ({ ok: false, error: "failed" }),

@@ -5,16 +5,17 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
 import { sources } from "./discovery.js";
-import { localIndex, pinCheckpoints, type Checkpoint } from "./local.js";
+import { pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
 import {
-  sessionStats,
+  aggregate,
   validStatsFilters,
   type StatsFilters,
   type SessionStats,
   type IndexCoverage,
 } from "./stats.js";
+import { fold, possible, utcDay, type Projected } from "./summary.js";
 import { hash, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
@@ -22,67 +23,84 @@ const identity = ({ provider, id, revision }: Key) =>
   JSON.stringify([provider, id, revision]);
 const digest = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const fold = (s: string) => s.normalize("NFC").toLowerCase();
+
 const latest = (files: Checkpoint[]) => snapshot(files.map((f) => f.row));
 
-function load(root: string, files: Checkpoint[], keys: Key[]) {
+function scan<T>(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  project: (file: Checkpoint, bytes: Buffer) => T,
+) {
   const wanted = new Set(keys.map(identity));
   const byHash = new Map(
     files
       .filter((f) => wanted.has(identity(f.row)))
       .map((f) => [f.fingerprint, f]),
   );
-  const result = new Map<string, Inspection>();
+  const result = new Map<string, T>();
   // Only a complete checkpoint gives the exact byte length. An incomplete
   // tail still participates in the fingerprint and must be read in full.
   const only = byHash.size === 1 ? byHash.values().next().value : undefined;
   const size =
     only && only.complete === only.fingerprint ? only.offset : undefined;
   if (wanted.size)
-    for (const { provider, bytes } of sources(root, () => {}, size)) {
+    for (const { provider, bytes } of sources(
+      root,
+      () => {},
+      size,
+      only?.position,
+    )) {
       const file = byHash.get(hash(provider, bytes));
       if (!file) continue;
-      const raw = new TextDecoder("utf-8", { fatal: true }).decode(
-        bytes.subarray(0, file.offset),
-      );
-      const item = (provider === "codex" ? codexReader : claudeReader).read(
-        raw,
-      );
-      if (
-        !item.ok ||
-        identity(item.session) !== identity(file.row) ||
-        replayDigest(item) !== file.digest
-      )
-        throw Error("stale");
-      // Verify the original digest before dropping private provider wrappers.
-      if (provider === "codex" && item.log) {
-        const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
-        for (const e of item.session.events) {
-          const kind = kinds.get(e.id);
-          if (
-            e.kind === "message" &&
-            (e.speaker === "context" ||
-              kind === "reply" ||
-              kind === "goal" ||
-              kind === "gap")
-          ) {
-            e.speaker = "context";
-            e.text = "[omitted]";
-          }
-          if (e.kind === "tool" && (kind === "gap" || kind === "question"))
-            e.output = "";
-        }
-      }
-      result.set(identity(file.row), item);
+      result.set(identity(file.row), project(file, bytes));
       if (result.size === wanted.size) break;
     }
   return result;
 }
 
+function decode(file: Checkpoint, bytes: Buffer) {
+  const { provider } = file.row;
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(
+    bytes.subarray(0, file.offset),
+  );
+  const item = (provider === "codex" ? codexReader : claudeReader).read(raw);
+  if (
+    !item.ok ||
+    identity(item.session) !== identity(file.row) ||
+    replayDigest(item) !== file.digest
+  )
+    throw Error("stale");
+  // Verify the original digest before dropping private provider wrappers.
+  if (provider === "codex" && item.log) {
+    const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
+    for (const e of item.session.events) {
+      const kind = kinds.get(e.id);
+      if (
+        e.kind === "message" &&
+        (e.speaker === "context" ||
+          kind === "reply" ||
+          kind === "goal" ||
+          kind === "gap")
+      ) {
+        e.speaker = "context";
+        e.text = "[omitted]";
+      }
+      if (e.kind === "tool" && (kind === "gap" || kind === "question"))
+        e.output = "";
+    }
+  }
+  return item;
+}
+function load(root: string, files: Checkpoint[], keys: Key[]) {
+  return scan(root, files, keys, decode);
+}
+
 export function readIndexedSessions(cache: string, root: string): Inspection[] {
-  const files = localIndex(cache, root).checkpoints();
+  const { files, current } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const found = load(root, files, rows);
+  if (!current()) throw Error("stale");
   return rows.map((row) => {
     const item = found.get(identity(row));
     if (!item) throw Error("stale");
@@ -138,10 +156,10 @@ export function validQuery(q: SessionQuery) {
 }
 
 export function createSessionBrowser(cache: string, root: string) {
-  const { files, current } = pinCheckpoints(cache, root);
+  const { files, current, checksum: pin } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const scope = digest(realpathSync(root));
-  const pin = digest(files);
+
   const partialKeys = new Set(
     files
       .filter((f) => f.partial || f.fingerprint !== f.complete)
@@ -149,7 +167,7 @@ export function createSessionBrowser(cache: string, root: string) {
   );
   function coverage(
     indexed: number,
-    found: Map<string, Inspection>,
+    found: Map<string, Projected>,
     matched: number,
   ): IndexCoverage {
     return {
@@ -168,26 +186,67 @@ export function createSessionBrowser(cache: string, root: string) {
       const scoped = rows.filter(
         (r) => !filters.provider || r.provider === filters.provider,
       );
-      const found = load(root, files, scoped);
-      const value = sessionStats([...found.values()], filters);
+      const found = scan(root, files, scoped, (file) => file);
+      const value = aggregate([...found.values()], filters);
       value.coverage = coverage(scoped.length, found, value.sessions);
       return current() ? { ok: true, value } : { ok: false, error: "stale" };
     } catch {
       return { ok: false, error: "failed" };
     }
   }
+  // Retain at most one query digest and one boolean per pinned source, never text.
+  let lastQuery = "";
+  const hits = new Map<string, boolean>();
   const search: SessionSearch = async (q) => {
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {
       if (!current()) return { ok: false, error: "stale" };
       const { provider, from, to, limit, dateMode } = q;
       const keyword = fold(q.keyword ?? "");
+      const inRange = (ms: number | null) => {
+        if (!from && !to) return true;
+        const day = utcDay(ms);
+        if (day === null) return false;
+        return (!from || day >= from) && (!to || day <= to);
+      };
+      const scoped = rows.filter((r) => !provider || r.provider === provider);
+      const candidates = scoped.filter(
+        (r) => q.hour !== undefined || dateMode || inRange(r.startedAt),
+      );
+      const rich = !!(q.facets || q.directory || q.hour !== undefined);
+      const need = !!(keyword || dateMode || rich);
+      const inputs = rich ? scoped : need ? candidates : [];
+      const query = digest(keyword);
+      if (keyword && lastQuery !== query) {
+        lastQuery = query;
+        hits.clear();
+      }
+      const found = scan(root, files, inputs, (file, bytes) => {
+        if (keyword && !hits.has(file.fingerprint)) {
+          hits.set(
+            file.fingerprint,
+            fold(file.row.id).includes(keyword) ||
+              (possible(file.summary, keyword) &&
+                permitted(decode(file, bytes), (s) =>
+                  fold(s).includes(keyword),
+                )),
+          );
+        }
+        return file;
+      });
+      const within = (date: string) =>
+        (!from || date >= from) && (!to || date <= to);
+      const dirs = directoryLabels(found.values());
+      const readable = digest(
+        inputs.filter((r) => found.has(identity(r))).map(identity),
+      );
       const cursor = (start: number) =>
         start +
         "." +
         digest([
           scope,
           pin,
+          readable,
           provider,
           from,
           to,
@@ -208,24 +267,6 @@ export function createSessionBrowser(cache: string, root: string) {
           q.cursor !== cursor(start))
       )
         return { ok: false, error: "stale" };
-      const inRange = (ms: number | null) => {
-        if (!from && !to) return true;
-        if (ms === null) return false;
-        const day = new Date(ms).toISOString().slice(0, 10);
-        return (!from || day >= from) && (!to || day <= to);
-      };
-      const candidates = rows.filter(
-        (r) =>
-          (!provider || r.provider === provider) &&
-          (q.hour !== undefined || dateMode || inRange(r.startedAt)),
-      );
-      const rich = !!(q.facets || q.directory || q.hour !== undefined);
-      const need = !!(keyword || dateMode || rich);
-      const found = load(root, files, rich ? rows : need ? candidates : []);
-      const dirs = directoryLabels(found.values());
-      const incomplete =
-        need && found.size !== (rich ? rows : candidates).length;
-      if (incomplete && start) return { ok: false, error: "stale" };
       const matches = candidates.filter((r) => {
         if (!need) return true;
         const item = found.get(identity(r));
@@ -234,30 +275,22 @@ export function createSessionBrowser(cache: string, root: string) {
           q.hour === undefined &&
           dateMode &&
           (from || to) &&
-          !item.activity.events.some((e) => inRange(e.time)) &&
-          !item.log?.events.some((e) => inRange(e.time))
+          !item.summary.activity.some(within)
         )
           return false;
         if (
           q.directory &&
-          (item.log?.directory?.key ?? "unknown") !== q.directory
+          (item.summary.directory?.key ?? "unknown") !== q.directory
         )
           return false;
         if (
           q.hour !== undefined &&
-          !item.log?.executions?.some(
-            (e) =>
-              e.kind === "shell" &&
-              e.time !== null &&
-              inRange(e.time) &&
-              new Date(e.time).getUTCHours() === q.hour,
+          !item.summary.hours?.some(
+            ([date, hour]) => within(date) && hour === q.hour,
           )
         )
           return false;
-        return (
-          fold(r.id).includes(keyword) ||
-          permitted(item, (s) => fold(s).includes(keyword))
-        );
+        return !keyword || hits.get(item.fingerprint);
       });
       if (!current() || (start > 0 && start >= matches.length))
         return { ok: false, error: "stale" };
@@ -268,14 +301,16 @@ export function createSessionBrowser(cache: string, root: string) {
             ...r,
             ...(rich ? preview(found.get(identity(r)), dirs) : {}),
           })),
-          ...(rich ? { directories: [...dirs.values()] } : {}),
-          cursor:
-            !incomplete && start + limit < matches.length
-              ? cursor(start + limit)
-              : null,
+          ...(rich
+            ? {
+                directories: [...dirs.values()],
+                coverage: coverage(scoped.length, found, matches.length),
+              }
+            : {}),
+          cursor: start + limit < matches.length ? cursor(start + limit) : null,
           partial:
-            files.some((f) => f.partial || f.fingerprint !== f.complete) ||
-            incomplete,
+            scoped.some((r) => partialKeys.has(identity(r))) ||
+            found.size !== inputs.length,
         },
       };
     } catch {
