@@ -735,6 +735,9 @@ test("token intervals reveal folded off-window events and dismiss without closin
   });
   await user.hover(first);
   expect(screen.getByRole("tooltip").textContent).toContain("Partial coverage");
+  await user.keyboard("{Escape}");
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.queryByRole("tooltip")).toBeNull();
   await user.unhover(first);
   first.focus();
   await user.keyboard("{ArrowRight}");
@@ -743,6 +746,8 @@ test("token intervals reveal folded off-window events and dismiss without closin
   await user.keyboard("{Escape}");
   expect(close).not.toHaveBeenCalled();
   expect(screen.queryByRole("tooltip")).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(close).toHaveBeenCalledTimes(1);
   await user.keyboard("{Enter}");
   expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
   expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
