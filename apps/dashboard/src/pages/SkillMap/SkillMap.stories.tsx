@@ -179,7 +179,7 @@ function scopeStory(
             ),
           ).toBeVisible();
         await expect(
-          await canvas.findByText(/View only|閲覧のみ/),
+          await canvas.findByText(/^View only$|^閲覧のみ$/),
         ).toBeVisible();
         return;
       }
