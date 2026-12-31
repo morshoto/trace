@@ -327,12 +327,15 @@ test("trailing blank lines do not allocate one view per newline", async () => {
   const { readSource } = await import("./sync.js");
   const raw = header(1) + line;
   const bytes = Buffer.from(raw + "\n\u3000\r\n".repeat(180000));
-  const slice = bytes.subarray.bind(bytes);
   let views = 0;
-  bytes.subarray = (start, end) => {
-    views++;
-    return slice(start, end);
-  };
-  expect(readSource("codex", bytes)).toEqual(codexReader.read(raw));
+  function track(buffer: Buffer): Buffer {
+    const slice = buffer.subarray.bind(buffer);
+    buffer.subarray = (start, end) => {
+      if (++views >= 1000) throw Error("too many views");
+      return track(slice(start, end));
+    };
+    return buffer;
+  }
+  expect(readSource("codex", track(bytes))).toEqual(codexReader.read(raw));
   expect(views).toBeLessThan(1000);
 });
