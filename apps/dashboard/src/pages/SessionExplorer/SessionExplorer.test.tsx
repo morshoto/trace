@@ -757,3 +757,37 @@ test("token intervals reveal folded off-window events and dismiss without closin
   expect(screen.queryByRole("tooltip")).toBeNull();
   expect(screen.queryByRole("button", { name: /Measurements 2/ })).toBeNull();
 });
+
+test("touch previews before jumping and an unmapped interval stays inspectable", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = summaryExample("mixed");
+  const detail: typeof client.detail = async (key) => {
+    const result = await client.detail(key);
+    if (result.ok && result.value.log?.usage)
+      result.value.log.usage.samples[0].event = "unmapped";
+    return result;
+  };
+  render(
+    <SessionDetail
+      sessionKey={{ id: "project", provider: "codex", revision: 1 }}
+      close={() => {}}
+      detail={detail}
+    />,
+  );
+  const unavailable = await screen.findByRole("button", {
+    name: /Measurements 1 .*No matching event/,
+  });
+  expect(unavailable.getAttribute("aria-disabled")).toBe("true");
+  await user.click(unavailable);
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 4");
+  const next = screen.getByRole("button", {
+    name: /Measurements 2 · Output tokens 11/,
+  });
+  await user.pointer([{ keys: "[TouchA]", target: next }]);
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 11");
+  expect(next.getAttribute("aria-pressed")).toBe("false");
+  await user.pointer([{ keys: "[TouchA]", target: next }]);
+  expect(next.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement?.getAttribute("data-event")).toBeTruthy();
+});

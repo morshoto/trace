@@ -99,9 +99,20 @@ function ScopedDetail({
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
+  const [interval, point] = useState<{ event: string }>();
+  const targets = useMemo(() => {
+    if (typeof state === "string" || !state.log) return new Set<string>();
+    const ids = new Set(state.session.events.map((row) => row.id));
+    return new Set(
+      state.log.events
+        .filter((row) => ids.has(row.event))
+        .map((row) => row.event),
+    );
+  }, [state]);
   const [source, bind] = useState(() => detail);
   if (source !== detail) {
     bind(() => detail);
+    point(undefined);
     setState("loading");
   }
   const back = useRef<HTMLButtonElement>(null);
@@ -194,6 +205,8 @@ function ScopedDetail({
       {typeof state !== "string" && state.log ? (
         <SessionSummary
           log={state.log}
+          targets={targets}
+          jump={(event) => point({ event })}
           counts={state.commandCounts}
           onDirectory={visit ? undefined : onDirectory}
         />
@@ -212,6 +225,7 @@ function ScopedDetail({
       ) : state.session.events.length ? (
         <Timeline
           replay={state}
+          interval={interval}
           target={visit?.target ?? target}
           onTarget={visit?.onTarget ?? onTarget}
         />
@@ -323,6 +337,7 @@ function displayRows(replay: Replay) {
 }
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
+  interval?: { event: string };
 };
 function revealCitation(button: HTMLButtonElement) {
   const focus =
@@ -337,7 +352,7 @@ function revealCitation(button: HTMLButtonElement) {
   if (oversized)
     viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
 }
-function Timeline({ replay, target, onTarget }: TimelineProps) {
+function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
   const { m, number, value } = useLocale();
   const [expandedDetails, showDetails] = useState(false);
   const panelId = useId();
@@ -472,6 +487,12 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   const move = useRef(jump);
   move.current = jump;
   useLayoutEffect(() => {
+    if (!interval) return;
+    const i = lookup.get(interval.event);
+    if (i !== undefined && rows[i].contents.length)
+      move.current(i, rows[i].contents[0].item, true);
+  }, [interval, lookup, rows]);
+  useLayoutEffect(() => {
     if (!target) return;
     const { session } = replay;
     const i = lookup.get(target.event),
@@ -522,9 +543,10 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
           box.scrollTop = Math.max(0, y - 12);
         button.focus({ preventScroll: true });
         if (
-          target &&
-          button.dataset.event === target.event &&
-          button.dataset.item === String(target.item)
+          (interval && button.dataset.event === interval.event) ||
+          (target &&
+            button.dataset.event === target.event &&
+            button.dataset.item === String(target.item))
         ) {
           alignment.current = button;
           revealCitation(button);
@@ -559,10 +581,14 @@ function Timeline({ replay, target, onTarget }: TimelineProps) {
   // The first jump can be clamped by the estimated list height. Reposition
   // after measured offsets are committed, until the user takes control.
   useLayoutEffect(() => {
-    if (measured.current === sizes && target) return;
+    if (measured.current === sizes && (target || interval)) return;
     measured.current = sizes;
     const button = alignment.current;
-    if (!target || !button || document.activeElement !== button) {
+    if (
+      (!target && !interval) ||
+      !button ||
+      document.activeElement !== button
+    ) {
       releaseAlignment();
       return;
     }

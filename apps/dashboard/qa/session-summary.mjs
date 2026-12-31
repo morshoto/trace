@@ -7,6 +7,16 @@ test("native dialogs release inert state before restoring keyboard focus", async
   await page.setViewportSize({ width: 360, height: 800 });
   await page.locator(".language select").selectOption("ja");
   await page.locator("main li button[aria-pressed]").first().click();
+  const bin = page.getByRole("button", { name: /測定番号 1 · 出力トークン 0/ });
+  await bin.hover();
+  await page.getByRole("tooltip").waitFor();
+  await bin.focus();
+  await page.keyboard.press("Escape");
+  await page.getByRole("tooltip").waitFor({ state: "detached" });
+  await bin.press("Enter");
+  await page
+    .locator('.viewport [data-event="line5"][aria-pressed=true]:focus')
+    .waitFor();
   for (const name of [/使用量の詳細/, /^rg 1/, /モデルとスキル参照/]) {
     const trigger = page.getByRole("button", { name });
     await trigger.focus();

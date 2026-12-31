@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  useId,
+  useMemo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import type { ReplayV3, commandCounts } from "@trace-internal/sdk";
 import { useLocale } from "./locale.js";
 import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
@@ -6,10 +13,18 @@ import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 type Panel = "models" | "usage" | "history";
 type Props = {
   log: ReplayV3;
+  targets: Set<string>;
+  jump: (event: string) => void;
   counts?: ReturnType<typeof commandCounts>;
   onDirectory?: (directory: string) => void;
 };
-export function SessionSummary({ log, counts, onDirectory }: Props) {
+export function SessionSummary({
+  log,
+  counts,
+  onDirectory,
+  targets,
+  jump,
+}: Props) {
   const { m, number } = useLocale();
   const { key, directory, executions, usage } = log;
   const model = usage?.models.at(-1)?.model ?? m.unknown;
@@ -39,7 +54,7 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
   }, [panel]);
   const format = (n: number | null) => (n === null ? m.unknown : number(n));
   const bins = usage?.bins ?? [];
-  const peak = Math.max(1, ...bins.map((b) => b.output));
+
   const references = executions?.flatMap((e) =>
     e.skills.map((s) => ({ ...s, event: e.event })),
   );
@@ -92,18 +107,9 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
           {usage && usage.output !== null ? (
             <div className={styles.metric}>
               <b>{number(usage.output)}</b>
-              <div className={styles.bins} aria-hidden="true">
-                {bins.map((b) => (
-                  <span
-                    key={b.start}
-                    style={{
-                      height:
-                        (b.output ? Math.max(3, (b.output / peak) * 100) : 0) +
-                        "%",
-                    }}
-                  />
-                ))}
-              </div>
+              {bins.length > 0 && (
+                <Intervals usage={usage} targets={targets} jump={jump} />
+              )}
               {usage.coverage === "partial" && (
                 <small>{m.summaryPartial}</small>
               )}
@@ -296,6 +302,127 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
             </>
           )}
         </dialog>
+      )}
+    </div>
+  );
+}
+
+function Intervals({
+  usage,
+  targets,
+  jump,
+}: {
+  usage: NonNullable<ReplayV3["usage"]>;
+  targets: Set<string>;
+  jump: (event: string) => void;
+}) {
+  const { m, number } = useLocale();
+  const { bins, samples } = usage;
+  const peak = Math.max(1, ...bins.map((b) => b.output));
+  const [active, highlight] = useState<number>();
+  const [selected, select] = useState<number>();
+  const [tab, setTab] = useState(0);
+  const id = useId();
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const touchPreview = useRef(false);
+  const intervals = useMemo(
+    () =>
+      bins.map(({ start, end, output }) => {
+        const rows = samples.slice(start, end);
+        const event = rows.find((row) => targets.has(row.event))?.event;
+        const range =
+          number(start + 1) + (end > start + 1 ? "–" + number(end) : "");
+        const times = rows.flatMap((row) =>
+          row.time === null ? [] : [new Date(row.time).toISOString()],
+        );
+        const stamp = times.length
+          ? " · " + times[0] + (times.length > 1 ? " – " + times.at(-1) : "")
+          : "";
+        const label =
+          m.summarySample +
+          " " +
+          range +
+          " · " +
+          m.summaryOutput +
+          " " +
+          number(output) +
+          stamp +
+          (usage.coverage === "partial" ? " · " + m.summaryPartial : "") +
+          (!event ? " · " + m.noIntervalTarget : "");
+        return { label, event, output };
+      }),
+    [bins, samples, targets, m, number, usage.coverage],
+  );
+  return (
+    <div className={styles.intervals}>
+      <fieldset className={styles.bins} aria-label={m.summaryBins}>
+        {intervals.map(({ label, event, output }, i) => (
+          <button
+            key={bins[i].start}
+            type="button"
+            ref={(node) => {
+              buttons.current[i] = node;
+            }}
+            aria-label={label}
+            aria-disabled={!event}
+            aria-pressed={i === selected}
+            tabIndex={i === tab ? 0 : -1}
+            aria-describedby={active === i ? id : undefined}
+            onPointerDown={(e) => {
+              touchPreview.current = e.pointerType === "touch" && active !== i;
+            }}
+            onMouseEnter={() => highlight(i)}
+            onMouseLeave={(e) => {
+              if (document.activeElement !== e.currentTarget)
+                highlight(undefined);
+            }}
+            onFocus={() => {
+              setTab(i);
+              highlight(i);
+            }}
+            onBlur={() => highlight(undefined)}
+            onKeyDown={(e) => {
+              touchPreview.current = false;
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                e.preventDefault();
+                highlight(undefined);
+                return;
+              }
+              const delta =
+                e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+              if (delta) {
+                e.preventDefault();
+                buttons.current[
+                  (i + delta + bins.length) % bins.length
+                ]?.focus();
+              }
+            }}
+            onClick={() => {
+              if (!event || touchPreview.current) {
+                touchPreview.current = false;
+                highlight(i);
+                return;
+              }
+              select(i);
+              highlight(undefined);
+              jump(event);
+            }}
+          >
+            <span
+              style={{
+                height: output
+                  ? Math.max(4, (output / peak) * 100) + "%"
+                  : "2px",
+              }}
+            />
+          </button>
+        ))}
+      </fieldset>
+      {active !== undefined && (
+        <div className={styles.intervalHint} role="tooltip" id={id}>
+          {intervals[active].label}
+        </div>
       )}
     </div>
   );
