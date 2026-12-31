@@ -11,6 +11,14 @@ test("offline keyboard preview keeps filter state and exact revision after a jum
   assert.match(await row.innerText(), /2 executions/);
   const aside = page.getByRole("complementary");
   await aside.getByText("確認").waitFor();
+  await page.setViewportSize({ width: 2326, height: 1300 });
+  const frame = await page.locator("main").boundingBox();
+  const panel = await aside.boundingBox();
+  const list = await page.getByRole("list", { name: "Sessions" }).boundingBox();
+  assert.equal(frame.width, 1820);
+  const usable = panel.x + panel.width - list.x;
+  assert.equal(usable, 1756);
+  assert.ok(Math.abs(panel.width / usable - 0.28) < 0.01);
   assert.doesNotMatch(
     await page.locator("body").innerText(),
     /EXCLUDED|dir_[a-f0-9]{64}/,
