@@ -218,3 +218,22 @@ test("omitted assistant content leaves usage readable without a jump", () => {
   ]);
   expect(JSON.stringify(result.log)).not.toContain("EXCLUDED");
 });
+
+test("a tool question cannot receive an adjacent usage counter", () => {
+  const [meta, , measurement] = fixtures[1].records;
+  const tool = {
+    type: "response_item",
+    payload: {
+      type: "function_call",
+      name: "request_user_input_async",
+      call_id: "ask",
+      arguments: JSON.stringify({ questions: [{ title: "Pick a color?" }] }),
+    },
+  };
+  const result = inspect([meta, tool, measurement]);
+  const log = result.log!;
+  expect(log.events[0].kind).toBe("question");
+  expect(log.usage!.samples[0].target).toBeUndefined();
+  log.usage!.samples[0].target = "line2";
+  expect(() => readReplay(result.session, log)).toThrow();
+});

@@ -796,6 +796,14 @@ test("token intervals reveal folded off-window events and dismiss without closin
   expect(screen.queryByRole("tooltip")).toBeNull();
   await user.unhover(first);
   first.focus();
+  const second = screen.getByRole("button", { name: /Measurements 2 · Output tokens 19/ });
+  await user.hover(second);
+  await user.unhover(second);
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 0");
+  await user.keyboard("{Escape}");
+  await user.hover(second);
+  await user.unhover(second);
+  expect(screen.queryByRole("tooltip")).toBeNull();
   await user.keyboard("{ArrowRight}");
   expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 19");
   expect(document.querySelector('[data-event="line508"]')).toBeNull();
