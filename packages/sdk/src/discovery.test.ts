@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,4 +56,23 @@ test("explicit root rejects links, isolates failures and preserves source hashes
     expect.arrayContaining(["missing", "unsafe", "unreadable", "malformed"]),
   );
   expect(run(file)).toEqual([]);
+});
+
+test("oversized native rollouts cannot prevent discovery of readable neighbors", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const huge = join(
+    dir,
+    "rollout-2026-01-01T00-00-00-00000000-0000-4000-8000-000000000000.jsonl",
+  );
+  writeFileSync(huge, "");
+  truncateSync(huge, 2 ** 29);
+  writeFileSync(join(dir, "codex-small.jsonl"), "demo");
+  const warnings: string[] = [];
+  expect([...discover(dir, (code) => warnings.push(code))]).toEqual([
+    { provider: "codex", raw: "demo" },
+  ]);
+  expect(warnings).toEqual(["partial"]);
 });
