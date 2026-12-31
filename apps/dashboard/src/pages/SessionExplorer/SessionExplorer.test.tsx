@@ -756,3 +756,120 @@ test("opening a pending preview shares one read and returning revalidates", asyn
   await screen.findByText(/demo-0 <img> 参考/);
   expect(detail).toHaveBeenCalledTimes(2);
 });
+
+test("token intervals reveal folded off-window events and dismiss without closing Detail", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup(),
+    close = vi.fn();
+  const client = exchange("long");
+  const detail: typeof client.detail = async (key) => {
+    const r = await client.detail(key);
+    if (r.ok && r.value.log)
+      r.value.log.usage = {
+        coverage: "partial",
+        input: null,
+        cachedInput: null,
+        output: 19,
+        total: null,
+        models: [],
+        samples: [
+          { event: "line3", time: null, output: 0 },
+          { event: "line509", target: "line508", time: 5, output: 19 },
+        ],
+        bins: [
+          { start: 0, end: 1, output: 0 },
+          { start: 1, end: 2, output: 19 },
+        ],
+      };
+    return r;
+  };
+  const app = render(
+    <SessionDetail sessionKey={harbor} detail={detail} close={close} />,
+  );
+  const first = await screen.findByRole("button", {
+    name: /Measurements 1 · Output tokens 0/,
+  });
+  await user.hover(first);
+  expect(screen.getByRole("tooltip").textContent).toContain("Partial coverage");
+  await user.keyboard("{Escape}");
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  await user.unhover(first);
+  first.focus();
+  const second = screen.getByRole("button", {
+    name: /Measurements 2 · Output tokens 19/,
+  });
+  await user.hover(second);
+  await user.unhover(second);
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 0");
+  await user.keyboard("{Escape}");
+  await user.hover(second);
+  await user.unhover(second);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 19");
+  expect(document.querySelector('[data-event="line508"]')).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(close).toHaveBeenCalledTimes(1);
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
+  expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelectorAll("[data-event]").length).toBeLessThan(16);
+  app.rerender(
+    <SessionDetail
+      sessionKey={{ ...harbor, revision: 3 }}
+      detail={detail}
+      close={close}
+    />,
+  );
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Measurements 2/ })).toBeNull();
+});
+
+test("touch previews before jumping and an unmapped interval stays inspectable", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = exchange();
+  const detail: typeof client.detail = async (key) => {
+    const result = await client.detail(key);
+    if (result.ok && result.value.log)
+      result.value.log.usage = {
+        coverage: "partial",
+        input: null,
+        cachedInput: null,
+        output: 15,
+        total: null,
+        models: [],
+        samples: [
+          { event: "line6", time: 4, output: 4 },
+          { event: "line8", time: 5, output: 11 },
+        ],
+        bins: [
+          { start: 0, end: 1, output: 4 },
+          { start: 1, end: 2, output: 11 },
+        ],
+      };
+    return result;
+  };
+  render(
+    <SessionDetail sessionKey={harbor} close={() => {}} detail={detail} />,
+  );
+  const unavailable = await screen.findByRole("button", {
+    name: /Measurements 1 .*No matching event/,
+  });
+  expect(unavailable.getAttribute("aria-disabled")).toBe("true");
+  await user.click(unavailable);
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 4");
+  const next = screen.getByRole("button", {
+    name: /Measurements 2 · Output tokens 11/,
+  });
+  await user.pointer([{ keys: "[TouchA]", target: next }]);
+  expect(screen.getByRole("tooltip").textContent).toContain("Output tokens 11");
+  expect(next.getAttribute("aria-pressed")).toBe("false");
+  await user.pointer([{ keys: "[TouchA]", target: next }]);
+  expect(next.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement?.getAttribute("data-event")).toBeTruthy();
+});

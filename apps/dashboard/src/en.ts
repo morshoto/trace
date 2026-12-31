@@ -264,6 +264,7 @@ export const en = {
   summaryPattern: "Wildcard",
   detailHeading: "Session Detail",
   shellRuns: "Shell executions",
+  noIntervalTarget: "No matching event",
   summaryOutput: "Output tokens",
   summaryCommands: "Common commands",
   summaryUsage: "Usage details",

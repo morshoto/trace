@@ -188,6 +188,7 @@
         },
         {
           "event": "line13",
+          "target": "line12",
           "time": 86400002,
           "output": 2
         }
@@ -299,11 +300,13 @@
       "samples": [
         {
           "event": "line3",
+          "target": "line2",
           "time": 1,
           "output": 4
         },
         {
           "event": "line6",
+          "target": "line5",
           "time": 86400001,
           "output": 0
         }

@@ -336,6 +336,18 @@ function summary(mode: Parameters<typeof summaryExample>[0]): Story {
 }
 export const SessionSummary = summary("project");
 export const ModelChanges = summary("mixed");
+export const TokenIntervals: Story = {
+  ...summary("mixed"),
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /調査/ }));
+    const first = await canvas.findByRole("button", {
+      name: /Measurements 1 · Output tokens 4|測定番号 1 · 出力トークン 4/,
+    });
+    first.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent(/11/);
+  },
+};
 export const LongModel = summary("long");
 export const MissingSummary = summary("missing");
 

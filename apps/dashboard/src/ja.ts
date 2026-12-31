@@ -267,6 +267,7 @@ export const ja = {
   summaryPattern: "ワイルドカード",
   detailHeading: "セッション詳細",
   shellRuns: "シェル実行回数",
+  noIntervalTarget: "対応するイベントがありません",
   summaryOutput: "出力トークン",
   summaryCommands: "よく使うコマンド",
   summaryUsage: "使用量の詳細",

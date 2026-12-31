@@ -415,6 +415,20 @@ export const codexReader: Reader = {
           const usage = { scope: "cumulative" as const, tokens };
           if (previous.kind === "message" && previous.speaker === "assistant") {
             previous.usage = usage;
+            const measurement = accepted.at(-1)!;
+            const origin = accepted.at(-2);
+            if (
+              origin &&
+              !origin.child &&
+              !measurement.child &&
+              previous.source.line === origin.line &&
+              origin.line + 1 === measurement.line &&
+              !previous.source.agent &&
+              !agent &&
+              origin.segment === segment &&
+              body.turn_id === undefined
+            )
+              measurement.usageTarget = previous.id;
             continue;
           }
           const detail = details.at(-1);

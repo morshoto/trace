@@ -81,7 +81,14 @@ const usage = z
     output: count.nullable(),
     total: count.nullable(),
     coverage,
-    samples: z.array(z.strictObject({ event: id, time: stamp, output: count })),
+    samples: z.array(
+      z.strictObject({
+        event: id,
+        target: id.optional(),
+        time: stamp,
+        output: count,
+      }),
+    ),
     bins: z
       .array(z.strictObject({ start: count, end: count, output: count }))
       .max(20),
@@ -186,6 +193,26 @@ export function readReplay(scope: Key, input: unknown): ReplayV3 {
     executions.add(e.id);
   }
   if (data.usage) {
+    const events = new Map(data.events.map((e) => [e.event, e]));
+    for (const sample of data.usage.samples) {
+      if (sample.target === undefined) continue;
+      const target = events.get(sample.target),
+        measurement = events.get(sample.event);
+      requireValid(
+        data.key.provider === "codex" &&
+          !!target &&
+          !!measurement &&
+          target.role === "assistant" &&
+          ["message", "progress", "final"].includes(target.kind) &&
+          target.confidence === "observed" &&
+          target.agent === null &&
+          measurement.kind === "gap" &&
+          measurement.agent === null &&
+          target.source.segment === measurement.source.segment &&
+          target.source.line + 1 === measurement.source.line &&
+          target.order < measurement.order,
+      );
+    }
     const order = new Map(data.events.map((e) => [e.event, e.order]));
     for (const series of [data.usage.models, data.usage.samples]) {
       let previous = -1;

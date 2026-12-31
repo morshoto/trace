@@ -186,3 +186,54 @@ test("an unchanged snapshot preserves a pending mirror in any channel order", ()
     4,
   );
 });
+
+test("reject foreign, future and cross-segment token destinations", () => {
+  const result = inspect(fixtures[1].records);
+  const log = result.log!;
+  for (const target of ["foreign", "line5", "line3"]) {
+    const copy = structuredClone(log);
+    Object.assign(copy.usage!.samples[0], { target });
+    expect(() => readReplay(result.session, copy)).toThrow();
+  }
+  const copy = structuredClone(log);
+  copy.events[0].source.segment++;
+  expect(() => readReplay(result.session, copy)).toThrow();
+  expect(() => readReplay({ ...result.session, revision: 2 }, log)).toThrow();
+});
+
+test("omitted assistant content leaves usage readable without a jump", () => {
+  const [meta, , measurement] = fixtures[1].records;
+  const hidden = {
+    type: "response_item",
+    payload: {
+      type: "message",
+      role: "assistant",
+      phase: "analysis",
+      content: [{ type: "output_text", text: "EXCLUDED" }],
+    },
+  };
+  const result = inspect([meta, hidden, measurement]);
+  expect(result.log?.usage?.samples).toEqual([
+    { event: "line3", time: 1, output: 4 },
+  ]);
+  expect(JSON.stringify(result.log)).not.toContain("EXCLUDED");
+});
+
+test("a tool question cannot receive an adjacent usage counter", () => {
+  const [meta, , measurement] = fixtures[1].records;
+  const tool = {
+    type: "response_item",
+    payload: {
+      type: "function_call",
+      name: "request_user_input_async",
+      call_id: "ask",
+      arguments: JSON.stringify({ questions: [{ title: "Pick a color?" }] }),
+    },
+  };
+  const result = inspect([meta, tool, measurement]);
+  const log = result.log!;
+  expect(log.events[0].kind).toBe("question");
+  expect(log.usage!.samples[0].target).toBeUndefined();
+  log.usage!.samples[0].target = "line2";
+  expect(() => readReplay(result.session, log)).toThrow();
+});
