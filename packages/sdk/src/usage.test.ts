@@ -186,3 +186,17 @@ test("an unchanged snapshot preserves a pending mirror in any channel order", ()
     4,
   );
 });
+
+test("reject foreign, future and cross-segment token destinations", () => {
+  const result = inspect(fixtures[1].records);
+  const log = result.log!;
+  for (const target of ["foreign", "line5", "line3"]) {
+    const copy = structuredClone(log);
+    Object.assign(copy.usage!.samples[0], { target });
+    expect(() => readReplay(result.session, copy)).toThrow();
+  }
+  const copy = structuredClone(log);
+  copy.events[0].source.segment++;
+  expect(() => readReplay(result.session, copy)).toThrow();
+  expect(() => readReplay({ ...result.session, revision: 2 }, log)).toThrow();
+});
