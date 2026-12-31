@@ -1,5 +1,9 @@
 import {
   appendFileSync,
+  statSync,
+  utimesSync,
+  renameSync,
+  symlinkSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -153,7 +157,11 @@ test("inspect validates a pinned snapshot once and checks it before and after re
 });
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
-  return { ...fs, openSync: vi.fn(fs.openSync) };
+  return {
+    ...fs,
+    openSync: vi.fn(fs.openSync),
+    readFileSync: vi.fn(fs.readFileSync),
+  };
 });
 
 test("single detail verifies its source first among equal-sized siblings and survives rotation", async ({
@@ -185,4 +193,68 @@ test("single detail verifies its source first among equal-sized siblings and sur
   expect(await browser.inspect(key)).toEqual({ ok: false, error: "stale" });
   writeFileSync(file("0"), data("c"));
   expect(await browser.inspect(key)).toMatchObject({ ok: true });
+});
+
+test("warm worker projections validate watched inputs without rereading unchanged bodies", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "watched-"));
+  const root = join(dir, "source"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const path = join(root, "codex-a.jsonl"),
+    other = join(root, "codex-b.jsonl");
+  const record = (id: string) =>
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id, cli_version: "synthetic-1" },
+    }) + "\n";
+  writeFileSync(path, record("a"));
+  writeFileSync(other, record("b"));
+  syncSessions(cache, root, () => {});
+  writeFileSync(join(root, "codex-0-unrelated.jsonl"), " ".repeat(4096));
+  const browser = createSessionBrowser(cache, root, { watchSources: true });
+  onTestFinished(() => {
+    browser.close?.();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const reads = vi.mocked(readFileSync);
+  const bodies = () =>
+    reads.mock.calls.filter(([file]) => typeof file === "number").length;
+  reads.mockClear();
+  expect(await browser.stats({ facets: true })).toMatchObject({
+    ok: true,
+    value: { sessions: 2 },
+  });
+  expect(bodies()).toBe(2);
+  reads.mockClear();
+  const search = () => browser.search({ facets: true, limit: 25 });
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 2 } },
+  });
+  expect(bodies()).toBe(0);
+  const original = statSync(path);
+  writeFileSync(path, record("x"));
+  utimesSync(path, original.atime, original.mtime);
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 1, unavailable: 1 } },
+  });
+  writeFileSync(path, record("a"));
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 2 } },
+  });
+  renameSync(other, join(root, "codex-renamed.jsonl"));
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 2 } },
+  });
+  rmSync(path);
+  symlinkSync(join(root, "codex-renamed.jsonl"), path);
+  expect(await search()).toMatchObject({
+    ok: true,
+    value: { coverage: { available: 1 } },
+  });
 });
