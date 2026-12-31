@@ -111,3 +111,18 @@ test("Overview excludes only unavailable inputs and recovers on sync", async ({
   sync();
   expect(await browser.stats({})).toEqual({ ok: false, error: "stale" });
 });
+
+test("invalid pinned bytes cannot masquerade as an empty workspace", ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "invalid-pin-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "input"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  syncSessions(cache, root, () => {});
+  for (const bytes of ["{", "null", '{"version":99}']) {
+    writeFileSync(join(cache, "index.json"), bytes);
+    expect(() => createSessionBrowser(cache, root)).toThrow("invalid cache");
+  }
+});

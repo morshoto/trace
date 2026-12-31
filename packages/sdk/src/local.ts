@@ -209,7 +209,10 @@ function openIndex(
       // Bind validation to the exact bytes read. Every comparison rechecks the
       // cache path and file, even for a same-size replacement.
       const bytes = readBytes();
-      const files = bytes === null ? [] : checkpoints(readSnapshot(bytes));
+      const data = readSnapshot(bytes);
+      if (bytes !== null && data?.version !== 3)
+        throw new IndexError("invalid cache");
+      const files = bytes === null ? [] : checkpoints(data);
       return {
         files,
         current: () =>
