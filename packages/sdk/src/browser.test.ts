@@ -108,7 +108,13 @@ test("inspect validates a pinned snapshot once and checks it before and after re
   const bytes = readFileSync(index, "utf8");
   const parse = vi.spyOn(JSON, "parse");
   const key = { provider: "codex" as const, id: "last", revision: 1 };
+  const encode = vi.spyOn(JSON, "stringify");
   const browser = createSessionBrowser(cache, root);
+  const snapshots = encode.mock.calls.filter(([value]) =>
+    Array.isArray(value) ? value[0]?.summary : value?.files?.[0]?.summary,
+  );
+  encode.mockRestore();
+  expect(snapshots).toHaveLength(1);
   const open = vi.mocked(openSync);
   open.mockClear();
   expect(await browser.inspect(key)).toMatchObject({ ok: true });
