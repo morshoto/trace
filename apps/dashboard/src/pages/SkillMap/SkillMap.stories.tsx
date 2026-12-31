@@ -148,36 +148,48 @@ export const FailedRerun = evaluationStory("failed", "run");
 import { evaluationFixture } from "../../../qa/evaluation-example.js";
 
 function scopeStory(
-  mode: "partial" | "blocked" | "consent" | "disabled",
+  mode: "partial" | "blocked" | "consent" | "disabled" | "experimental",
 ): Story {
   const { view, client } = evaluationFixture("ready");
   if (mode === "disabled") view.codex = false;
-  if (mode === "blocked") {
+  if (mode === "experimental") {
+    view.key = { ...view.key, provider: "claude" };
+    view.reports = [];
+  }
+  if (mode === "blocked" || mode === "experimental") {
     view.choices = [];
     view.eligibility = {
       version: 1,
       key: view.key,
       tier: "view_only",
-      reason: "ambiguous",
+      reason: mode === "experimental" ? "version" : "ambiguous",
       eligible: 0,
       total: 2,
-      excluded: { ambiguous: 2 },
+      excluded: mode === "experimental" ? { version: 2 } : { ambiguous: 2 },
     };
   }
   return {
     args: { sessionKey: view.key, evaluation: client },
     play: async ({ canvas }) => {
-      if (mode === "blocked") {
+      if (mode === "blocked" || mode === "experimental") {
+        if (mode === "experimental")
+          await expect(
+            await canvas.findByText(
+              /Claude Code support is experimental|Claude Code は試験対応/,
+            ),
+          ).toBeVisible();
         await expect(
           await canvas.findByText(/View only|閲覧のみ/),
         ).toBeVisible();
         return;
       }
-      const field = await canvas.findByRole("combobox", {
-        name: /^Evaluator$|^評価方法$/,
-      });
+      await expect(
+        await canvas.findByText(/Local rubric only|端末内の評価基準のみ/),
+      ).toBeVisible();
+      await expect(
+        canvas.queryByRole("combobox", { name: /^Evaluator$|^評価方法$/ }),
+      ).toBeNull();
       if (mode === "consent") {
-        await userEvent.selectOptions(field, "codex");
         await userEvent.selectOptions(
           canvas.getByRole("combobox", {
             name: /^Profile$|^評価プロファイル$/,
@@ -188,7 +200,7 @@ function scopeStory(
           canvas.getByRole("button", { name: /^Evaluate$|^評価する$/ }),
         );
         await expect(await canvas.findByRole("dialog")).toHaveTextContent(
-          "synthetic.invalid",
+          "local-rubric-v1",
         );
       }
     },
@@ -198,3 +210,4 @@ export const MixedEvidence = scopeStory("partial");
 export const BlockedEvidence = scopeStory("blocked");
 export const PrivatePreview = scopeStory("consent");
 export const OfflineOnly = scopeStory("disabled");
+export const ExperimentalProvider = scopeStory("experimental");
