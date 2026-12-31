@@ -1,10 +1,6 @@
 // Run after pnpm build. Package only into a caller-owned private directory.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve, basename } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   constants,
   copyFileSync,
@@ -15,6 +11,10 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 if (process.argv.length !== 3) throw Error("Expected an output directory");
@@ -37,13 +37,16 @@ const deps = {
 };
 const manifest = {
   name: "trace-mentor",
-  version: "0.0.11",
-  private: true,
+  version: "0.1.0",
+  description:
+    "Review local coding sessions with offline rubrics and a private browser dashboard.",
+  repository: { type: "git", url: "git+https://github.com/morshoto/trace.git" },
+  publishConfig: { access: "public" },
   type: "module",
   license: "MIT",
   engines: { node },
   bin: { "trace-mentor": "bin/trace-mentor.mjs" },
-  files: ["bin", "apps", "chunks", "notices", "LICENSE"],
+  files: ["bin", "apps", "chunks", "notices", "LICENSE", "README.md"],
   dependencies: Object.fromEntries(
     Object.entries(deps).map(([name, dir]) => [
       name,
@@ -57,6 +60,7 @@ try {
     join(stage, "package.json"),
     JSON.stringify(manifest, null, 2) + "\n",
   );
+  copyFileSync("docs/package.md", join(stage, "README.md"));
   copyFileSync("LICENSE", join(stage, "LICENSE"));
   mkdirSync(join(stage, "bin"));
   writeFileSync(
@@ -72,7 +76,23 @@ if (process.versions.node !== "${node}") {
 `,
     { mode: 0o755 },
   );
-  await build({
+  const sdk = resolve("packages/sdk/dist");
+  const { metafile } = await build({
+    metafile: true,
+    plugins: [
+      {
+        name: "local-only",
+        setup(builder) {
+          builder.onResolve(
+            { filter: /^\.\/codex-evaluator\.js$/ },
+            ({ resolveDir }) => {
+              if (resolveDir === sdk)
+                return { path: join(sdk, "local-only.js") };
+            },
+          );
+        },
+      },
+    ],
     absWorkingDir: process.cwd(),
     entryPoints: [
       "apps/cli/dist/index.js",
@@ -95,6 +115,9 @@ if (process.versions.node !== "${node}") {
     minify: true,
     legalComments: "inline",
   });
+  const inputs = Object.keys(metafile.inputs).map((path) => resolve(path));
+  assert.ok(inputs.includes(join(sdk, "local-only.js")));
+  assert.ok(!inputs.includes(join(sdk, "codex-evaluator.js")));
   for (const [page, html] of [
     ["web", "index.html"],
     ["presentation", "presentation.html"],

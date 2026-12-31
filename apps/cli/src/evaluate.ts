@@ -1,13 +1,13 @@
 import { parseArgs } from "node:util";
 import {
   codexEvaluator,
-  previewEvaluation,
+  type EvaluationAttempt,
   evaluationEligibility,
   localRubric,
   ProfileError,
-  runEvaluation,
+  previewEvaluation,
   readEvaluations,
-  type EvaluationAttempt,
+  runEvaluation,
 } from "@trace-internal/sdk";
 
 function summary({ model, mode, status, scores, id }: EvaluationAttempt) {
@@ -50,6 +50,16 @@ export async function evaluateCommand(
     });
     const { root, cache, provider, id, revision, evaluator, profile, json } =
       values;
+    const selected = evaluator === "codex" ? codexEvaluator() : localRubric;
+    if (
+      !selected ||
+      (evaluator !== undefined &&
+        evaluator !== "codex" &&
+        evaluator !== localRubric.model)
+    ) {
+      console.error("Unsupported evaluator. Use --evaluator local-rubric-v1.");
+      return evaluator === "codex" ? 1 : 2;
+    }
     if (
       tokens.length !== Object.keys(values).length ||
       !root ||
@@ -67,7 +77,7 @@ export async function evaluateCommand(
       ((history || values.eligibility) && values.preview) ||
       (history || values.eligibility
         ? evaluator !== undefined || profile !== undefined || values.force
-        : evaluator !== localRubric.model && evaluator !== "codex") ||
+        : evaluator === undefined) ||
       profile === ""
     )
       throw Error();
@@ -98,8 +108,6 @@ export async function evaluateCommand(
         );
         return 0;
       }
-      const selected = evaluator === "codex" ? codexEvaluator() : localRubric;
-      if (!selected) throw Error();
       if (values.preview) {
         const preview = await previewEvaluation(cache, root, key, {
           evaluator: selected,
@@ -153,7 +161,7 @@ export async function evaluateCommand(
     }
   } catch {
     console.error(
-      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --eligibility | --evaluator local-rubric-v1|codex [--profile FILE] [--preview | --confirm] [--force]"} [--json]`,
+      `Usage: trace-mentor ${command} ${usage}${history ? "" : " --eligibility | --evaluator local-rubric-v1 [--profile FILE] [--preview] [--force]"} [--json]`,
     );
     return 2;
   }

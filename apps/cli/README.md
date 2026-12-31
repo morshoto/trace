@@ -264,32 +264,18 @@ other sessions. Changed inputs, unknown evidence and malformed results fail
 closed. Adapter code runs in-process and must be trusted to stay offline.
 There is no automatic fallback.
 
-### Preview an opt-in Codex request
+### Local-only evaluation in 0.1.0
 
-Keep external evaluation disabled unless team policy permits a specific
-Codex model. The trusted launch environment must supply
-`TRACE_CODEX_POLICY=allow`, `TRACE_CODEX_MODEL` (exact Codex model ID, including the Sol catalog IDs gpt-6.2-sol, gpt-6.1-sol, gpt-6-sol and gpt-5.6-sol)
-and `TRACE_CODEX_API_KEY` through a private credential manager. Never pass
-the key as an argument or include it in fixtures. The adapter uses only
-the OpenAI Responses API at `https://api.openai.com/v1/responses` with
-storage disabled, no tools, no redirects and a 30-second request timeout.
-Provider retention rules still apply. It does not use a local Codex login.
+The installed CLI accepts only `--evaluator local-rubric-v1`. Add
+`--preview` to inspect the private input without starting an attempt.
+Keep the prompt, metric examples and evidence local. A team profile changes
+the rubric and does not enable an external evaluator.
 
-For approved invented data, replace `--evaluator local-rubric-v1` above
-with `--evaluator codex --preview` and include the desired team profile.
-Review the destination, model, session revision, profile, prompt, metrics
-and every excerpt privately. Stop if any content is outside the approved
-scope. To approve that single request, repeat the same arguments replacing
-`--preview` with `--confirm` and enter the confirmation at the prompt.
-It expires after five minutes. A new Codex preview for that session replaces
-it. Do not share, log or automate confirmations. Local rubric previews also
-show private input but need no external consent.
-
-Progress goes to stderr. Interrupt with Ctrl-C. Failed attempts retain prior
-results. A cache hit skips inference. With eligible evidence both fresh
-analysis and reused extraction can invoke the model. Use `--force` only to
-bypass score reuse. The configured model must match the returned model ID.
-Actual availability and latency require separate installed verification.
+The package excludes the experimental remote adapter. It rejects Codex
+evaluation requests, even with old launch settings or a prior confirmation.
+Codex session files remain readable without a provider credential or an
+installed Codex CLI. AI evaluation and Codex CLI integration are deferred
+to v0.1.1.
 
 ### Read evaluation history
 
