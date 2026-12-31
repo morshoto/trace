@@ -371,6 +371,8 @@ test("worker reuses only its last verified detail and revokes it", async ({
   syncSessions(cache, root, () => {});
   const local = createSessionBrowser(cache, root);
   const inspect = vi.spyOn(local, "inspect");
+  vi.useFakeTimers();
+  onTestFinished(() => vi.useRealTimers());
   const memo = workerDetails(local);
   const key = { provider: "codex", id: "codex-normal", revision: 1 };
   const get = () =>
@@ -384,7 +386,22 @@ test("worker reuses only its last verified detail and revokes it", async ({
   expect(
     await dispatch(local, { op: "detail", key: { ...key, root } }, memo),
   ).toEqual({ ok: false, error: "invalid" });
+  const other = {
+    ...local,
+    inspect: async () => ({ ok: false, error: "missing" }) as const,
+  };
+  expect(await dispatch(other, { op: "detail", key }, memo)).toEqual({
+    ok: false,
+    error: "missing",
+  });
+  vi.advanceTimersByTime(30000);
+  expect(await get()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(2);
+  inspect.mockClear();
   memo.clear();
+  const pending = get();
+  memo.clear();
+  expect(await pending).toEqual(first);
   expect(await get()).toEqual(first);
   expect(inspect).toHaveBeenCalledTimes(2);
   writeFileSync(file, raw.replace("codex-normal", "codex-other1"));
