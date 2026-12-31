@@ -10,7 +10,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import { codexReader, localIndex, syncSessions } from "./index.js";
+import {
+  createSessionBrowser,
+  codexReader,
+  localIndex,
+  syncSessions,
+} from "./index.js";
 
 const header = (id: number) =>
   JSON.stringify({
@@ -156,4 +161,34 @@ test("an in-file identity conflict cannot evict a previously usable session", ({
   );
   expect(() => run()).toThrow("conflict");
   expect(bytes()).toEqual(saved);
+});
+
+test("native dated Codex rollouts reach the session browser without renaming", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "trace-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "sessions"),
+    cache = join(dir, "cache");
+  const day = join(root, "2026", "12", "30");
+  mkdirSync(day, { recursive: true });
+  const path = join(
+    day,
+    "rollout-2026-12-30T09-00-00-00000000-0000-4000-8000-000000000001.jsonl",
+  );
+  const raw = header(91) + line + "\n";
+  writeFileSync(path, raw);
+  writeFileSync(join(day, "unrelated.jsonl"), header(92) + line);
+  writeFileSync(join(day, "rollout-not-a-session.jsonl"), header(93) + line);
+  const run = () => syncSessions(cache, root, () => {});
+  expect(run()).toEqual({ count: 1, warnings: 0 });
+  expect(run()).toEqual({ count: 1, warnings: 0 });
+  const browser = createSessionBrowser(cache, root);
+  const page = await browser.search({ limit: 10 });
+  if (!page.ok) throw Error("Search failed");
+  expect(page.value.items.map((row) => row.id)).toEqual(["demo91"]);
+  const { provider, id, revision } = page.value.items[0]!;
+  const detail = await browser.inspect({ provider, id, revision });
+  expect(detail.ok && detail.value.session.events.length).toBeGreaterThan(0);
+  expect(readFileSync(path, "utf8")).toBe(raw);
 });
