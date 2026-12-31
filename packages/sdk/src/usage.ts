@@ -207,7 +207,11 @@ export function usage(input: ProjectionInput): LogUsage | null {
     if (delta.output !== undefined)
       samples.push({
         event,
-        ...(usageTarget ? { target: usageTarget } : {}),
+        // A native completion proves only the turn record's own usage.
+        ...(usageTarget &&
+        (type !== "token_usage_record" || raw === body?.usage)
+          ? { target: usageTarget }
+          : {}),
         time,
         output: delta.output,
       });
