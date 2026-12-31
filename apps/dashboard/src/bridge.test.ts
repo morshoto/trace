@@ -396,9 +396,17 @@ test("worker reuses only its last verified detail and revokes it", async ({
     ok: false,
     error: "missing",
   });
-  vi.advanceTimersByTime(30000);
+  // Simulate a blocked worker whose eviction callback has not fired yet.
+  const clock = vi
+    .spyOn(performance, "now")
+    .mockReturnValue(performance.now() + 30001);
   expect(await get()).toEqual(first);
   expect(inspect).toHaveBeenCalledTimes(2);
+  clock.mockRestore();
+  inspect.mockClear();
+  vi.advanceTimersByTime(30000);
+  expect(await get()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(1);
   inspect.mockClear();
   memo.clear();
   const pending = get();
