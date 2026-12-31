@@ -9,12 +9,13 @@ import { localIndex, pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
 import {
-  sessionStats,
+  aggregate,
   validStatsFilters,
   type StatsFilters,
   type SessionStats,
   type IndexCoverage,
 } from "./stats.js";
+import type { Projected } from "./summary.js";
 import { hash, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
@@ -25,14 +26,19 @@ const digest = (value: unknown) =>
 const fold = (s: string) => s.normalize("NFC").toLowerCase();
 const latest = (files: Checkpoint[]) => snapshot(files.map((f) => f.row));
 
-function load(root: string, files: Checkpoint[], keys: Key[]) {
+function scan<T>(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  project: (file: Checkpoint, bytes: Buffer) => T,
+) {
   const wanted = new Set(keys.map(identity));
   const byHash = new Map(
     files
       .filter((f) => wanted.has(identity(f.row)))
       .map((f) => [f.fingerprint, f]),
   );
-  const result = new Map<string, Inspection>();
+  const result = new Map<string, T>();
   // Only a complete checkpoint gives the exact byte length. An incomplete
   // tail still participates in the fingerprint and must be read in full.
   const only = byHash.size === 1 ? byHash.values().next().value : undefined;
@@ -42,41 +48,47 @@ function load(root: string, files: Checkpoint[], keys: Key[]) {
     for (const { provider, bytes } of sources(root, () => {}, size)) {
       const file = byHash.get(hash(provider, bytes));
       if (!file) continue;
-      const raw = new TextDecoder("utf-8", { fatal: true }).decode(
-        bytes.subarray(0, file.offset),
-      );
-      const item = (provider === "codex" ? codexReader : claudeReader).read(
-        raw,
-      );
-      if (
-        !item.ok ||
-        identity(item.session) !== identity(file.row) ||
-        replayDigest(item) !== file.digest
-      )
-        throw Error("stale");
-      // Verify the original digest before dropping private provider wrappers.
-      if (provider === "codex" && item.log) {
-        const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
-        for (const e of item.session.events) {
-          const kind = kinds.get(e.id);
-          if (
-            e.kind === "message" &&
-            (e.speaker === "context" ||
-              kind === "reply" ||
-              kind === "goal" ||
-              kind === "gap")
-          ) {
-            e.speaker = "context";
-            e.text = "[omitted]";
-          }
-          if (e.kind === "tool" && (kind === "gap" || kind === "question"))
-            e.output = "";
-        }
-      }
-      result.set(identity(file.row), item);
+      result.set(identity(file.row), project(file, bytes));
       if (result.size === wanted.size) break;
     }
   return result;
+}
+
+function decode(file: Checkpoint, bytes: Buffer) {
+  const { provider } = file.row;
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(
+    bytes.subarray(0, file.offset),
+  );
+  const item = (provider === "codex" ? codexReader : claudeReader).read(raw);
+  if (
+    !item.ok ||
+    identity(item.session) !== identity(file.row) ||
+    replayDigest(item) !== file.digest
+  )
+    throw Error("stale");
+  // Verify the original digest before dropping private provider wrappers.
+  if (provider === "codex" && item.log) {
+    const kinds = new Map(item.log.events.map((e) => [e.event, e.kind]));
+    for (const e of item.session.events) {
+      const kind = kinds.get(e.id);
+      if (
+        e.kind === "message" &&
+        (e.speaker === "context" ||
+          kind === "reply" ||
+          kind === "goal" ||
+          kind === "gap")
+      ) {
+        e.speaker = "context";
+        e.text = "[omitted]";
+      }
+      if (e.kind === "tool" && (kind === "gap" || kind === "question"))
+        e.output = "";
+    }
+  }
+  return item;
+}
+function load(root: string, files: Checkpoint[], keys: Key[]) {
+  return scan(root, files, keys, decode);
 }
 
 export function readIndexedSessions(cache: string, root: string): Inspection[] {
@@ -149,7 +161,7 @@ export function createSessionBrowser(cache: string, root: string) {
   );
   function coverage(
     indexed: number,
-    found: Map<string, Inspection>,
+    found: Map<string, Projected>,
     matched: number,
   ): IndexCoverage {
     return {
@@ -168,14 +180,17 @@ export function createSessionBrowser(cache: string, root: string) {
       const scoped = rows.filter(
         (r) => !filters.provider || r.provider === filters.provider,
       );
-      const found = load(root, files, scoped);
-      const value = sessionStats([...found.values()], filters);
+      const found = scan(root, files, scoped, (file) => file);
+      const value = aggregate([...found.values()], filters);
       value.coverage = coverage(scoped.length, found, value.sessions);
       return current() ? { ok: true, value } : { ok: false, error: "stale" };
     } catch {
       return { ok: false, error: "failed" };
     }
   }
+  // Retain at most one query digest and one boolean per pinned source, never text.
+  let lastQuery = "";
+  const hits = new Map<string, boolean>();
   const search: SessionSearch = async (q) => {
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {
@@ -195,7 +210,23 @@ export function createSessionBrowser(cache: string, root: string) {
       const rich = !!(q.facets || q.directory || q.hour !== undefined);
       const need = !!(keyword || dateMode || rich);
       const inputs = rich ? scoped : need ? candidates : [];
-      const found = load(root, files, inputs);
+      const query = digest(keyword);
+      if (keyword && lastQuery !== query) {
+        lastQuery = query;
+        hits.clear();
+      }
+      const found = scan(root, files, inputs, (file, bytes) => {
+        if (keyword && !hits.has(file.fingerprint)) {
+          hits.set(
+            file.fingerprint,
+            fold(file.row.id).includes(keyword) ||
+              permitted(decode(file, bytes), (s) => fold(s).includes(keyword)),
+          );
+        }
+        return file;
+      });
+      const within = (date: string) =>
+        (!from || date >= from) && (!to || date <= to);
       const dirs = directoryLabels(found.values());
       const readable = digest(
         inputs.filter((r) => found.has(identity(r))).map(identity),
@@ -235,30 +266,22 @@ export function createSessionBrowser(cache: string, root: string) {
           q.hour === undefined &&
           dateMode &&
           (from || to) &&
-          !item.activity.events.some((e) => inRange(e.time)) &&
-          !item.log?.events.some((e) => inRange(e.time))
+          !item.summary.activity.some(within)
         )
           return false;
         if (
           q.directory &&
-          (item.log?.directory?.key ?? "unknown") !== q.directory
+          (item.summary.directory?.key ?? "unknown") !== q.directory
         )
           return false;
         if (
           q.hour !== undefined &&
-          !item.log?.executions?.some(
-            (e) =>
-              e.kind === "shell" &&
-              e.time !== null &&
-              inRange(e.time) &&
-              new Date(e.time).getUTCHours() === q.hour,
+          !item.summary.hours?.some(
+            ([date, hour]) => within(date) && hour === q.hour,
           )
         )
           return false;
-        return (
-          fold(r.id).includes(keyword) ||
-          permitted(item, (s) => fold(s).includes(keyword))
-        );
+        return !keyword || hits.get(item.fingerprint);
       });
       if (!current() || (start > 0 && start >= matches.length))
         return { ok: false, error: "stale" };

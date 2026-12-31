@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { summarySchema, type Summary } from "./summary.js";
 import { snapshot, type SessionIndex, type SessionRow } from "./ports.js";
 
 function validate(row: SessionRow) {
@@ -45,6 +46,7 @@ export type Checkpoint = {
   digest: string;
   row: SessionRow;
   partial: boolean;
+  summary: Summary;
 };
 type Local = SessionIndex & {
   checkpoints(): Checkpoint[];
@@ -52,7 +54,7 @@ type Local = SessionIndex & {
 };
 function normalized(files: Checkpoint[]) {
   return files.map(
-    ({ fingerprint, complete, offset, digest, row, partial }) => {
+    ({ fingerprint, complete, offset, digest, row, partial, summary }) => {
       if (
         ![fingerprint, complete, digest].every(
           (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
@@ -70,6 +72,7 @@ function normalized(files: Checkpoint[]) {
         digest,
         row: snapshot([row])[0],
         partial,
+        summary: summarySchema.parse(summary),
       };
     },
   );
@@ -177,11 +180,18 @@ function openIndex(
   function encode(rows: SessionRow[]) {
     return JSON.stringify({ version: 2, binding, rows });
   }
+  function encodeFiles(files: Checkpoint[]) {
+    const checksum = createHash("sha256")
+      .update(binding)
+      .update(JSON.stringify(files))
+      .digest("hex");
+    return JSON.stringify({ version: 4, binding, files, checksum });
+  }
   function checkpoints(data = readSnapshot()) {
-    if (data?.version !== 3) return [];
+    if (data?.version !== 4) return [];
     if (!Array.isArray(data.files)) throw new IndexError("invalid cache");
     const files = normalized(data.files);
-    if (JSON.stringify({ version: 3, binding, files }) !== JSON.stringify(data))
+    if (encodeFiles(files) !== JSON.stringify(data))
       throw new IndexError("invalid cache");
     return files;
   }
@@ -210,7 +220,7 @@ function openIndex(
       // cache path and file, even for a same-size replacement.
       const bytes = readBytes();
       const data = readSnapshot(bytes);
-      if (bytes !== null && data?.version !== 3)
+      if (bytes !== null && data?.version !== 4)
         throw new IndexError("invalid cache");
       const files = bytes === null ? [] : checkpoints(data);
       return {
@@ -256,12 +266,12 @@ function openIndex(
     publish(input) {
       const files = normalized(input);
       snapshot(files.map((f) => f.row));
-      commit(JSON.stringify({ version: 3, binding, files }));
+      commit(encodeFiles(files));
     },
     list() {
       const data = readSnapshot();
       if (data === undefined) return [];
-      if (data?.version === 3)
+      if (data?.version === 4)
         return snapshot(checkpoints(data).map((f) => f.row));
       if (data?.version !== 2 || !Array.isArray(data.rows))
         throw new IndexError("invalid cache");

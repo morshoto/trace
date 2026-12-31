@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
+import { summarize } from "./summary.js";
 import { sources } from "./discovery.js";
 import { type Checkpoint, localIndex } from "./local.js";
 import { type Provider, type Reader, type Report, snapshot } from "./ports.js";
@@ -94,6 +95,7 @@ function checkpoint(
         row,
         digest: replayDigest(result),
         partial: result.warnings.includes("partial"),
+        summary: summarize(result),
       };
     }
   }
