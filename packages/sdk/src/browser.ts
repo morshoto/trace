@@ -230,7 +230,11 @@ export function createSessionBrowser(cache: string, root: string) {
       matched,
     };
   }
-  async function stats(filters: StatsFilters): Promise<Result<SessionStats>> {
+  async function stats(input: StatsFilters): Promise<Result<SessionStats>> {
+    const filters =
+      input && !Array.isArray(input) && typeof input === "object"
+        ? { ...input }
+        : input;
     if (!validStatsFilters(filters)) return { ok: false, error: "invalid" };
     try {
       if (!current()) return { ok: false, error: "stale" };
@@ -248,7 +252,8 @@ export function createSessionBrowser(cache: string, root: string) {
   // Retain at most one query digest and one boolean per pinned source, never text.
   let lastQuery = "";
   let cachedHits = new Map<string, boolean>();
-  const search: SessionSearch = async (q) => {
+  const search: SessionSearch = async (input) => {
+    const q = { ...input };
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {
       if (!current()) return { ok: false, error: "stale" };
