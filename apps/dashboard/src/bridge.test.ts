@@ -1,12 +1,22 @@
-import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { vi, expect, test } from "vitest";
 import { createClient, type Key } from "../../../contracts/v2/client.mjs";
 import {
+  createSessionBrowser,
+  syncSessions,
   claudeReader,
   codexReader,
   type SessionQuery,
 } from "../../../packages/sdk/src/index.js";
-import { dispatch } from "./bridge.js";
+import { workerDetails, dispatch } from "./bridge.js";
 
 const records = [claudeReader, codexReader].map((reader) => {
   const replay = reader.read(
@@ -345,4 +355,44 @@ test("preview accepts a job and evaluator but never browser-supplied scope", asy
     { evaluator: "other" },
   ])
     expect((await send({ ...preview, ...extra })).ok).toBe(false);
+});
+
+test("worker reuses only its last verified detail and revokes it", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "detail-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "source"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-a.jsonl");
+  const raw = readFileSync("fixtures/synthetic/v1/codex-normal.jsonl", "utf8");
+  writeFileSync(file, raw);
+  syncSessions(cache, root, () => {});
+  const local = createSessionBrowser(cache, root);
+  const inspect = vi.spyOn(local, "inspect");
+  const memo = workerDetails(local);
+  const key = { provider: "codex", id: "codex-normal", revision: 1 };
+  const get = () =>
+    dispatch(local, { op: "detail", key }, memo).then((r) =>
+      structuredClone(r),
+    );
+  const first = await get();
+  expect(first.ok).toBe(true);
+  expect(await get()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(1);
+  expect(
+    await dispatch(local, { op: "detail", key: { ...key, root } }, memo),
+  ).toEqual({ ok: false, error: "invalid" });
+  memo.clear();
+  expect(await get()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(2);
+  writeFileSync(file, raw.replace("codex-normal", "codex-other1"));
+  expect(await get()).toEqual({ ok: false, error: "stale" });
+  writeFileSync(file, raw);
+  expect(await get()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(3);
+  writeFileSync(file, raw + "\n");
+  syncSessions(cache, root, () => {});
+  expect(await get()).toEqual({ ok: false, error: "stale" });
 });
