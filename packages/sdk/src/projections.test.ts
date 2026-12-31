@@ -216,6 +216,15 @@ test("extended years remain undated without blocking other sessions", async ({
     ok: true,
     value: { sessions: 1, unknownDates: 0, events: 2 },
   });
+  const all = await browser.search({ limit: 25 });
+  if (!all.ok) throw Error(all.error);
+  for (const row of all.value.items) {
+    const time = row.id === "valid" ? 0 : null;
+    expect(row).toMatchObject({ startedAt: time, lastActivity: time });
+  }
+  const overview = await browser.stats({});
+  if (!overview.ok) throw Error(overview.error);
+  expect(overview.value.recent[0].id).toBe("valid");
   for (const dateMode of [undefined, "activity"] as const) {
     const result = await browser.search({
       limit: 25,
