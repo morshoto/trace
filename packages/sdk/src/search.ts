@@ -15,6 +15,7 @@ export type SessionQuery = {
   limit: number;
 };
 export type SessionPage = {
+  coverage?: import("./stats.js").IndexCoverage;
   items: import("./facets.js").PreviewRow[];
   directories?: import("./facets.js").Directory[];
   cursor: string | null;

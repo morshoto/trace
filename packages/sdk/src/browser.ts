@@ -182,12 +182,31 @@ export function createSessionBrowser(cache: string, root: string) {
       if (!current()) return { ok: false, error: "stale" };
       const { provider, from, to, limit, dateMode } = q;
       const keyword = fold(q.keyword ?? "");
+      const inRange = (ms: number | null) => {
+        if (!from && !to) return true;
+        if (ms === null) return false;
+        const day = new Date(ms).toISOString().slice(0, 10);
+        return (!from || day >= from) && (!to || day <= to);
+      };
+      const scoped = rows.filter((r) => !provider || r.provider === provider);
+      const candidates = scoped.filter(
+        (r) => q.hour !== undefined || dateMode || inRange(r.startedAt),
+      );
+      const rich = !!(q.facets || q.directory || q.hour !== undefined);
+      const need = !!(keyword || dateMode || rich);
+      const inputs = rich ? scoped : need ? candidates : [];
+      const found = load(root, files, inputs);
+      const dirs = directoryLabels(found.values());
+      const readable = digest(
+        inputs.filter((r) => found.has(identity(r))).map(identity),
+      );
       const cursor = (start: number) =>
         start +
         "." +
         digest([
           scope,
           pin,
+          readable,
           provider,
           from,
           to,
@@ -208,24 +227,6 @@ export function createSessionBrowser(cache: string, root: string) {
           q.cursor !== cursor(start))
       )
         return { ok: false, error: "stale" };
-      const inRange = (ms: number | null) => {
-        if (!from && !to) return true;
-        if (ms === null) return false;
-        const day = new Date(ms).toISOString().slice(0, 10);
-        return (!from || day >= from) && (!to || day <= to);
-      };
-      const candidates = rows.filter(
-        (r) =>
-          (!provider || r.provider === provider) &&
-          (q.hour !== undefined || dateMode || inRange(r.startedAt)),
-      );
-      const rich = !!(q.facets || q.directory || q.hour !== undefined);
-      const need = !!(keyword || dateMode || rich);
-      const found = load(root, files, rich ? rows : need ? candidates : []);
-      const dirs = directoryLabels(found.values());
-      const incomplete =
-        need && found.size !== (rich ? rows : candidates).length;
-      if (incomplete && start) return { ok: false, error: "stale" };
       const matches = candidates.filter((r) => {
         if (!need) return true;
         const item = found.get(identity(r));
@@ -268,14 +269,16 @@ export function createSessionBrowser(cache: string, root: string) {
             ...r,
             ...(rich ? preview(found.get(identity(r)), dirs) : {}),
           })),
-          ...(rich ? { directories: [...dirs.values()] } : {}),
-          cursor:
-            !incomplete && start + limit < matches.length
-              ? cursor(start + limit)
-              : null,
+          ...(rich
+            ? {
+                directories: [...dirs.values()],
+                coverage: coverage(scoped.length, found, matches.length),
+              }
+            : {}),
+          cursor: start + limit < matches.length ? cursor(start + limit) : null,
           partial:
-            files.some((f) => f.partial || f.fingerprint !== f.complete) ||
-            incomplete,
+            scoped.some((r) => partialKeys.has(identity(r))) ||
+            found.size !== inputs.length,
         },
       };
     } catch {

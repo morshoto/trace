@@ -379,3 +379,11 @@ div.reading:global(.viewport) {
   color: var(--accent);
   font-weight: 600;
 }
+
+.counts {
+  display: block;
+  font-size: .875rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

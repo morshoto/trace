@@ -673,6 +673,39 @@ test("the single Export action passes only the current session key", async () =>
   }
 });
 
+test("partial paging separates indexed, readable, matched and displayed counts", async () => {
+  const search = async () => ({
+    ok: true as const,
+    value: {
+      partial: true,
+      coverage: {
+        version: 1 as const,
+        indexed: 53,
+        available: 52,
+        unavailable: 1,
+        matched: 27,
+        partial: 0,
+      },
+      items: [
+        {
+          id: "demo",
+          revision: 1,
+          provider: "codex" as const,
+          count: 1,
+          startedAt: 0,
+          lastActivity: 0,
+        },
+      ],
+      cursor: null,
+    },
+  });
+  render(<SessionExplorer search={search} facets />);
+  await screen.findByText("demo");
+  expect(
+    screen.getByText("Indexed 53 · Readable 52 · Matches 27 · On this page 1"),
+  ).toBeTruthy();
+});
+
 test("Detail owns the localized heading and counts shell runs once", async () => {
   const previous = location.hash;
   location.hash = "#explorer";
