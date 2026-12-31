@@ -133,9 +133,10 @@ export async function serveDashboard(
     } else if (input?.op === "locale") {
       language.write(input.value);
       result = { ok: true };
-    } else result = await worker.request(input);
+    } else if (input?.op === "detail") result = await worker.detailJSON(input);
+    else result = await worker.request(input);
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(result));
+    res.end(input?.op === "detail" ? result : JSON.stringify(result));
   }
   const server = createServer((req, res) => {
     handle(req, res).catch(() => reject(res, 400));

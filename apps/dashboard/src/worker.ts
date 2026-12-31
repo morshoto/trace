@@ -74,56 +74,50 @@ port.on("message", async (message: Incoming) => {
     return;
   }
   const { id, input } = message;
-  port.postMessage({
-    id,
-    result: await dispatch(
-      {
-        ...browser,
-        evaluation,
-        share,
-        growth: async (query) => {
-          const before = await browser.search({ limit: 1 });
-          if (!before.ok) return before;
-          const value = readGrowth(workerData.cache, workerData.root, query);
-          const after = await browser.search({ limit: 1 });
-          return after.ok ? { ok: true, value } : after;
-        },
-        readBriefing: privateDraft,
-        editBriefing: privateDraft,
-        briefing: async (key, selection) => {
-          const before = await browser.inspect(key);
-          if (!before.ok) return before;
-          const value = await createBriefing(
-            workerData.cache,
-            workerData.root,
-            key,
-            selection,
-          );
-          const after = await browser.inspect(key);
-          return after.ok ? { ok: true, value } : after;
-        },
-        save: async (key, edit) => {
-          const check = await browser.inspect(key);
-          if (!check.ok) return check;
-          const value = await writeCorrection(
-            workerData.cache,
-            workerData.root,
-            key,
-            edit,
-          );
-          return { ok: true, value };
-        },
-        review: (key) =>
-          reviewSession(
-            workerData.cache,
-            workerData.root,
-            key,
-            browser.inspect,
-          ),
+  const result = await dispatch(
+    {
+      ...browser,
+      evaluation,
+      share,
+      growth: async (query) => {
+        const before = await browser.search({ limit: 1 });
+        if (!before.ok) return before;
+        const value = readGrowth(workerData.cache, workerData.root, query);
+        const after = await browser.search({ limit: 1 });
+        return after.ok ? { ok: true, value } : after;
       },
-      input,
-      details,
-    ),
-  });
+      readBriefing: privateDraft,
+      editBriefing: privateDraft,
+      briefing: async (key, selection) => {
+        const before = await browser.inspect(key);
+        if (!before.ok) return before;
+        const value = await createBriefing(
+          workerData.cache,
+          workerData.root,
+          key,
+          selection,
+        );
+        const after = await browser.inspect(key);
+        return after.ok ? { ok: true, value } : after;
+      },
+      save: async (key, edit) => {
+        const check = await browser.inspect(key);
+        if (!check.ok) return check;
+        const value = await writeCorrection(
+          workerData.cache,
+          workerData.root,
+          key,
+          edit,
+        );
+        return { ok: true, value };
+      },
+      review: (key) =>
+        reviewSession(workerData.cache, workerData.root, key, browser.inspect),
+    },
+    input,
+    details,
+  );
+  const json = details.encoded(result);
+  port.postMessage(json === undefined ? { id, result } : { id, json });
 });
 port.postMessage({ ready: true });
