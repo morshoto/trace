@@ -69,9 +69,7 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
             ? key.id.slice(0, 8) + "…" + key.id.slice(-4)
             : key.id}
         </h2>
-        <span>
-          {key.provider} · {m.revision} {key.revision}
-        </span>
+        <span>{key.provider}</span>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -117,6 +115,14 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
         <section>
           <header>
             <h3>{m.summaryCommands}</h3>
+            {executions && (
+              <strong>
+                {m.shellRuns} ·{" "}
+                {number(
+                  executions.filter((run) => run.kind === "shell").length,
+                )}
+              </strong>
+            )}
             {!!executions?.length && (
               <button type="button" onClick={(e) => open(e, "history")}>
                 {m.summaryHistory}
@@ -221,6 +227,9 @@ export function SessionSummary({ log, counts, onDirectory }: Props) {
           )}
           {panel === "models" && (
             <>
+              <p>
+                {key.provider} · {m.revision} {key.revision}
+              </p>
               <h4>{m.summaryModelNote}</h4>
               {usage?.models.length ? (
                 usage.models.map((turn, i) => (

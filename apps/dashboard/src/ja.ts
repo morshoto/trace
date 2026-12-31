@@ -265,6 +265,8 @@ export const ja = {
   summarySkillNote:
     "ファイルへの参照はスキルの実行を証明しません。ワイルドカードの一致は不確かです。",
   summaryPattern: "ワイルドカード",
+  detailHeading: "セッション詳細",
+  shellRuns: "シェル実行回数",
   summaryOutput: "出力トークン",
   summaryCommands: "よく使うコマンド",
   summaryUsage: "使用量の詳細",

@@ -672,3 +672,31 @@ test("the single Export action passes only the current session key", async () =>
     scroll.mockRestore();
   }
 });
+
+test("Detail owns the localized heading and counts shell runs once", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const client = summaryExample("mixed");
+    render(<Shell local={client} explorer={() => client} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /調査/ }));
+    await screen.findByRole("button", { name: /^git 2/ });
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+    expect(heading()).toBe("Session Detail");
+    expect(screen.getByText("Shell executions · 2")).toBeTruthy();
+    expect(screen.queryByText(/Revision 1/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /example-b/ }));
+    expect(screen.getByRole("dialog").textContent).toContain("Revision 1");
+    await user.keyboard("{Escape}");
+    await user.selectOptions(screen.getByLabelText("Language"), "ja");
+    expect(heading()).toBe("セッション詳細");
+    await user.keyboard("{Escape}");
+    expect(heading()).toBe("セッション一覧");
+    expect(document.activeElement?.textContent).toContain("調査");
+  } finally {
+    location.hash = previous;
+    localStorage.clear();
+  }
+});
