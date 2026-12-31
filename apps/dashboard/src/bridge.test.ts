@@ -357,7 +357,7 @@ test("preview accepts a job and evaluator but never browser-supplied scope", asy
     expect((await send({ ...preview, ...extra })).ok).toBe(false);
 });
 
-test("worker reuses only its last verified detail and revokes it", async ({
+test("worker reuses two verified details and revokes both", async ({
   onTestFinished,
 }) => {
   const dir = mkdtempSync(join(tmpdir(), "detail-"));
@@ -368,6 +368,11 @@ test("worker reuses only its last verified detail and revokes it", async ({
   const file = join(root, "codex-a.jsonl");
   const raw = readFileSync("fixtures/synthetic/v1/codex-normal.jsonl", "utf8");
   writeFileSync(file, raw);
+  for (const suffix of ["second", "third"])
+    writeFileSync(
+      join(root, "codex-" + suffix + ".jsonl"),
+      raw.replaceAll("codex-normal", suffix),
+    );
   syncSessions(cache, root, () => {});
   const local = createSessionBrowser(cache, root);
   const inspect = vi.spyOn(local, "inspect");
@@ -396,6 +401,17 @@ test("worker reuses only its last verified detail and revokes it", async ({
     ok: false,
     error: "missing",
   });
+  const select = (id: string) =>
+    dispatch(local, { op: "detail", key: { ...key, id } }, memo);
+  expect((await select("second")).ok).toBe(true);
+  expect(await get()).toEqual(first);
+  expect(inspect).toHaveBeenCalledTimes(2);
+  expect((await select("third")).ok).toBe(true);
+  expect((await select("second")).ok).toBe(true);
+  expect(inspect).toHaveBeenCalledTimes(4);
+  memo.clear();
+  inspect.mockClear();
+  expect(await get()).toEqual(first);
   // Simulate a blocked worker whose eviction callback has not fired yet.
   const clock = vi
     .spyOn(performance, "now")

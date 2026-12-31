@@ -234,6 +234,10 @@ test("warm worker projections validate watched inputs without rereading unchange
     value: { coverage: { available: 2 } },
   });
   expect(bodies()).toBe(0);
+  expect(
+    browser.verifySource({ provider: "codex", id: "a", revision: 1 }),
+  ).toBe(true);
+  expect(bodies()).toBe(0);
   const original = statSync(path);
   writeFileSync(path, record("x"));
   utimesSync(path, original.atime, original.mtime);
