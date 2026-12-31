@@ -307,3 +307,12 @@ test("unproven native turn evidence keeps counts without a destination", () => {
     expect(usage.samples.every((s) => !s.target)).toBe(true);
   }
 });
+
+test("a malformed row before native telemetry does not discard the session", () => {
+  const raw = native.map((row) => JSON.stringify(row));
+  raw[2] = "{";
+  expect(codexReader.read(raw.join("\n"))).toMatchObject({
+    ok: true,
+    log: { usage: { output: 4 } },
+  });
+});
