@@ -82,4 +82,18 @@ test("connected partial pages retain order and reject replaced membership", asyn
   await rows.first().filter({ hasText: ids[1] }).waitFor();
   assert.equal(await page.getByLabel("Provider").inputValue(), "codex");
   assert.equal(await back.isEnabled(), false);
+  syncSessions(cache, root, () => {});
+  await next.press("Enter");
+  await page.getByRole("button", { name: /restart/i }).press("Enter");
+  await page.getByText(/reopen the dashboard/i).waitFor();
+  assert.equal(await page.getByRole("button", { name: /restart/i }).count(), 0);
+  const refreshed = await openDashboard(cache, root, true);
+  t.after(() => refreshed.close());
+  await refreshed.page.getByRole("link", { name: "Session Explorer" }).click();
+  await refreshed.page
+    .getByRole("list", { name: "Sessions" })
+    .locator("strong")
+    .first()
+    .filter({ hasText: ids[1] })
+    .waitFor();
 });
