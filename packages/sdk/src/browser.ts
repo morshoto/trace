@@ -151,10 +151,10 @@ export function validQuery(q: SessionQuery) {
 }
 
 export function createSessionBrowser(cache: string, root: string) {
-  const { files, current } = pinCheckpoints(cache, root);
+  const { files, current, checksum: pin } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const scope = digest(realpathSync(root));
-  const pin = digest(files);
+
   const partialKeys = new Set(
     files
       .filter((f) => f.partial || f.fingerprint !== f.complete)

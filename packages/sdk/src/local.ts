@@ -120,7 +120,7 @@ function openIndex(
   beforeCommit?: () => void,
 ): Local & {
   analysis(id: string, kind: Kind): AnalysisFile;
-  pin(): { files: Checkpoint[]; current(): boolean };
+  pin(): { files: Checkpoint[]; checksum: string; current(): boolean };
 } {
   if (!cache || !source) throw new IndexError("missing");
   const path = resolve(source);
@@ -166,6 +166,7 @@ function openIndex(
       version?: unknown;
       rows?: unknown;
       files?: unknown;
+      checksum?: unknown;
     } | null;
     try {
       data = JSON.parse(bytes.toString("utf8"));
@@ -181,17 +182,23 @@ function openIndex(
     return JSON.stringify({ version: 2, binding, rows });
   }
   function encodeFiles(files: Checkpoint[]) {
+    const payload = JSON.stringify(files);
     const checksum = createHash("sha256")
       .update(binding)
-      .update(JSON.stringify(files))
+      .update(payload)
       .digest("hex");
-    return JSON.stringify({ version: 4, binding, files, checksum });
+    // Both interpolated digests are lowercase hex. Encode the potentially
+    // large projection array just once, including during pin validation.
+    return `{"version":4,"binding":"${binding}","files":${payload},"checksum":"${checksum}"}`;
   }
-  function checkpoints(data = readSnapshot()) {
+  function checkpoints(data = readSnapshot(), canonical?: Buffer) {
     if (data?.version !== 4) return [];
     if (!Array.isArray(data.files)) throw new IndexError("invalid cache");
     const files = normalized(data.files);
-    if (encodeFiles(files) !== JSON.stringify(data))
+    if (
+      encodeFiles(files) !==
+      (canonical?.toString("utf8") ?? JSON.stringify(data))
+    )
       throw new IndexError("invalid cache");
     return files;
   }
@@ -222,9 +229,10 @@ function openIndex(
       const data = readSnapshot(bytes);
       if (bytes !== null && data?.version !== 4)
         throw new IndexError("invalid cache");
-      const files = bytes === null ? [] : checkpoints(data);
+      const files = bytes === null ? [] : checkpoints(data, bytes);
       return {
         files,
+        checksum: typeof data?.checksum === "string" ? data.checksum : "",
         current: () =>
           sanitized(() => {
             const next = readBytes();
