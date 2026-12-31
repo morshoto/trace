@@ -169,15 +169,41 @@ const metadata = new WeakMap<Session, Set<string>>();
 export function metadataAnchors(session: Session) {
   return metadata.get(session) as ReadonlySet<string> | undefined;
 }
+const counters = z
+  .object({ total_tokens: z.int().nonnegative() })
+  .catchall(z.int().nonnegative());
+const completion = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("Reasoning"),
+    id: z.string().min(1),
+    summary_text: z.array(z.string()),
+    raw_content: z.array(z.string()),
+  }),
+  z.object({
+    type: z.enum(["UserMessage", "AgentMessage"]),
+    id: z.string().min(1),
+    content: z.array(z.object({ type: z.string().min(1) })).nonempty(),
+  }),
+  z.object({
+    type: z.literal("CommandExecution"),
+    id: z.string().min(1),
+    command: z.array(z.string()).nonempty(),
+    status: z.string().min(1),
+  }),
+]);
 function telemetry(row: ReturnType<typeof record>) {
   const b = row?.payload;
   if (!b || typeof b !== "object" || Array.isArray(b)) return false;
   if (row.type === "world_state")
-    return typeof b.full === "boolean" && b.state != null;
+    return (
+      typeof b.full === "boolean" &&
+      typeof b.state?.environments === "object" &&
+      !!b.state.environments
+    );
   if (row.type === "turn_context")
     return identifier(b.turn_id) && typeof b.model === "string";
   if (row.type === "token_usage_record")
-    return identifier(b.turn_id) && !!b.usage && typeof b.usage === "object";
+    return identifier(b.turn_id) && counters.safeParse(b.usage).success;
   if (row.type === "event_msg") {
     switch (b.type) {
       case "thread_settings_applied":
@@ -186,12 +212,16 @@ function telemetry(row: ReturnType<typeof record>) {
       case "task_complete":
         return identifier(b.turn_id);
       case "item_completed":
-        return identifier(b.turn_id) && typeof b.item?.type === "string";
+        return identifier(b.turn_id) && completion.safeParse(b.item).success;
       case "token_count":
         return (
           !!b.info &&
           typeof b.info === "object" &&
-          !!(b.info.total_token_usage || b.info.last_token_usage)
+          counters.safeParse(
+            b.info.total_token_usage ?? b.info.last_token_usage,
+          ).success &&
+          (b.info.last_token_usage == null ||
+            counters.safeParse(b.info.last_token_usage).success)
         );
     }
   }
@@ -202,22 +232,28 @@ function telemetry(row: ReturnType<typeof record>) {
         Array.isArray(b.summary) && typeof b.encrypted_content === "string"
       );
     case "configuration_update":
-      return b.reasoning != null;
+      return typeof b.reasoning?.effort === "string";
     case "additional_tools":
       return b.role === "developer" && Array.isArray(b.tools);
     case "message": {
       if (!text(b.content)) return false;
       if (b.role === "developer" || b.role === "system") return true;
-      const kinds =
-        b.internal_chat_message_metadata_passthrough?.content_item_kinds;
+      const meta = b.internal_chat_message_metadata_passthrough;
+      const kinds = meta?.content_item_kinds,
+        parts = meta?.content_item_metadata;
       return (
         b.role === "user" &&
         Array.isArray(kinds) &&
+        Array.isArray(b.content) &&
         kinds.length === b.content.length &&
+        Array.isArray(parts) &&
+        parts.length === kinds.length &&
         kinds.every(
-          (kind: unknown) =>
-            kind === "agents_md.instructions" ||
-            kind === "environments.environment_context",
+          (kind: unknown, i: number) =>
+            (kind === "agents_md.instructions" &&
+              parts[i]?.provenance?.type === "agents_md") ||
+            (kind === "environments.environment_context" &&
+              parts[i]?.provenance?.type === "harness"),
         )
       );
     }
@@ -295,7 +331,7 @@ export const codexReader: Reader = {
             deriveRevision = false;
           segment++;
           firstEvent = session.events.length;
-          child ||= inherited(row);
+          child ||= inherited(row) || body.forked_from_id != null;
           const version = body.cli_version ?? null;
           if (version !== session.providerVersion)
             session.providerVersion = null;

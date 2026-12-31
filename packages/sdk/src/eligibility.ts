@@ -86,15 +86,18 @@ export function inspectEligibility(
     candidates.map(({ span }) => span.event + ":" + span.item),
   );
   const excluded: Record<string, number> = {};
+  const metadata = metadataAnchors(item.session);
   for (const e of log.events) {
     if (included.has(e.event + ":" + e.item)) continue;
     const why = e.agent
       ? "child"
-      : e.kind === "gap"
-        ? "gap"
-        : e.role === "developer"
-          ? "excluded"
-          : e.role;
+      : metadata?.has(e.event)
+        ? "context"
+        : e.kind === "gap"
+          ? "gap"
+          : e.role === "developer"
+            ? "excluded"
+            : e.role;
     excluded[why] = (excluded[why] ?? 0) + 1;
   }
   const eligible = included.size;
