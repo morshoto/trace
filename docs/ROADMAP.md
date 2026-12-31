@@ -17,8 +17,10 @@ The first public npm release is v0.1.0. Earlier versions are engineering checkpo
 | [v0.0.7](https://github.com/morshoto/trace/milestone/7) | Evaluation Engine | Re-evaluate one session with a team profile. Preserve previous runs and measure time to redraw. |
 | [v0.0.8](https://github.com/morshoto/trace/milestone/8) | Growth & Mentoring | Compare compatible evaluations and edit discussion topics for a 1:1. |
 | [v0.0.9](https://github.com/morshoto/trace/milestone/9) | Export & Presentation | Present and export only approved fields from one session as HTML, Markdown, PNG or Mermaid. |
-| [v0.0.10](https://github.com/morshoto/trace/milestone/10) | Integration & Release Candidate | Validate real workflows and a clean install. Freeze the package and record an independent release decision. |
-| [v0.1.0](https://github.com/morshoto/trace/milestone/11) | First Public MVP Release | Publish the verified npm package and GitHub release with setup, privacy and usage documentation. |
+| [v0.0.10](https://github.com/morshoto/trace/milestone/10) | Private integration | Retain the historical NO-GO and offline results. |
+| [v0.0.11](https://github.com/morshoto/trace/milestone/12) | Browser dashboard | Verify loopback isolation, startup and browser parity. |
+| [v0.1.0](https://github.com/morshoto/trace/milestone/11) | Local-first public MVP | Obtain two independent verdicts on the exact publishable package before separate publication. |
+| [v0.1.1](https://github.com/morshoto/trace/milestone/13) | Opt-in AI evaluation | Verify team prompts and Codex CLI integration separately. |
 
 ## Foundation and feasibility
 
@@ -74,12 +76,22 @@ Both teams work against the same versioned fixtures. Changes to the shared contr
 
 ## Release engineering
 
-### v0.0.10 — Integration and release candidate
+### v0.0.10 — Private integration
 
-Freeze features. Record AC1–6 results on authorized real local sessions and synthetic adversarial cases. Run provider compatibility, recovery, speed, memory and privacy checks. Confirm cache removal, no source mutations, no unexpected external traffic and no excluded content in exports. Publish only sanitized evidence.
+The private 0.0.10 archive received a NO-GO. Its offline checks remain historical. Reopened release checks require fresh evidence.
 
-Inspect the npm pack manifest and tarball for logs, secrets and unintended files. Test a clean install, CLI, dashboard, uninstall and offline viewing. Freeze the commit and package digest. Independent QA records a release decision against that exact artifact. Any material change triggers a new candidate and affected tests. An optional v0.1.0-rc.1 is separate from latest.
+### v0.0.11 — Browser dashboard
 
-### v0.1.0 — First public MVP
+Keep #245–#252 under their current owners. Record the transport included at freeze. Reconcile browser contract changes with the local-only policy and verify the installed launcher, isolation and shutdown. Never approve a source-only workflow.
 
-Confirm the approved package name, license, supported runtimes and installation command. Publish the approved artifact to npm and create the matching GitHub release. Verify installation from the registry. Include CLI reference, profile examples, privacy and removal instructions, synthetic demo data, screenshots, changelog and known limitations.
+### v0.1.0 — Local-first public MVP
+
+1. Team A prepares a publishable, local-only package (#262), fixes installed detail latency (#264) and proves eligibility on an authorized real Codex session (#147 preflight). Team B aligns the dashboard, installation and privacy guide (#263). Keep Claude Code experimental until live compatibility is verified.
+2. Team A freezes trace-mentor@0.1.0 once from clean integrated main (#145). Record source SHA, lockfile, runtime, manifest and archive SHA-256. Team B independently verifies the same bytes. Exclude logs, secrets, caches and unintended files.
+3. Team A measures performance and verifies compatibility and recovery (#146–#147). Team B tests clean installation, removal, privacy, selective export, native dialogs and a consented synthetic 1:1 (#148–#150). Both verify AC1–6. Any byte change requires a new freeze and fresh checks.
+4. Team B consolidates both independent verdicts in [#152](https://github.com/morshoto/trace/issues/152). Missing evidence or unresolved blockers mean NO-GO. Stop at release readiness.
+5. Only after separate authorization, publish the approved bytes, tag the verified commit, create the GitHub release and verify registry installation. Include support limits, privacy guidance, removal instructions and synthetic examples.
+
+### v0.1.1 — Opt-in AI and Codex CLI
+
+Complete real team-prompt evaluation (#238) and the separate Codex CLI adapter (#261). Require per-run consent, verifiable isolation, actual synthetic-input inference and measured latency. No automatic fallback or transfer of prior approvals.
