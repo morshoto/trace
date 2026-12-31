@@ -200,3 +200,21 @@ test("reject foreign, future and cross-segment token destinations", () => {
   expect(() => readReplay(result.session, copy)).toThrow();
   expect(() => readReplay({ ...result.session, revision: 2 }, log)).toThrow();
 });
+
+test("omitted assistant content leaves usage readable without a jump", () => {
+  const [meta, , measurement] = fixtures[1].records;
+  const hidden = {
+    type: "response_item",
+    payload: {
+      type: "message",
+      role: "assistant",
+      phase: "analysis",
+      content: [{ type: "output_text", text: "EXCLUDED" }],
+    },
+  };
+  const result = inspect([meta, hidden, measurement]);
+  expect(result.log?.usage?.samples).toEqual([
+    { event: "line3", time: 1, output: 4 },
+  ]);
+  expect(JSON.stringify(result.log)).not.toContain("EXCLUDED");
+});
