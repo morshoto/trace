@@ -16,7 +16,7 @@ import {
   type IndexCoverage,
 } from "./stats.js";
 import { fold, possible, utcDay, type Projected } from "./summary.js";
-import { hash, replayDigest } from "./sync.js";
+import { hash, hashPrefix, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 const identity = ({ provider, id, revision }: Key) =>
@@ -26,7 +26,7 @@ const digest = (value: unknown) =>
 
 const latest = (files: Checkpoint[]) => snapshot(files.map((f) => f.row));
 
-function scan<T>(
+function planScan<T>(
   root: string,
   files: Checkpoint[],
   keys: Key[],
@@ -44,18 +44,66 @@ function scan<T>(
   const only = byHash.size === 1 ? byHash.values().next().value : undefined;
   const size =
     only && only.complete === only.fingerprint ? only.offset : undefined;
-  if (wanted.size)
-    for (const { provider, bytes } of sources(
-      root,
-      () => {},
-      size,
-      only?.position,
-    )) {
-      const file = byHash.get(hash(provider, bytes));
-      if (!file) continue;
-      result.set(identity(file.row), project(file, bytes));
-      if (result.size === wanted.size) break;
+  return {
+    result,
+    inputs: wanted.size ? sources(root, () => {}, size, only?.position) : [],
+    accept(fingerprint: string, bytes: Buffer) {
+      const file = byHash.get(fingerprint);
+      if (file) result.set(identity(file.row), project(file, bytes));
+      return result.size === wanted.size;
+    },
+  };
+}
+
+// Keep small records synchronous. For larger inputs overlap at most 24
+// SHA-256 jobs, consuming results in discovery order. WebCrypto copies its
+// input, so cap queued source bytes and hash oversized files in place.
+async function projections(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  project: (file: Checkpoint, bytes: Buffer) => Checkpoint,
+) {
+  const { result, inputs, accept } = planScan(root, files, keys, project);
+  const pending: {
+    bytes: Buffer;
+    fingerprint: Promise<string | null> | string;
+  }[] = [];
+  const budget = 128 * 1024 * 1024;
+  let queued = 0;
+  async function consume() {
+    const next = pending.shift();
+    if (!next) throw Error("missing source");
+    queued -= next.bytes.length;
+    const key = await next.fingerprint;
+    if (key === null) throw Error("verification failed");
+    return accept(key, next.bytes);
+  }
+  for (const { provider, bytes } of inputs) {
+    while (pending.length && queued + bytes.length > budget)
+      if (await consume()) return result;
+    const parallel =
+      keys.length > 1 && bytes.length >= 256 * 1024 && bytes.length <= budget;
+    if (!parallel && !pending.length) {
+      if (accept(hash(provider, bytes), bytes)) return result;
+      continue;
     }
+    const fingerprint = parallel
+      ? crypto.subtle
+          .digest(
+            "SHA-256",
+            Buffer.concat([Buffer.from(hashPrefix(provider)), bytes]),
+          )
+          .then(
+            (value) => Buffer.from(value).toString("hex"),
+            () => null,
+          )
+      : hash(provider, bytes);
+    pending.push({ bytes, fingerprint });
+    queued += bytes.length;
+    if (pending.length === 24 && (await consume())) return result;
+  }
+  while (pending.length) if (await consume()) break;
   return result;
 }
 
@@ -93,7 +141,10 @@ function decode(file: Checkpoint, bytes: Buffer) {
   return item;
 }
 function load(root: string, files: Checkpoint[], keys: Key[]) {
-  return scan(root, files, keys, decode);
+  const { result, inputs, accept } = planScan(root, files, keys, decode);
+  for (const { provider, bytes } of inputs)
+    if (accept(hash(provider, bytes), bytes)) break;
+  return result;
 }
 
 export function readIndexedSessions(cache: string, root: string): Inspection[] {
@@ -186,7 +237,7 @@ export function createSessionBrowser(cache: string, root: string) {
       const scoped = rows.filter(
         (r) => !filters.provider || r.provider === filters.provider,
       );
-      const found = scan(root, files, scoped, (file) => file);
+      const found = await projections(root, files, scoped, (file) => file);
       const value = aggregate([...found.values()], filters);
       value.coverage = coverage(scoped.length, found, value.sessions);
       return current() ? { ok: true, value } : { ok: false, error: "stale" };
@@ -196,7 +247,7 @@ export function createSessionBrowser(cache: string, root: string) {
   }
   // Retain at most one query digest and one boolean per pinned source, never text.
   let lastQuery = "";
-  const hits = new Map<string, boolean>();
+  let cachedHits = new Map<string, boolean>();
   const search: SessionSearch = async (q) => {
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {
@@ -219,9 +270,10 @@ export function createSessionBrowser(cache: string, root: string) {
       const query = digest(keyword);
       if (keyword && lastQuery !== query) {
         lastQuery = query;
-        hits.clear();
+        cachedHits = new Map();
       }
-      const found = scan(root, files, inputs, (file, bytes) => {
+      const hits = cachedHits;
+      const found = await projections(root, files, inputs, (file, bytes) => {
         if (keyword && !hits.has(file.fingerprint)) {
           hits.set(
             file.fingerprint,

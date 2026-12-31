@@ -8,12 +8,9 @@ import { type Provider, type Reader, type Report, snapshot } from "./ports.js";
 
 // Bump when a reader changes the projection of previously indexed bytes.
 const readerEpoch = "replay-v3.8-calendar-dates";
+export const hashPrefix = (provider: Provider) => readerEpoch + provider;
 export const hash = (provider: Provider, input: Buffer | string) =>
-  createHash("sha256")
-    .update(readerEpoch)
-    .update(provider)
-    .update(input)
-    .digest("hex");
+  createHash("sha256").update(hashPrefix(provider)).update(input).digest("hex");
 
 export function replayDigest(
   item: Extract<ReturnType<Reader["read"]>, { ok: true }>,

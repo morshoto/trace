@@ -248,7 +248,8 @@ test("large facet reads overlap verification without mixing concurrent filters",
     cache = join(dir, "cache");
   mkdirSync(root);
   const file = (id: string) => join(root, `codex-${id}.jsonl`);
-  for (const id of ["a", "b", "c", "d", "e"]) {
+  const ids = [..."abcdefghijklmnopqrstuvwxyz"];
+  for (const id of ids) {
     writeFileSync(
       file(id),
       JSON.stringify({
@@ -277,12 +278,12 @@ test("large facet reads overlap verification without mixing concurrent filters",
     browser.search({ facets: true, limit: 25, keyword });
   const a = query("first");
   expect(digest.mock.calls.length).toBeGreaterThan(1);
-  expect(digest.mock.calls.length).toBeLessThanOrEqual(4);
+  expect(digest.mock.calls.length).toBeLessThanOrEqual(24);
   const [one, two] = await Promise.all([a, query("second")]);
   expect(one).toMatchObject({ ok: true, value: { items: [{ id: "a" }] } });
   expect(two).toMatchObject({
     ok: true,
-    value: { items: ["b", "c", "d", "e"].map((id) => ({ id })) },
+    value: { items: ids.slice(1).map((id) => ({ id })) },
   });
   writeFileSync(
     file("a"),

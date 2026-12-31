@@ -41,7 +41,13 @@ damage. It cannot authenticate an index written by another local process.
 
 Sync reuses unchanged fingerprints and complete prefixes. It drops deleted
 sources on a successful scan. Views recheck source bytes and the pinned
-index, then combine only readable latest revisions. A negative trigram
+index, then combine only readable latest revisions. Multi-source queries
+can overlap SHA-256 verification for files of at least 256 KiB. Each scan
+queues up to 24 inputs totaling at most 128 MiB and consumes results in
+discovery order. This bounds queued source bytes only. Temporary copies
+and concurrent queries require additional memory. Larger files use the
+synchronous verifier. Both paths hash the same reader epoch, provider and
+complete bytes, including unfinished tails. A negative trigram
 test skips replay. Possible hits still require permitted-field verification
 unless the ID itself matches. Short or common terms may require many
 reads. Only the last query digest and per-source match bits are reused
