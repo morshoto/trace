@@ -237,7 +237,7 @@ Explorer. Zero means measured zero, Unknown means no observation, and Partial
 marks an incomplete total. Output tokens and overall token usage are distinct
 measures. Recent entries retain SDK order and open their exact revision.
 
-Run `sh tests/browser-suite.sh directory-activity 3` from the repository root
+Run `sh tests/browser-suite.sh directory-activity 4` from the repository root
 after building. The synthetic worker checks midnight and 23:00 UTC, matching
 directory colors, named values and keyboard drill-down at 360, 1280 and 2326
 CSS pixels. Compare the local #overview with Pages/Overview/DirectoryActivity,

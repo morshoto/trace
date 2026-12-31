@@ -90,6 +90,7 @@ for (const width of [360, 1280, 2326]) {
 test("directory selection updates the connected charts and recent list together", async (t) => {
   const page = await facetFixture(t, 3, true);
   await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("region", { name: "Indexed activity" }).waitFor();
   const select = page.getByRole("combobox", { name: "Directory" });
   await select.locator("option").nth(2).waitFor({ state: "attached" });
   const directory = await select.selectOption({ index: 1 });
