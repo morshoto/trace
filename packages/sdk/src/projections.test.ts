@@ -100,3 +100,67 @@ test("sync projects only changed records and warm pages never replay histories",
   expect(readFileSync(path, "utf8")).toBe(bytes);
   await check();
 });
+
+test("skip impossible keywords, verify hits and rebuild v3 checkpoints", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "summary-"));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const root = join(dir, "input"),
+    cache = join(dir, "cache"),
+    index = join(cache, "index.json");
+  mkdirSync(root);
+  for (const id of ["a", "b", "c"])
+    writeFileSync(
+      join(root, "codex-" + id + ".jsonl"),
+      [
+        {
+          type: "session_meta",
+          payload: { id, cli_version: "synthetic-1", cwd: "/EXCLUDED/team" },
+        },
+        {
+          type: "event_msg",
+          timestamp: 0,
+          payload: {
+            type: "user_message",
+            message: id === "a" ? "Café 確認 Sentinel" : "ordinary",
+          },
+        },
+      ]
+        .map((r) => JSON.stringify(r))
+        .join("\n") + "\n",
+    );
+  const sync = () => syncSessions(cache, root, () => {});
+  sync();
+  const bytes = readFileSync(index, "utf8");
+  const { files, binding } = JSON.parse(bytes);
+  for (const file of files) delete file.summary;
+  writeFileSync(index, JSON.stringify({ version: 3, binding, files }));
+  expect(() => createSessionBrowser(cache, root)).toThrow();
+  sync();
+  expect(readFileSync(index, "utf8")).toBe(bytes);
+  expect(bytes).not.toMatch(/EXCLUDED|Sentinel|ordinary|Café/);
+  const spy = vi.spyOn(codexReader, "read");
+  const browser = createSessionBrowser(cache, root);
+  const search = (keyword: string) =>
+    browser.search({ keyword, limit: 25, facets: true });
+  const first = await search("SENTINEL");
+  expect(first).toMatchObject({ ok: true, value: { items: [{ id: "a" }] } });
+  expect(spy).toHaveBeenCalledTimes(1);
+  if (!first.ok) throw Error();
+  first.value.directories![0].label = "MUTATED";
+  expect(JSON.stringify(await search("sentinel"))).not.toContain("MUTATED");
+  expect(spy).toHaveBeenCalledTimes(1);
+  for (const q of ["cafe\u0301", "確認", "é"])
+    expect(await search(q)).toMatchObject({
+      ok: true,
+      value: { items: [{ id: "a" }] },
+    });
+  rmSync(join(root, "codex-a.jsonl"));
+  expect(await search("é")).toMatchObject({ ok: true, value: { items: [] } });
+  writeFileSync(index, bytes.replace('"team"', '"fake"'));
+  expect(() => createSessionBrowser(cache, root)).toThrow();
+});
