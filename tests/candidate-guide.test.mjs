@@ -56,3 +56,20 @@ test("the guide's synthetic exercise runs outside the checkout with the built CL
     /SENTINEL_B/,
   );
 });
+
+test("the public walkthrough offers only local evaluation and documents lifecycle limits", () => {
+  const guide = readFileSync("docs/candidate.md", "utf8");
+  for (const phrase of [
+    "trace-mentor-0.1.0.tgz",
+    "--evaluator local-rubric-v1",
+    "trace dashboard --root",
+    "Claude Code is experimental",
+    "Save file",
+    "npm uninstall --offline",
+  ])
+    assert.ok(guide.includes(phrase), phrase);
+  assert.doesNotMatch(
+    guide,
+    /TRACE_CODEX|OpenAI Responses|opt-in-codex|0\.0\.11/,
+  );
+});

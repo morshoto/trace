@@ -367,24 +367,24 @@ test("the result precedes the weight editor so the chart stays easy to reach", a
   ).toBeTruthy();
 });
 
-test("a private preview binds one evaluator and destination to one confirmation", async () => {
+test("a stale Codex capability cannot change the local-only preview or confirmation", async () => {
   const f = evaluationFixture("ready");
   const client = vi.fn(f.client);
   const user = userEvent.setup();
   render(<SkillMap {...base} evaluation={client} />);
-  expect(
-    (await screen.findByLabelText<HTMLSelectElement>("Evaluator")).value,
-  ).toBe("local");
+  await screen.findByLabelText("Profile");
+  expect(screen.queryByLabelText("Evaluator")).toBeNull();
+  expect(screen.queryByRole("option", { name: "Codex" })).toBeNull();
+  expect(screen.getByText(/Local rubric only/)).toBeTruthy();
   expect(screen.getByText(/1 of 2 events/)).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Profile"), "team");
-  await user.selectOptions(screen.getByLabelText("Evaluator"), "codex");
   expect(f.calls).toEqual(["open"]);
   const start = screen.getByRole("button", { name: "Evaluate" });
   await user.click(start);
   const modal = await screen.findByRole("dialog");
-  expect(modal.textContent).toContain("synthetic.invalid");
+  expect(modal.textContent).not.toContain("synthetic.invalid");
   expect(modal.textContent).toContain("確認します");
-  expect(modal.textContent).not.toContain("Nothing is sent remotely");
+  expect(modal.textContent).toContain("Nothing is sent remotely");
   await user.click(within(modal).getByText("Cancel"));
   expect(f.calls).toEqual(["open", "preview", "dismiss"]);
   expect(screen.queryByText(/確認します/)).toBeNull();
@@ -396,7 +396,7 @@ test("a private preview binds one evaluator and destination to one confirmation"
   expect(actions[4]).toMatchObject({
     type: "run",
     slot: "team",
-    evaluator: "codex",
+    evaluator: "local",
     job: actions[3].type === "preview" && actions[3].job,
   });
   expect(actions[4]).not.toHaveProperty("payload");
@@ -453,4 +453,69 @@ test("selecting history during a slow refresh leaves evaluation available", asyn
       .disabled,
   ).toBe(false);
   expect(screen.queryByText(/Preparing private preview/)).toBeNull();
+});
+
+test.each([
+  "destination",
+  "model",
+  "evaluator",
+])("dismiss a stale %s before showing a local preview", async (field) => {
+  const f = evaluationFixture("ready");
+  const client: typeof f.client = async (key, action) => {
+    const result = await f.client(key, action);
+    if (result.ok && result.value.preview) {
+      const { preview } = result.value;
+      if (field === "destination") preview.destination = "synthetic.invalid";
+      if (field === "model") preview.expected.model = "synthetic-model";
+      if (field === "evaluator") preview.evaluator = "codex";
+    }
+    return result;
+  };
+  render(<SkillMap {...base} evaluation={client} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Evaluate" }),
+  );
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(f.calls).toEqual(["open", "preview", "dismiss"]);
+});
+
+import { LocaleProvider } from "../../locale.js";
+test.each([
+  "en",
+  "ja",
+] as const)("explain experimental compatibility for view-only sessions in %s", async (locale) => {
+  const f = evaluationFixture("ready");
+  f.view.key = { ...base.sessionKey, provider: "claude" };
+  f.view.eligibility = {
+    version: 1,
+    key: f.view.key,
+    tier: "view_only",
+    reason: "version",
+    eligible: 0,
+    total: 2,
+    excluded: { version: 2 },
+  };
+  f.view.choices = [];
+  f.view.reports = [];
+  render(
+    <LocaleProvider initial={locale}>
+      <SkillMap {...base} sessionKey={f.view.key} evaluation={f.client} />
+    </LocaleProvider>,
+  );
+  expect(
+    await screen.findByText(
+      locale === "ja"
+        ? /Claude Code は試験対応/
+        : /Claude Code support is experimental/,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      locale === "ja"
+        ? /全 2 件中 0 件 · 未確認のバージョン/
+        : /0 of 2 events · Unknown version/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("combobox")).toBeNull();
 });

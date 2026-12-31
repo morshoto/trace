@@ -25,9 +25,14 @@ test("profile, evidence and confirmation apply only to one exact session", async
   assert.equal(
     await page
       .getByRole("combobox", { name: "Evaluator", exact: true })
-      .inputValue(),
-    "local",
+      .count(),
+    0,
   );
+  assert.equal(
+    await page.getByRole("option", { name: "Codex", exact: true }).count(),
+    0,
+  );
+  await page.getByText(/Local rubric only/).waitFor();
   await select.selectOption("team");
   await button(page, "Evaluate").press("Enter");
   const dialog = page.getByRole("dialog");
@@ -46,6 +51,7 @@ test("profile, evidence and confirmation apply only to one exact session", async
     ),
   );
   await page.locator(".language select").selectOption("ja");
+  await page.getByText(/端末内の評価基準のみ/).waitFor();
   await page.locator(".language select").selectOption("en");
   assert.equal(history().length, 0);
   await select.selectOption("default");
