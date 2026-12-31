@@ -12,3 +12,16 @@ test("browser and picker environments omit evaluator credentials without mutatin
   expect(childEnvironment(env)).toEqual({ PATH: "synthetic" });
   expect(env.TRACE_CODEX_API_KEY).toBe("synthetic");
 });
+
+test("browser and picker never read credential values", () => {
+  const env = {
+    PATH: "synthetic",
+    get TRACE_CODEX_API_KEY(): string {
+      throw Error("credential read");
+    },
+    get OPENAI_API_KEY(): string {
+      throw Error("credential read");
+    },
+  };
+  expect(childEnvironment(env)).toEqual({ PATH: "synthetic" });
+});

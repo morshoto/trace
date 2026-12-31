@@ -91,12 +91,10 @@ test("the public local-only archive installs offline without workspace modules",
   assert.doesNotMatch(run(cli, ["help"]), /--confirm|local-rubric-v1\|codex/);
   for (const file of files) {
     if (/^package\/(apps|chunks)\/.*\.js$/.test(file))
-      assert.doesNotMatch(
-        readFileSync(join(base, file.slice(8)), "utf8").match(
-          /TRACE_CODEX_API_KEY|api\.openai\.com|trace_scores/,
-        )?.[0] ?? "",
-        /./,
-      );
+      // Historical records still validate their literal destination URL.
+      assert.ok(!/TRACE_CODEX_API_KEY|TRACE_CODEX_MODEL|trace_scores/.test(
+        readFileSync(join(base, file.slice(8)), "utf8")
+      ), file);
   }
   const root = join(dir, "input"),
     cache = join(dir, ".trace");
