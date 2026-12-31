@@ -13,10 +13,9 @@ test("native dialogs release inert state before restoring keyboard focus", async
   await bin.focus();
   await page.keyboard.press("Escape");
   await page.getByRole("tooltip").waitFor({ state: "detached" });
+  assert.equal(await bin.getAttribute("aria-disabled"), "true");
   await bin.press("Enter");
-  await page
-    .locator('.viewport [data-event="line5"][aria-pressed=true]:focus')
-    .waitFor();
+  assert.equal(await bin.getAttribute("aria-pressed"), "false");
   for (const name of [/使用量の詳細/, /^rg 1/, /モデルとスキル参照/]) {
     const trigger = page.getByRole("button", { name });
     await trigger.focus();

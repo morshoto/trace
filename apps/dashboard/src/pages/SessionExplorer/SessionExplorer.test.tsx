@@ -718,7 +718,7 @@ test("token intervals reveal folded off-window events and dismiss without closin
         models: [],
         samples: [
           { event: "line3", time: null, output: 0 },
-          { event: "line508", time: 5, output: 19 },
+          { event: "line509", target: "line508", time: 5, output: 19 },
         ],
         bins: [
           { start: 0, end: 1, output: 0 },
@@ -761,19 +761,30 @@ test("token intervals reveal folded off-window events and dismiss without closin
 test("touch previews before jumping and an unmapped interval stays inspectable", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
-  const client = summaryExample("mixed");
+  const client = exchange();
   const detail: typeof client.detail = async (key) => {
     const result = await client.detail(key);
-    if (result.ok && result.value.log?.usage)
-      result.value.log.usage.samples[0].event = "unmapped";
+    if (result.ok && result.value.log)
+      result.value.log.usage = {
+        coverage: "partial",
+        input: null,
+        cachedInput: null,
+        output: 15,
+        total: null,
+        models: [],
+        samples: [
+          { event: "line6", time: 4, output: 4 },
+          { event: "line8", time: 5, output: 11 },
+        ],
+        bins: [
+          { start: 0, end: 1, output: 4 },
+          { start: 1, end: 2, output: 11 },
+        ],
+      };
     return result;
   };
   render(
-    <SessionDetail
-      sessionKey={{ id: "project", provider: "codex", revision: 1 }}
-      close={() => {}}
-      detail={detail}
-    />,
+    <SessionDetail sessionKey={harbor} close={() => {}} detail={detail} />,
   );
   const unavailable = await screen.findByRole("button", {
     name: /Measurements 1 .*No matching event/,
