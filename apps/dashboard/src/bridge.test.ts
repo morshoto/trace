@@ -372,7 +372,9 @@ test("worker reuses only its last verified detail and revokes it", async ({
   const local = createSessionBrowser(cache, root);
   const inspect = vi.spyOn(local, "inspect");
   vi.useFakeTimers();
-  onTestFinished(() => vi.useRealTimers());
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const memo = workerDetails(local);
   const key = { provider: "codex", id: "codex-normal", revision: 1 };
   const get = () =>

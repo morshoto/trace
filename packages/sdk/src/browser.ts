@@ -400,5 +400,18 @@ export function createSessionBrowser(cache: string, root: string) {
       return { ok: false, error: "failed" };
     }
   }
-  return { search, inspect, stats };
+  // Revalidate a previously inspected response against this exact pin.
+  function verifySource(key: Key) {
+    try {
+      if (!current() || !rows.some((row) => identity(row) === identity(key)))
+        return false;
+      const { inputs, accept } = planScan(root, files, [key], () => true);
+      for (const { provider, bytes } of inputs)
+        if (accept(hash(provider, bytes), bytes)) return current();
+    } catch {
+      return false;
+    }
+    return false;
+  }
+  return { search, inspect, stats, verifySource };
 }
