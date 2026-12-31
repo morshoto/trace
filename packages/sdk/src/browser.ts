@@ -5,7 +5,7 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { claudeReader } from "./claude.js";
 import { codexReader } from "./codex.js";
 import { sources } from "./discovery.js";
-import { localIndex, type Checkpoint } from "./local.js";
+import { localIndex, pinCheckpoints, type Checkpoint } from "./local.js";
 import { snapshot, type Reader, type Key } from "./ports.js";
 import type { SessionQuery, SessionSearch } from "./search.js";
 import { hash, replayDigest } from "./sync.js";
@@ -26,8 +26,13 @@ function load(root: string, files: Checkpoint[], keys: Key[]) {
       .map((f) => [f.fingerprint, f]),
   );
   const result = new Map<string, Inspection>();
+  // Only a complete checkpoint gives the exact byte length. An incomplete
+  // tail still participates in the fingerprint and must be read in full.
+  const only = byHash.size === 1 ? byHash.values().next().value : undefined;
+  const size =
+    only && only.complete === only.fingerprint ? only.offset : undefined;
   if (wanted.size)
-    for (const { provider, bytes } of sources(root, () => {})) {
+    for (const { provider, bytes } of sources(root, () => {}, size)) {
       const file = byHash.get(hash(provider, bytes));
       if (!file) continue;
       const raw = new TextDecoder("utf-8", { fatal: true }).decode(
@@ -126,12 +131,10 @@ export function validQuery(q: SessionQuery) {
 }
 
 export function createSessionBrowser(cache: string, root: string) {
-  const index = localIndex(cache, root);
-  const files = index.checkpoints();
+  const { files, current } = pinCheckpoints(cache, root);
   const rows = latest(files);
   const scope = digest(realpathSync(root));
   const pin = digest(files);
-  const current = () => digest(index.checkpoints()) === pin;
   const search: SessionSearch = async (q) => {
     if (!validQuery(q)) return { ok: false, error: "invalid" };
     try {

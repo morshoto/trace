@@ -27,7 +27,11 @@ export function* discover(root: string, report: Report): Generator<Input> {
 }
 
 type Source = { provider: Provider; bytes: Buffer };
-export function* sources(root: string, report: Report): Generator<Source> {
+export function* sources(
+  root: string,
+  report: Report,
+  size?: number,
+): Generator<Source> {
   if (!root || root.includes("\0")) {
     report("malformed");
     return;
@@ -39,6 +43,7 @@ export function* sources(root: string, report: Report): Generator<Source> {
       const path = join(dir, name);
       try {
         const info = lstatSync(path);
+        if (size !== undefined && info.isFile() && info.size !== size) continue;
         if (info.isSymbolicLink() || realpathSync(path) !== path) {
           report("unsafe", owner);
           continue;
