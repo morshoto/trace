@@ -109,7 +109,7 @@ test("empty and failed indexed activity never shows sample totals", async () => 
     />,
   );
   expect((await screen.findByRole("alert")).textContent).toContain(
-    "unavailable",
+    "unavailable. The index changed",
   );
   expect(screen.queryByText("Synthetic example")).toBeNull();
   expect(screen.queryByText("No indexed sessions.")).toBeNull();
