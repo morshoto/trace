@@ -15,7 +15,7 @@ import {
   type SessionStats,
   type IndexCoverage,
 } from "./stats.js";
-import type { Projected } from "./summary.js";
+import { fold, possible, type Projected } from "./summary.js";
 import { hash, replayDigest } from "./sync.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
@@ -23,7 +23,7 @@ const identity = ({ provider, id, revision }: Key) =>
   JSON.stringify([provider, id, revision]);
 const digest = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const fold = (s: string) => s.normalize("NFC").toLowerCase();
+
 const latest = (files: Checkpoint[]) => snapshot(files.map((f) => f.row));
 
 function scan<T>(
@@ -220,7 +220,10 @@ export function createSessionBrowser(cache: string, root: string) {
           hits.set(
             file.fingerprint,
             fold(file.row.id).includes(keyword) ||
-              permitted(decode(file, bytes), (s) => fold(s).includes(keyword)),
+              (possible(file.summary, keyword) &&
+                permitted(decode(file, bytes), (s) =>
+                  fold(s).includes(keyword),
+                )),
           );
         }
         return file;

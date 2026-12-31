@@ -64,7 +64,7 @@ export function directoryLabels(items: Iterable<Projected>) {
   for (const item of items) {
     const d = item.summary.directory ?? unknown;
     if (all.has(d.key)) continue;
-    all.set(d.key, d);
+    all.set(d.key, { ...d });
     if (names.has(d.label)) duplicates.add(d.label);
     names.add(d.label);
   }

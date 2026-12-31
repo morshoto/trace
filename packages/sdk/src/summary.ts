@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Inspection } from "./browser.js";
 import type { SessionRow, Usage } from "./ports.js";
+import { permitted } from "./facets.js";
 import { readReplay } from "./replay-v3.js";
 
 const count = z.int().nonnegative();
@@ -25,6 +26,10 @@ export const summarySchema = z.strictObject({
   complete: z.boolean(),
   hours: z.array(z.tuple([date, count.max(23), count])).nullable(),
   undatedShell: count,
+  search: z
+    .string()
+    .length(344)
+    .regex(/^[a-zA-Z0-9+/]{342}==$/),
 });
 export type Summary = z.infer<typeof summarySchema>;
 export type Projected = { row: SessionRow; summary: Summary };
@@ -35,6 +40,38 @@ export function add(current: number | null, delta: number) {
 }
 function day(time: number | null) {
   return time === null ? null : new Date(time).toISOString().slice(0, 10);
+}
+export const fold = (s: string) => s.normalize("NFC").toLowerCase();
+
+// A missing trigram rules a record out. Collisions can only trigger extra
+// replay verification. Use the same eligible fields and folding as search.
+function everyGram(
+  text: string,
+  visit: (byte: number, mask: number) => boolean,
+) {
+  for (let i = 2; i < text.length; i++) {
+    const gram =
+      (text.charCodeAt(i - 2) * 65599 + text.charCodeAt(i - 1)) * 65599 +
+      text.charCodeAt(i);
+    const bit = Math.imul(gram, 0x9e3779b1) >>> 21;
+    if (!visit(bit >>> 3, 1 << (bit & 7))) return false;
+  }
+  return true;
+}
+function searchFilter(item: Inspection) {
+  const bits = Buffer.alloc(256);
+  permitted(item, (text) => {
+    everyGram(fold(text), (byte, mask) => {
+      bits[byte] |= mask;
+      return true;
+    });
+    return false;
+  });
+  return bits.toString("base64");
+}
+export function possible(summary: Summary, keyword: string) {
+  const bits = Buffer.from(summary.search, "base64");
+  return everyGram(keyword, (byte, mask) => (bits[byte] & mask) !== 0);
 }
 export function summarize(item: Inspection): Summary {
   const { session, activity, details } = item;
@@ -100,5 +137,6 @@ export function summarize(item: Inspection): Summary {
     complete: log?.usage?.coverage === "complete",
     hours: log?.executions ? [...hours.values()] : null,
     undatedShell,
+    search: searchFilter(item),
   };
 }
