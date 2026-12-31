@@ -4,7 +4,6 @@ import type {
   Choice,
   EvaluationClient,
   EvaluationView,
-  Evaluator,
   Preview,
   RunRecord,
   Stage,
@@ -28,7 +27,6 @@ export function Evaluation({
 }: Props) {
   const { m, number } = useLocale();
   const [view, show] = useState<EvaluationView>();
-  const [evaluator, setEvaluator] = useState<Evaluator>("local");
   const [preview, setPreview] = useState<Preview>();
   const [preparing, prepare] = useState(false);
   const reservation = useRef<string | undefined>(undefined);
@@ -70,7 +68,6 @@ export function Evaluation({
   useEffect(() => {
     const ticket = ++sequence.current;
     fail(false);
-    setEvaluator("local");
     setPreview(undefined);
     prepare(reload > 0);
     void client(sessionKey, { type: "open" })
@@ -143,7 +140,7 @@ export function Evaluation({
     const result = await client(sessionKey, {
       type: "preview",
       job: id,
-      evaluator,
+      evaluator: "local",
       slot,
     }).catch(() => null);
     if (reservation.current !== id) return;
@@ -156,7 +153,10 @@ export function Evaluation({
       !scope ||
       scope.job !== id ||
       scope.slot !== slot ||
-      scope.evaluator !== evaluator ||
+      scope.evaluator !== "local" ||
+      scope.destination !== "local" ||
+      scope.expected.model !== "local-rubric-v1" ||
+      scope.expected.model !== choice.expected.model ||
       scope.expected.configHash !== choice.expected.configHash ||
       scope.expected.promptHash !== choice.expected.promptHash ||
       scope.expected.source !== choice.expected.source ||
@@ -195,7 +195,7 @@ export function Evaluation({
     const result = await client(sessionKey, {
       type: "run",
       slot: choice.slot,
-      evaluator,
+      evaluator: "local",
       expected: preview.expected,
       job: id,
     }).catch(() => null);
@@ -278,6 +278,9 @@ export function Evaluation({
     view.choices.length > 0 && (!scope || scope.tier === "supported");
   return (
     <>
+      {sessionKey.provider === "claude" && (
+        <p className={styles.note}>{m.evalExperimental}</p>
+      )}
       {scope && (
         <div className={styles.scope}>
           <strong>
@@ -328,26 +331,6 @@ export function Evaluation({
                 ))}
               </select>
             </label>
-            <label>
-              {m.evalEvaluator}
-              <select
-                disabled={disabled}
-                value={evaluator}
-                onChange={(e) => {
-                  dismiss();
-                  setEvaluator(
-                    e.currentTarget.value === "codex" ? "codex" : "local",
-                  );
-                  notify(undefined);
-                  fail(false);
-                }}
-              >
-                <option value="local">local-rubric-v1 · {m.evalOffline}</option>
-                <option value="codex" disabled={!view.codex}>
-                  Codex
-                </option>
-              </select>
-            </label>
             <button
               type="button"
               className={styles.primary}
@@ -368,8 +351,7 @@ export function Evaluation({
               {m.evalReload}
             </button>
           </div>
-          {evaluator === "local" && <p>{m.evalLimits}</p>}
-          {!view.codex && <p>{m.evalDisabled}</p>}
+          <p>{m.evalLimits}</p>
           {preparing && (
             <output>
               {reservation.current ? m.evalPreviewing : m.skillLoading}
@@ -425,10 +407,9 @@ export function Evaluation({
                 {m.evalEvaluator} · {preview.expected.model}
               </p>
               <p>
-                {m.evalDestination} ·{" "}
-                {evaluator === "local" ? m.evalOffline : preview.destination}
+                {m.evalDestination} · {m.evalOffline}
               </p>
-              <p>{evaluator === "local" ? m.evalNotice : m.evalRemote}</p>
+              <p>{m.evalNotice}</p>
               <label>
                 {m.evalPayload}
                 <textarea

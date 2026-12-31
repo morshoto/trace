@@ -7,7 +7,14 @@ test("empty and overview hashes open the overview", () => {
 });
 test("only the sample route can mount private content", () => {
   expect(route("#session")).toBe("session");
-  for (const hash of ["#session/old", "#export", "#session?provider=bad"])
+  for (const hash of [
+    "#codex",
+    "#settings/credentials",
+    "#skills?evaluator=codex",
+    "#session/old",
+    "#export",
+    "#session?provider=bad",
+  ])
     expect(route(hash)).toBe("missing");
 });
 

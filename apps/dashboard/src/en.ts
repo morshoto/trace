@@ -64,10 +64,9 @@ export const en = {
   evalDestination: "Destination",
   evalOffline: "This device",
   evalLimits:
-    "Offline rubric matches explicit examples only. It cannot interpret arbitrary team prompts.",
-  evalRemote:
-    "Run evaluation authorizes this request to the displayed destination once. A matching result may be reused. Sharing approval is separate.",
-  evalDisabled: "Codex unavailable. Check policy and configuration.",
+    "Local rubric only. Scores reflect matching examples or explicit choices. Unmatched evidence stays unscored.",
+  evalExperimental:
+    "Claude Code support is experimental. Unknown versions and unresolved branches can limit sessions to viewing.",
   evalPayload: "Exact input",
   evalPartial: "Eligible evidence",
   evalView: "View only",
