@@ -374,34 +374,60 @@ async function readDetail(browser: SessionBrowser, requested: Key) {
 export function workerDetails(
   browser: SessionBrowser & { verifySource: (key: Key) => boolean },
 ) {
-  let last:
-    | Extract<Awaited<ReturnType<typeof readDetail>>, { ok: true }>
-    | undefined;
+  type Detail = Extract<Awaited<ReturnType<typeof readDetail>>, { ok: true }>;
   const lifetime = 30000;
-  let expires = 0;
+  const entries = new Map<
+    Detail,
+    { expires: number; timer: ReturnType<typeof setTimeout>; json: string }
+  >();
   let generation = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  function drop(result: Detail) {
+    clearTimeout(entries.get(result)?.timer);
+    entries.delete(result);
+  }
   function clear() {
     generation++;
-    clearTimeout(timer);
-    last = undefined;
+    for (const result of entries.keys()) drop(result);
   }
   async function read(key: Key) {
-    if (last && performance.now() < expires && sameKey(last.value.key, key)) {
-      if (browser.verifySource(key)) return last;
-      clear();
-      return { ok: false, error: "stale" } as const;
+    for (const [result, entry] of entries) {
+      if (performance.now() >= entry.expires) {
+        drop(result);
+        continue;
+      }
+      if (!sameKey(result.value.key, key)) continue;
+      if (!browser.verifySource(key)) {
+        clear();
+        return { ok: false, error: "stale" } as const;
+      }
+      entries.delete(result);
+      entries.set(result, entry);
+      return result;
     }
-    clear();
-    const ticket = generation;
+    const ticket = ++generation;
     const result = await readDetail(browser, key);
     if (ticket === generation && result.ok) {
-      last = result;
-      expires = performance.now() + lifetime;
-      timer = setTimeout(clear, lifetime);
-      timer.unref();
+      const json = JSON.stringify(result);
+      if (Buffer.byteLength(json) <= 48 * 1024 * 1024) {
+        for (const oldest of entries.keys()) {
+          if (entries.size < 2) break;
+          drop(oldest);
+        }
+        const timer = setTimeout(() => drop(result), lifetime);
+        timer.unref();
+        entries.set(result, {
+          expires: performance.now() + lifetime,
+          timer,
+          json,
+        });
+      }
     }
     return result;
   }
-  return { inspect: browser.inspect, read, clear };
+  function encoded(response: unknown) {
+    for (const [result, entry] of entries)
+      if (response === result) return entry.json;
+    return undefined;
+  }
+  return { inspect: browser.inspect, read, clear, encoded };
 }

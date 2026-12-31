@@ -179,10 +179,21 @@ function decode(file: Checkpoint, bytes: Buffer) {
   }
   return item;
 }
-function load(root: string, files: Checkpoint[], keys: Key[]) {
-  const { result, inputs, accept } = planScan(root, files, keys, decode);
-  for (const { provider, bytes } of inputs)
-    if (accept(hash(provider, bytes), bytes)) break;
+function load(
+  root: string,
+  files: Checkpoint[],
+  keys: Key[],
+  monitor?: ReturnType<typeof sourceWatch>,
+) {
+  const { result, inputs, accept } = planScan(
+    root,
+    files,
+    keys,
+    decode,
+    monitor,
+  );
+  for (const { provider, bytes, witness } of inputs)
+    if (accept(hash(provider, bytes), bytes, witness)) break;
   return result;
 }
 
@@ -449,7 +460,7 @@ export function createSessionBrowser(
       if (!match) return { ok: false, error: "missing" };
       if (match.revision !== key.revision)
         return { ok: false, error: "conflict" };
-      const item = load(root, files, [key]).get(identity(key));
+      const item = load(root, files, [key], monitor).get(identity(key));
       return item && current()
         ? { ok: true, value: item }
         : { ok: false, error: "stale" };
@@ -462,9 +473,17 @@ export function createSessionBrowser(
     try {
       if (!current() || !rows.some((row) => identity(row) === identity(key)))
         return false;
-      const { inputs, accept } = planScan(root, files, [key], () => true);
-      for (const { provider, bytes } of inputs)
-        if (accept(hash(provider, bytes), bytes)) return current();
+      const pinned = files.find((f) => identity(f.row) === identity(key));
+      if (pinned && monitor?.valid(pinned.fingerprint)) return current();
+      const { inputs, accept } = planScan(
+        root,
+        files,
+        [key],
+        () => true,
+        monitor,
+      );
+      for (const { provider, bytes, witness } of inputs)
+        if (accept(hash(provider, bytes), bytes, witness)) return current();
     } catch {
       return false;
     }
