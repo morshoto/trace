@@ -1,5 +1,7 @@
 import {
   appendFileSync,
+  linkSync,
+  watch,
   statSync,
   utimesSync,
   renameSync,
@@ -159,6 +161,7 @@ vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return {
     ...fs,
+    watch: vi.fn(fs.watch),
     openSync: vi.fn(fs.openSync),
     readFileSync: vi.fn(fs.readFileSync),
   };
@@ -261,4 +264,52 @@ test("warm worker projections validate watched inputs without rereading unchange
     ok: true,
     value: { coverage: { available: 1 } },
   });
+});
+
+test("ambiguous hard links and unavailable watches always rehash", async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), "watch-fallback-"));
+  const root = join(dir, "root"),
+    cache = join(dir, "cache");
+  mkdirSync(root);
+  const file = join(root, "codex-a.jsonl");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      type: "session_meta",
+      payload: { id: "a", cli_version: "synthetic-1" },
+    }) + "\n",
+  );
+  const alias = join(dir, "alias");
+  linkSync(file, alias);
+  syncSessions(cache, root, () => {});
+  const browser = createSessionBrowser(cache, root, { watchSources: true });
+  onTestFinished(() => {
+    browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const check = async () => {
+    vi.mocked(readFileSync).mockClear();
+    expect(await browser.stats({})).toMatchObject({
+      ok: true,
+      value: { sessions: 1 },
+    });
+    expect(
+      vi
+        .mocked(readFileSync)
+        .mock.calls.filter(([path]) => typeof path === "number"),
+    ).toHaveLength(1);
+  };
+  await check();
+  await check();
+  rmSync(alias);
+  vi.mocked(watch).mockImplementationOnce(() => {
+    throw Error("watch unavailable");
+  });
+  await check();
+  await check();
+  const watcher = vi.mocked(watch).mock.results.at(-1)?.value;
+  watcher.emit("error", Error("watch lost"));
+  await check();
 });
