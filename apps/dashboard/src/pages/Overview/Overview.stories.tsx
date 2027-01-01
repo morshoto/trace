@@ -71,6 +71,12 @@ const indexed: SessionStats = {
   recent: (["claude", "codex"] as const).map((provider) => ({
     provider,
     id: provider + "-normal",
+    ...(provider === "codex"
+      ? {
+          label: "Review boundary conditions",
+          labelSource: "recorded" as const,
+        }
+      : {}),
     directory: { key: "unknown", label: "Unknown" },
     count: 3,
     revision: 1,
