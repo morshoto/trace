@@ -540,3 +540,33 @@ test("only the visible owner can handle Escape during agenda editing", async () 
   await user.keyboard("{Escape}");
   expect(back).toHaveBeenCalledOnce();
 });
+
+test("open a specific recorded decision inside Detail and restore the turn", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const client: LocalClient = { ...exchange(), review: props.load };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("Plan a harbor visit"));
+    const log = await screen.findByRole("list", { name: "Event timeline" });
+    const trigger = await within(log).findByRole("button", {
+      name: "Decision Review · Notes?",
+    });
+    await user.click(trigger);
+    const panel = await screen.findByRole("article", { name: "Notes?" });
+    expect(log.closest("section.timeline")?.contains(panel)).toBe(true);
+    expect(log.closest("[hidden]")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "Session Detail",
+    );
+    expect(within(panel).queryByText("harbor")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole("article", { name: "Notes?" })).toBeNull();
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
