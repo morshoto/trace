@@ -112,3 +112,18 @@ test("duplicate basenames and preview focus survive cursor navigation", async (t
   assert.equal(await page.locator("li button[aria-pressed=true]").count(), 0);
   assert.equal(await page.locator("aside blockquote").count(), 0);
 });
+
+test("advanced filters return focus and retain removable criteria", async (t) => {
+  const page = await facetFixture(t);
+  const toggle = page.locator("summary").filter({ hasText: "Filters" });
+  await toggle.waitFor({ timeout: 1800 });
+  await toggle.press("Enter");
+  await page.getByLabel("Provider").selectOption("codex");
+  await page.getByLabel("From").fill("2026-11-01");
+  await page.keyboard.press("Escape");
+  assert.ok(await toggle.evaluate((el) => el === document.activeElement));
+  assert.ok(await page.getByLabel("Provider").isHidden());
+  await page.getByRole("button", { name: /Remove.*Codex/ }).click();
+  assert.equal(await page.getByLabel("Provider").inputValue(), "");
+  assert.equal(await page.getByLabel("From").inputValue(), "2026-11-01");
+});

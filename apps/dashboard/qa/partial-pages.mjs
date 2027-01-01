@@ -32,6 +32,7 @@ test("connected partial pages retain order and reject replaced membership", asyn
   const page = app.page;
   page.setDefaultTimeout(4000);
   await page.getByRole("link", { name: "Session Explorer" }).click();
+  await page.locator("summary").filter({ hasText: "Filters" }).click();
   await page.getByLabel("Provider").selectOption("codex");
   const rows = page.getByRole("list", { name: "Sessions" }).locator("strong");
   const next = page.getByRole("button", { name: "Next page" });
