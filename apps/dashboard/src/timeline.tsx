@@ -362,7 +362,7 @@ function displayRows(replay: Replay) {
     answers.set(identity(a.question), a);
     if (a.reply) answers.set(identity(a.reply), a);
   }
-  let previous: LogEvent | undefined;
+  let previous: ReplayEvent | undefined;
   let group = -1;
   const groups = new Map<
     number,
@@ -396,39 +396,34 @@ function displayRows(replay: Replay) {
         jumps.push({ i, e });
     }
     const first = contents[0];
-    // Physical tool rows can carry multiple questions. Fold only classified
-    // activity, never infer a tool from a conversational JSON/code fragment.
+    // A physical tool row can carry multiple questions. Prefer the normalized
+    // event and use only the recorded kind when the optional log is absent.
+    const kind = first?.kind ?? row.event.kind;
     if (
-      contents.length !== 1 ||
-      !(
-        first.kind === "progress" ||
-        first.kind === "gap" ||
-        first.kind === "tool"
-      )
+      contents.length > 1 ||
+      !(kind === "progress" || kind === "gap" || kind === "tool")
     ) {
       previous = undefined;
       return { ...row, contents, group: null };
     }
     if (
       !previous ||
-      previous.agent !== first.agent ||
-      previous.order + 1 !== first.order
+      previous.source.agent !== row.event.source.agent ||
+      previous.order + 1 !== row.event.order
     )
       group = i;
-    previous = first;
+    previous = row.event;
     const summary = groups.get(group) ?? {
       labels: new Map<string, number>(),
       partial: false,
       names: new Set<string>(),
     };
-    const label =
-      first.kind === "gap"
-        ? "gap"
-        : first.kind === "progress"
-          ? "progress"
-          : row.label;
+    const label = kind === "tool" ? row.label : kind;
     summary.labels.set(label, (summary.labels.get(label) ?? 0) + 1);
-    summary.partial ||= first.kind === "gap" && first.text === "partial";
+    summary.partial ||=
+      kind === "gap" &&
+      (first?.text === "partial" ||
+        (row.event.kind === "gap" && row.event.reason === "partial"));
     for (const name of commands.get(row.event.id) ?? [])
       if (summary.names.size < 3) summary.names.add(name);
     groups.set(group, summary);
@@ -436,16 +431,16 @@ function displayRows(replay: Replay) {
   });
   const firstTurn = rows.findIndex((r) => r.group === null);
   const firstEntry = rows[firstTurn]?.contents[0];
-  const missingStart =
-    replay.log &&
-    (rows[0].contents[0]?.kind === "gap" ||
+  const missingStart = replay.log
+    ? rows[0].contents[0]?.kind === "gap" ||
       !(
         firstEntry?.kind === "prompt" ||
         firstEntry?.kind === "goal" ||
         (firstEntry?.kind === "message" &&
           firstEntry.role === "developer" &&
           firstEntry.confidence === "observed")
-      ));
+      )
+    : rows[0].event.kind === "gap";
   return {
     ...links,
     rows,
@@ -848,7 +843,7 @@ function Timeline({
                     const part = entry?.item ?? 0;
                     const k = row.event.id + ":" + part;
                     const text =
-                      entry?.kind === "tool"
+                      (entry?.kind ?? row.event.kind) === "tool"
                         ? m.logToolDetails
                         : body(entry, row.event);
                     const collapsed = g !== null && folded.has(g);
