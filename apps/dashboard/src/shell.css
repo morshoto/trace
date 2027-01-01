@@ -232,3 +232,26 @@ main h1 {
   border-radius: 0.625rem;
   font-weight: 620;
 }
+
+@media (max-width: 42rem) {
+  .workspace-shell .breadcrumb {
+    margin-bottom: 10px;
+    gap: 4px;
+  }
+  .workspace-shell main h1[data-detail] {
+    margin-bottom: 8px;
+  }
+  .workspace-shell .mast > div {
+    padding-block: 4px;
+    gap: 4px;
+  }
+  .workspace-shell .mast nav {
+    justify-content: space-between;
+    column-gap: 4px;
+    font-size: 13px;
+  }
+  .workspace-shell .mast nav a {
+    font-size: inherit;
+    padding-block: 10px;
+  }
+}
