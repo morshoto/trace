@@ -1277,3 +1277,75 @@ test("Quick look labels a goal without treating it as a user prompt", async () =
   expect(pane.getByRole("heading", { name: "Goal Prompt" })).toBeTruthy();
   expect(pane.queryByRole("heading", { name: "Prompt" })).toBeNull();
 });
+
+test.each([
+  "PIN1234",
+  "project",
+])("opening a protected directory keeps its key but hides its name %s", async (label) => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const fixture = summaryExample("project");
+  const calls: string[] = [];
+  const client: LocalClient = {
+    ...fixture,
+    search: async (q) => {
+      if (q.directory) calls.push(q.directory);
+      const result = await fixture.search(q);
+      if (!result.ok) return result;
+      return {
+        ok: true,
+        value: {
+          ...result.value,
+          directories: result.value.directories?.map((d) => ({ ...d, label })),
+          items: result.value.items.map((r) => ({
+            ...r,
+            directory: r.directory && { ...r.directory, label },
+          })),
+        },
+      };
+    },
+    detail: async (key) => {
+      const r = await fixture.detail(key);
+      if (!r.ok || !r.value.log?.directory) return r;
+      return {
+        ok: true,
+        value: {
+          ...r.value,
+          log: {
+            ...r.value.log,
+            directory: { ...r.value.log.directory, label },
+          },
+        },
+      };
+    },
+  };
+  const user = userEvent.setup();
+  try {
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("調査"));
+    const navigation = await screen.findByRole("button", {
+      name: /No directory information/,
+    });
+    expect(document.body.textContent).not.toContain(label);
+    await user.click(navigation);
+    await screen.findByRole("button", {
+      name: /Remove.*No directory information/,
+    });
+    expect(document.body.textContent).not.toContain(label);
+    expect(calls[0]).toMatch(/^dir_[a-f0-9]{64}$/);
+    cleanup();
+    const source = { provider: "codex", id: "project", revision: 1 } as const;
+    render(
+      <SessionDetail
+        sessionKey={source}
+        detail={client.detail}
+        close={vi.fn()}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Common commands" });
+    expect(document.body.textContent).not.toContain(label);
+  } finally {
+    location.hash = previous;
+  }
+});
