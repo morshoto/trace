@@ -60,13 +60,14 @@ type OpenReview = (key: Key) => void;
 export type ActiveDetail = {
   close: () => void;
   directory?: string;
-  shortId?: string;
+  sessionTitle?: string;
 };
 export const DetailContext = createContext<
   ((active: ActiveDetail | undefined) => void) | undefined
 >(undefined);
 export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 type DetailProps = {
+  sessionTitle?: string;
   backLabel?: string;
   onReview?: OpenReview;
   target?: EvidenceSpan;
@@ -83,6 +84,7 @@ export function SessionDetail(props: DetailProps) {
   );
 }
 function ScopedDetail({
+  sessionTitle,
   backLabel,
   onReview,
   target,
@@ -125,14 +127,13 @@ function ScopedDetail({
   }
   const log = typeof state === "string" ? undefined : state.log;
   useLayoutEffect(() => {
-    const id = log?.key.id;
     setDetail?.({
       close,
       directory: log?.directory?.label,
-      shortId: id && id.length > 16 ? id.slice(0, 8) + "…" + id.slice(-4) : id,
+      sessionTitle: sessionTitle ?? m.untitledSession,
     });
     return () => setDetail?.(undefined);
-  }, [setDetail, close, log]);
+  }, [setDetail, close, log, sessionTitle, m.untitledSession]);
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (visit && !visit.target) back.current?.focus();
@@ -222,6 +223,7 @@ function ScopedDetail({
       )}
       {typeof state !== "string" && state.log ? (
         <SessionSummary
+          sessionTitle={sessionTitle}
           log={state.log}
           targets={targets}
           jump={(event) => point({ event })}
@@ -230,7 +232,7 @@ function ScopedDetail({
         />
       ) : (
         <>
-          <h2>{sessionKey.id}</h2>
+          <h2>{sessionTitle ?? m.untitledSession}</h2>
           <p>
             {sessionKey.provider} · {m.revision} {sessionKey.revision}
           </p>

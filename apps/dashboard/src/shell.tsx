@@ -346,7 +346,7 @@ function Frame({
       !reviewing &&
       (owner === "overview" || owner === "explorer" || owner === "growth"),
   );
-  const activeDetail = showingDetail && detail?.shortId;
+  const activeDetail = showingDetail && detail?.sessionTitle;
   const title = showingDetail ? m.detailHeading : m[current];
   const previous = useRef(current);
   useLayoutEffect(() => {
@@ -472,7 +472,9 @@ function Frame({
                 <bdi>{detail.directory}</bdi>
               )}
               <span aria-current="page">
-                {showingDetail && detail?.shortId ? detail.shortId : title}
+                {showingDetail && detail?.sessionTitle
+                  ? detail.sessionTitle
+                  : title}
               </span>
             </div>
           )}

@@ -122,6 +122,8 @@ export function exchange(
           }),
   }));
   const row = {
+    label: "Plan a harbor visit",
+    labelSource: "recorded" as const,
     ...harbor,
     startedAt: 1,
     lastActivity: physical.at(-1)?.time ?? null,

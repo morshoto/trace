@@ -489,6 +489,7 @@ export const en = {
   previewHint: "Choose a session to preview its details.",
   previewUnavailable: "Preview unavailable.",
   noExcerpt: "No recorded prompt, question or reply.",
+  untitledSession: "Untitled session",
   derived: "Derived",
   executionLabel: (n: number) => `${n} ${n === 1 ? "execution" : "executions"}`,
   executions: "Executions",

@@ -21,7 +21,7 @@ test("connected partial pages retain order and reject replaced membership", asyn
       file(id),
       JSON.stringify({
         type: "session_meta",
-        payload: { id, cli_version: "synthetic-1" },
+        payload: { id, title: "Case " + id, cli_version: "synthetic-1" },
       }) + "\n",
     );
   ids.forEach(write);
@@ -36,7 +36,7 @@ test("connected partial pages retain order and reject replaced membership", asyn
   const rows = page.getByRole("list", { name: "Sessions" }).locator("strong");
   const next = page.getByRole("button", { name: "Next page" });
   const back = page.getByRole("button", { name: "Previous page" });
-  const expected = ids.filter((_, i) => i !== 26);
+  const expected = ids.filter((_, i) => i !== 26).map((id) => "Case " + id);
   for (const i of [0, 1, 2]) {
     await rows
       .first()

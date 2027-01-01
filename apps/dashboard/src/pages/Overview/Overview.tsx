@@ -1,5 +1,6 @@
+import { sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
-import type { Key, SessionStats, StatsFilters } from "@trace-internal/sdk";
+import type { SessionStats, StatsFilters } from "@trace-internal/sdk";
 import {
   useEffect,
   useLayoutEffect,
@@ -50,7 +51,7 @@ export function Overview({
 }
 
 function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
-  const { m, date, eventLabel, number } = useLocale();
+  const { m, locale, date, eventLabel, number } = useLocale();
   const [result, setResult] = useState<
     SessionStats | "loading" | "failed" | "stale"
   >("loading");
@@ -62,7 +63,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
     if (source.stats !== stats || source.filters.provider !== filters.provider)
       setChoices([]);
   }
-  const [selected, select] = useState<Key>();
+  const [selected, select] = useState<SessionStats["recent"][number]>();
   const close = useCallback(() => select(undefined), []);
   const restore = useRef<{ index: number; top: number } | undefined>(undefined);
   const list = useRef<HTMLUListElement>(null);
@@ -129,6 +130,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
       <div className={styles.recentDetail}>
         <SessionDetail
           onDirectory={(directory) => open({ ...filters, directory })}
+          sessionTitle={sessionTitle(selected, locale, m.untitledSession)}
           sessionKey={selected}
           close={close}
           detail={detail}
@@ -245,11 +247,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
                       type="button"
                       onClick={() => {
                         restore.current = { index, top: window.scrollY };
-                        select({
-                          provider: row.provider,
-                          id: row.id,
-                          revision: row.revision,
-                        });
+                        select(row);
                       }}
                     >
                       <RecentTitle row={row} />
@@ -291,24 +289,20 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
 }
 
 function RecentTitle({ row }: { row: SessionStats["recent"][number] }) {
-  const { m } = useLocale();
-  const chars = Array.from(row.id);
-  const short =
-    chars.length > 20
-      ? chars.slice(0, 10).join("") + "…" + chars.slice(-6).join("")
-      : row.id;
-  const label = row.labelSource !== "id" && row.label;
+  const { m, locale } = useLocale();
+  const title = sessionTitle(row, locale, m.untitledSession);
   return (
     <div className={styles.title}>
-      <strong>{label || short}</strong>
-      {row.labelSource === "derived" && <span>{m.derived}</span>}
+      <strong>{title}</strong>
+      {row.labelSource === "derived" && title === row.label?.trim() && (
+        <span>{m.derived}</span>
+      )}
       {row.directory && (
         <span>
           {row.directory.key === "unknown" ? m.unknown : row.directory.label}
         </span>
       )}
       <span>
-        {label && short + " · "}
         {m.revision} {row.revision}
       </span>
     </div>

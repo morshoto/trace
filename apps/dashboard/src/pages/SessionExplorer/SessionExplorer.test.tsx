@@ -445,7 +445,13 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   render(<SessionExplorer facets {...exchange()} />);
-  await user.click(await screen.findByText("harbor"));
+  await user.click(await screen.findByText("Plan a harbor visit"));
+  expect(
+    await screen.findByRole("heading", {
+      name: "Plan a harbor visit",
+      level: 2,
+    }),
+  ).toBeTruthy();
   const list = await screen.findByRole("list", { name: "Event timeline" });
   expect(list.textContent).toContain("context · Goal Prompt");
   expect(list.textContent).toContain("Plan a visit");
@@ -586,7 +592,13 @@ test("a partial objective remains a gap and has no jump target", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   render(<SessionExplorer facets {...exchange("partialGoal")} />);
-  await user.click(await screen.findByText("harbor"));
+  await user.click(await screen.findByText("Plan a harbor visit"));
+  expect(
+    await screen.findByRole("heading", {
+      name: "Plan a harbor visit",
+      level: 2,
+    }),
+  ).toBeTruthy();
   const menu = await screen.findByRole("combobox", {
     name: "Jump to exchange",
   });
@@ -705,7 +717,8 @@ test("partial paging separates indexed, readable, matched and displayed counts",
     },
   });
   render(<SessionExplorer search={search} facets />);
-  await screen.findByText("demo");
+  await screen.findByText(/Untitled session/);
+  expect(screen.queryByText("demo")).toBeNull();
   expect(
     screen.getByText("Indexed 53 · Readable 52 · Matches 27 · On this page 1"),
   ).toBeTruthy();

@@ -491,6 +491,7 @@ export const ja = {
   previewHint: "セッションを選ぶと詳細を確認できます。",
   previewUnavailable: "プレビューを表示できません。",
   noExcerpt: "質問、依頼、返信の記録はありません。",
+  untitledSession: "無題のセッション",
   derived: "要約",
   executionLabel: (n: number) => `実行 ${number(n)} 回`,
   executions: "実行回数",

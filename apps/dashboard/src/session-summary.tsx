@@ -14,6 +14,7 @@ import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 const rankLimit = 5;
 type Panel = "models" | "usage" | "history";
 type Props = {
+  sessionTitle?: string;
   log: ReplayV3;
   targets: Set<string>;
   jump: (event: string) => void;
@@ -21,6 +22,7 @@ type Props = {
   onDirectory?: (directory: string) => void;
 };
 export function SessionSummary({
+  sessionTitle,
   log,
   counts,
   onDirectory,
@@ -83,11 +85,7 @@ export function SessionSummary({
           <span>{label}</span>
         )}
         <span aria-hidden="true">/</span>
-        <h2>
-          {key.id.length > 16
-            ? key.id.slice(0, 8) + "…" + key.id.slice(-4)
-            : key.id}
-        </h2>
+        <h2>{sessionTitle ?? m.untitledSession}</h2>
         <span>{key.provider}</span>
         <button
           type="button"

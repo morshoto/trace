@@ -1,3 +1,4 @@
+import { sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
@@ -55,7 +56,14 @@ export function SessionExplorer({
       return result;
     };
   }, [readDetail]);
-  const { m, date: formatDate, eventLabel, pageCount, number } = useLocale();
+  const {
+    m,
+    locale,
+    date: formatDate,
+    eventLabel,
+    pageCount,
+    number,
+  } = useLocale();
   function date(time: number | null) {
     return time === null
       ? m.unknownDate
@@ -105,10 +113,7 @@ export function SessionExplorer({
       : m.missingDirectory;
   }
   function title(row: Row) {
-    return row.label &&
-      (row.labelSource === "recorded" || row.labelSource === "derived")
-      ? row.label
-      : row.id;
+    return sessionTitle(row, locale, m.untitledSession);
   }
   function highlight(row: Row) {
     if (facets && !preview.current?.contains(document.activeElement))
@@ -251,6 +256,7 @@ export function SessionExplorer({
               }
             : undefined
         }
+        sessionTitle={title(selected)}
         sessionKey={selected}
         detail={detail}
         close={close}
@@ -389,9 +395,6 @@ export function SessionExplorer({
                         {selected.labelSource === "derived" && (
                           <p>{m.derived}</p>
                         )}
-                        {title(selected) !== selected.id && (
-                          <code>{selected.id}</code>
-                        )}
                         <p>
                           {names[selected.provider]} · {m.revision}{" "}
                           {selected.revision}
@@ -490,7 +493,7 @@ export function SessionExplorer({
           )}
           {!facets && selected && (
             <output>
-              {m.selected} {names[selected.provider]} · {selected.id} ·{" "}
+              {m.selected} {names[selected.provider]} · {title(selected)} ·{" "}
               {m.revision} {selected.revision} · {m.latest}{" "}
               {date(selected.lastActivity)}
             </output>
