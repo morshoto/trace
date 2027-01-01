@@ -141,6 +141,8 @@ for (const provider of ["codex", "claude"])
           await result.locator("strong").innerText(),
           /shared/,
         );
+        if (provider === "claude")
+          assert.equal(await result.locator("strong").innerText(), "review");
         await result.click();
         const article = page.getByRole("article", { name: "Selected event" });
         const buttons = page.locator("button[data-event]");
