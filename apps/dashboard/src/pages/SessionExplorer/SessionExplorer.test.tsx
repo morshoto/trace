@@ -3,7 +3,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { exchange } from "../../../qa/exchange-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { demoDetail, demoSearch } from "../../demo-search.js";
 import { SessionExplorer } from "./index.js";
