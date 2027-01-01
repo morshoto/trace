@@ -442,6 +442,82 @@ test("review entry only opens the active revision after detail resolves", async 
 
 import { exchange, harbor } from "../../../qa/exchange-example.js";
 
+test("a partial gap behind leading tool activity still marks an incomplete opening", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const detail: Detail = async (key) => {
+    const result = await exchange("missing").detail(key);
+    if (result.ok && result.value.log) {
+      const { session, log, activity } = result.value;
+      const source = { segment: 1, line: 1 };
+      for (const row of session.events) row.order++;
+      for (const entry of log.events) entry.order++;
+      log.events[0].text = "partial";
+      session.events[0] = {
+        ...session.events[0],
+        kind: "gap",
+        reason: "partial",
+      };
+      session.events.unshift({
+        id: "setup",
+        source,
+        order: 0,
+        kind: "tool",
+        speaker: "tool",
+        callId: "setup",
+        output: "work",
+      });
+      activity.events.unshift({ id: "setup", time: 0 });
+      log.events.unshift({
+        ...log.events[0],
+        event: "setup",
+        source: { ...source, block: null },
+        order: 0,
+        time: 0,
+        kind: "tool",
+        role: "tool",
+        text: "",
+        confidence: "observed",
+      });
+    }
+    return result;
+  };
+  render(<SessionDetail sessionKey={harbor} close={vi.fn()} detail={detail} />);
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(screen.getAllByText("Start unavailable")).toHaveLength(1);
+  expect(
+    list.querySelector('[aria-pressed="true"]')?.getAttribute("data-event"),
+  ).toBe("line3");
+  expect(list.textContent).toContain("Check the dates");
+});
+
+test.each([
+  "assistant",
+  "unknown",
+  "developer",
+] as const)("a legacy %s opening retains the original speaker", async (speaker) => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const detail: Detail = async (key) => {
+    const result = await replayExample.detail(key);
+    if (result.ok) {
+      delete result.value.log;
+      const first = result.value.session.events[0];
+      if (first.kind === "message") first.speaker = speaker;
+    }
+    return result;
+  };
+  render(<SessionExplorer search={replayExample.search} detail={detail} />);
+  await user.click(await screen.findByRole("button", { name: /shared/ }));
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(screen.queryAllByText("Start unavailable")).toHaveLength(
+    speaker === "developer" ? 0 : 1,
+  );
+  expect(list.querySelector('[aria-pressed="true"]')?.textContent).toContain(
+    speaker,
+  );
+  expect(list.textContent).not.toContain("Prompt");
+});
+
 test("leading gaps share one disclosure before the first available turn", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
