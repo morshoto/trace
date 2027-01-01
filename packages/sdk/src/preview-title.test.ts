@@ -389,6 +389,24 @@ test("credential cues and raw JSON scalars cannot be previewed on either provide
 }) => {
   const { root, cache, sync } = sample(onTestFinished);
   for (const text of [
+    "PIN1234",
+    "OTP12345",
+    "password1234",
+    "My 2FA 1234",
+    "MFA1234",
+    "mfa  1234",
+    "mfa - 1234",
+    "2-FA 1111",
+    "2 FA 1111",
+    "TOTP123",
+    "HOTP321",
+    "password-123",
+    "pass phrase 123",
+    "pass-word444",
+    "One time password123",
+    "API key123",
+    "token123",
+    "暗証番号1234",
     "Here is my PIN 1234",
     "OTP 12345",
     "SSH passphrase orange",
@@ -478,4 +496,31 @@ test("BOM-prefixed recorded requests have identical direct and indexed byte boun
   expect(
     await createSessionBrowser(cache, root).stats({ facets: true }),
   ).toMatchObject({ value: { recent: rowsFound } });
+});
+
+test("truncated or shortened requests do not supply recorded or derived text", () => {
+  const [, next] = rows("Follow up on the garden");
+  for (const sample of [
+    "Check the...",
+    "Check the…",
+    "Please inspect . . .",
+    "My passwo---",
+    "Output truncated",
+    "23 characters truncated",
+    "Truncated input",
+    "Message omitted",
+    "要約は途中で省略",
+    "続きは省略しました",
+  ]) {
+    for (const item of [
+      codexReader.read(encode([...rows(sample, sample), next])),
+      claudeReader.read(encode([user(sample)])),
+    ]) {
+      if (!item.ok) throw Error("fixture");
+      expect(
+        sessionStats([item], { facets: true }).recent[0].labelSource,
+        sample,
+      ).toBe("id");
+    }
+  }
 });
