@@ -609,8 +609,9 @@ test("route restoration forgets an outdated preview revision", async () => {
   expect(memory.current.key).toBeUndefined();
 });
 
-import { Shell } from "../../shell.js";
 import { skillsExample } from "../../../qa/skill-example.js";
+import { Shell } from "../../shell.js";
+
 test("a profile survives the exact delayed-reply return and locale switch", async () => {
   const previous = location.hash;
   location.hash = "#explorer";
@@ -653,6 +654,7 @@ test("a profile survives the exact delayed-reply return and locale switch", asyn
 });
 
 import { ExportContext } from "../../export-context.js";
+
 test("the single Export action passes only the current session key", async () => {
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   try {
