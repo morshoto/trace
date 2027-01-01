@@ -7,6 +7,7 @@ import { analyzeDecisions } from "./decisions.js";
 import { readBriefing } from "./private-drafts.js";
 import { suggestion } from "./briefing.js";
 import type { Key } from "./ports.js";
+import { sensitive } from "./sensitive.js";
 
 const keySchema = z.strictObject({
   provider: z.enum(["codex", "claude"]),
@@ -50,17 +51,6 @@ export type ShareProjection<F extends ShareFormat = ShareFormat> = {
 };
 
 const mask = "[redacted]";
-function sensitive(value: string) {
-  const text = value.normalize("NFKC");
-  return (
-    text.toUpperCase().includes("-----BEGIN") ||
-    /(?:token|password|secret|api[ _-]?key)\s*[:=]|bearer\s+/i.test(text) ||
-    /sk[-_][a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{12,}|github_pat_|xox[baprs]-[a-z0-9-]{8,}|AKIA[A-Z0-9]{16}|\b[a-f0-9]{64}\b/i.test(
-      text,
-    ) ||
-    /\\|(?:^|[^<])\/|(?:^|\s)\.env(?:\.|\s|$)/u.test(text)
-  );
-}
 // The frozen contract defines plain prose. Check it even for diagram topics,
 // which have no question field in the final allowlist.
 const prose = z.string().refine((value) => {

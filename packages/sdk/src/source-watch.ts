@@ -5,6 +5,7 @@ import {
   openSync,
   realpathSync,
   readdirSync,
+  readSync,
   watch,
   type FSWatcher,
 } from "node:fs";
@@ -40,7 +41,11 @@ export function sourceWatch() {
     pins.delete(key);
     entry?.watcher.close();
   }
-  function valid(key: string, listings = new Map<string, Set<string>>()) {
+  function valid(
+    key: string,
+    listings = new Map<string, Set<string>>(),
+    prefix?: Buffer,
+  ) {
     const entry = pins.get(key);
     if (!entry) return false;
     try {
@@ -66,8 +71,14 @@ export function sourceWatch() {
         if (
           fileStamp(fd) === entry.stamp &&
           realpathSync.native(entry.path) === entry.path
-        )
-          return true;
+        ) {
+          if (!prefix) return true;
+          if (
+            readSync(fd, prefix, 0, prefix.length, 0) === prefix.length &&
+            fileStamp(fd) === entry.stamp
+          )
+            return true;
+        }
       } finally {
         closeSync(fd);
       }

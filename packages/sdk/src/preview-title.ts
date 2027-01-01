@@ -1,0 +1,94 @@
+import type { Inspection } from "./browser.js";
+import { claudeOpening } from "./claude.js";
+import { codexOpening, metadataAnchors } from "./codex.js";
+import type { SessionRow } from "./ports.js";
+import { sensitive } from "./sensitive.js";
+import { record } from "./replay.js";
+
+// A preview is a short, single plain-language line. Do not truncate a
+// structured message (even if the first few words look like a request).
+export function plainTitle(value: unknown, id: string) {
+  if (typeof value !== "string" || value.length > 96) return;
+  const clean = value.trim().normalize("NFC");
+  if (
+    !clean ||
+    clean === id ||
+    clean.normalize("NFKC") !== clean ||
+    sensitive(clean) ||
+    !/^[\p{L}\p{M}\p{N} ,.?!'’、。「」！？・ー()（）-]+$/u.test(value) ||
+    !/\p{L}/u.test(clean) ||
+    /[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}|[a-z\d]{24,}|\d{6}|\b[a-f\d]{12,}\b|\b(?=[a-z\d]*\d)[a-z\d]{16,}\b|\w\.\w/i.test(
+      clean,
+    ) ||
+    /\b(?:token|credentials?|password|secret|private|bearer|authorization|api[- ]?key|tool output|tool result|stdout|stderr|uuid)\b|パスワード|秘密鍵|認証情報|トークン/iu.test(
+      clean,
+    ) ||
+    /^(?:git|npm|pnpm|bash|sh|zsh|echo|curl|cat|ls|node|python|sudo|rm|select .+ from|insert into|update .+ set|delete from)\s/i.test(
+      clean,
+    )
+  )
+    return;
+  return clean.replace(/ +/g, " ");
+}
+
+// Never skip a missing start, automated answer or unsafe first request to
+// promote a later message. Claude uses an observed developer message, whereas
+// Codex separates genuine prompts from context envelopes and choice replies.
+export function firstRequest(item: Inspection) {
+  const anchors = metadataAnchors(item.session);
+  const event = item.log?.events.find(
+    (e) =>
+      !anchors?.has(e.event) || item.session.events[e.order]?.kind !== "gap",
+  );
+  if (
+    !event ||
+    item.unresolvedBranch ||
+    event.agent !== null ||
+    event.confidence !== "observed" ||
+    event.role !== "developer" ||
+    event.source.segment !== 1 ||
+    (item.session.provider === "codex"
+      ? event.kind !== "prompt"
+      : event.kind !== "message" ||
+        item.details?.[0]?.parentUuid !== null ||
+        event.source.block !== null)
+  )
+    return;
+  const text = plainTitle(event.text, item.session.id);
+  return text ? { text, line: event.source.line } : undefined;
+}
+
+// The index contains only an end position, never a request or a serialized
+// replay. A bounded prefix always starts at byte zero. No arbitrary seeking.
+export const maxOpening = 32 * 1024;
+export function openingLength(item: Inspection, bytes: Buffer) {
+  if (plainTitle(item.title, item.session.id)) return null;
+  const request = firstRequest(item);
+  if (!request || request.line > 32) return null;
+  const prefix = bytes.subarray(0, maxOpening);
+  let start = 0;
+  for (let i = 0; i < request.line; i++) {
+    const end = prefix.indexOf(10, start);
+    if (end === -1) {
+      if (bytes.length > maxOpening || i !== request.line - 1) return null;
+      start = bytes.length;
+      break;
+    }
+    start = end + 1;
+  }
+  return openingLabel(item.session, prefix.subarray(0, start)) === request.text
+    ? start
+    : null;
+}
+
+export function openingLabel(
+  row: Pick<SessionRow, "provider" | "id">,
+  bytes: Buffer,
+) {
+  if (!bytes.length || bytes.length > maxOpening) return;
+  const lines = new TextDecoder().decode(bytes).trimEnd().split("\n");
+  if (lines.length > 32) return;
+  const records = lines.map(record);
+  const opening = row.provider === "claude" ? claudeOpening : codexOpening;
+  return plainTitle(opening(records, row.id), row.id);
+}

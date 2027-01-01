@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 import { validQuery, type Inspection } from "./browser.js";
 import { add, summarize, type Projected } from "./summary.js";
 import type { Provider } from "./ports.js";
+import { firstRequest } from "./preview-title.js";
 
 export type StatsFilters = {
   facets?: boolean;
@@ -85,6 +86,7 @@ export function sessionStats(
           lastActivity,
         },
         summary: summarize(item),
+        derived: filters.facets ? firstRequest(item)?.text : undefined,
       };
     }),
     filters,

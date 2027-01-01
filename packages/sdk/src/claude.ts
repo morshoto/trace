@@ -70,6 +70,39 @@ function attribution(
   return uncertain ? "unknown" : "developer";
 }
 
+// A projection locator is an untrusted hint. Recheck origin and content
+// shape using the same attribution as the full reader before returning text.
+export function claudeOpening(rows: ReturnType<typeof record>[], id: string) {
+  const first = rows[0],
+    row = rows.at(-1);
+  if (
+    !first ||
+    !row ||
+    first.sessionId !== id ||
+    row.sessionId !== id ||
+    (rows.length !== 1 && !(rows.length === 2 && first.type === "summary")) ||
+    row.type !== "user" ||
+    row.message?.role !== "user" ||
+    row.parentUuid !== null ||
+    !validId(row.uuid)
+  )
+    return;
+  const known =
+    row.version === "2.1.231" ||
+    (first.type === "summary" &&
+      first.version === "synthetic-1" &&
+      row.version === first.version);
+  if (attribution(row, known, false) !== "developer") return;
+  const content = row.message.content;
+  if (typeof content === "string") return content;
+  if (
+    Array.isArray(content) &&
+    content.length === 1 &&
+    content[0]?.type === "text"
+  )
+    return content[0].text;
+}
+
 export const claudeReader = {
   provider: "claude",
   read(raw) {

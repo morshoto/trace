@@ -3,6 +3,7 @@ import type { Inspection } from "./browser.js";
 import type { SessionRow, Usage } from "./ports.js";
 import { permitted } from "./facets.js";
 import { readReplay } from "./replay-v3.js";
+import { maxOpening } from "./preview-title.js";
 
 const count = z.int().nonnegative();
 const label = z
@@ -16,6 +17,7 @@ export const summarySchema = z.strictObject({
     .strictObject({ key: z.string().regex(/^dir_[a-f0-9]{64}$/), label })
     .nullable(),
   title: label.nullable(),
+  opening: count.max(maxOpening).nullable().optional(),
   days: z.array(
     z.strictObject({ date, events: count, tokens: count.nullable() }),
   ),
@@ -32,7 +34,7 @@ export const summarySchema = z.strictObject({
     .regex(/^[a-zA-Z0-9+/]{342}==$/),
 });
 export type Summary = z.infer<typeof summarySchema>;
-export type Projected = { row: SessionRow; summary: Summary };
+export type Projected = { row: SessionRow; summary: Summary; derived?: string };
 export function add(current: number | null, delta: number) {
   const value = (current ?? 0) + delta;
   if (!Number.isSafeInteger(value) || delta < 0) throw Error("invalid usage");

@@ -6,6 +6,7 @@ import { summarize } from "./summary.js";
 import { sources } from "./discovery.js";
 import { type Checkpoint, localIndex } from "./local.js";
 import { type Provider, type Reader, type Report, snapshot } from "./ports.js";
+import { openingLength } from "./preview-title.js";
 
 // Bump when a reader changes the projection of previously indexed bytes.
 const readerEpoch = "replay-v3.11-turn-counter-targets";
@@ -100,7 +101,10 @@ function checkpoint(
         row,
         digest: replayDigest(result),
         partial: result.warnings.includes("partial"),
-        summary: summarize(result),
+        summary: {
+          ...summarize(result),
+          opening: openingLength(result, prefix),
+        },
         position,
       };
     }
@@ -110,7 +114,10 @@ function checkpoint(
 
 export function syncSessions(cache: string, root: string, report: Report) {
   const index = localIndex(cache, root);
-  const checkpoints = index.checkpoints();
+  // v4 summaries originally lacked the bounded opening locator.
+  const checkpoints = index
+    .checkpoints()
+    .filter((file) => file.summary.opening !== undefined);
   const previous = new Map(checkpoints.map((f) => [f.fingerprint, f]));
   const prefixes = new Map(checkpoints.map((f) => [f.complete, f]));
   const files: Checkpoint[] = [];

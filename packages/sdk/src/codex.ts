@@ -101,6 +101,42 @@ function text(output: unknown, format = "input_text") {
   return undefined;
 }
 
+// Accept only an opening turn with explicit user provenance. A changed
+// prefix bound cannot select a later response, tool result or fork.
+export function codexOpening(rows: ReturnType<typeof record>[], id: string) {
+  const first = rows[0],
+    row = rows.at(-1);
+  if (
+    first?.type !== "session_meta" ||
+    first.payload?.id !== id ||
+    first.payload.forked_from_id != null ||
+    rows.some((r) => !r || inherited(r)) ||
+    rows
+      .slice(1, -1)
+      .some(
+        (r) =>
+          r?.type !== "turn_context" &&
+          !(r?.type === "event_msg" && r.payload?.type === "task_started"),
+      )
+  )
+    return;
+  const version = first.payload.cli_version ?? null;
+  if (![null, "synthetic-1", "synthetic-2", "0.169.1"].includes(version))
+    return;
+  const body = row?.payload;
+  if (row?.type === "event_msg" && body?.type === "user_message")
+    return body.message;
+  if (
+    version === "0.169.1" &&
+    row?.type === "response_item" &&
+    body?.type === "message" &&
+    body.role === "user" &&
+    body.content?.length === 1 &&
+    authored.safeParse(body).success
+  )
+    return body.content[0].text;
+}
+
 type Line = string | Buffer;
 function sameLine(a: Line, b: Line) {
   return typeof a === "string" ? a === b : typeof b !== "string" && a.equals(b);
