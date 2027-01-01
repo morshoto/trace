@@ -198,18 +198,49 @@ for (const [width, theme] of [
         );
         assert.ok(await row.evaluate((e) => e === document.activeElement));
         assert.equal(await page.evaluate(() => scrollY), scroll);
-        if (width === 1280) {
-          await setup(page, true);
-          await jump(10000);
-          const last = page.locator('[data-event="e9999"]');
-          assert.ok(
-            await last.evaluate((button) => {
-              const rect = button.getBoundingClientRect();
-              return rect.top >= 0 && rect.bottom <= innerHeight;
-            }),
-            "The focused final event must fit inside the browser viewport",
+        await setup(page, true);
+        await jump(10000);
+        const last = page.locator('[data-event="e9999"]');
+        await last.evaluate(async (button) => {
+          // Let the virtual list replace its estimated row heights.
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+          const rect = button.getBoundingClientRect();
+          const box = button.closest(".viewport").getBoundingClientRect();
+          if (
+            document.activeElement !== button ||
+            rect.top < Math.max(0, box.top) ||
+            rect.bottom > Math.min(innerHeight, box.bottom)
+          )
+            throw Error(
+              `Final event ${rect.top}–${rect.bottom} clipped in ${box.top}–${box.bottom}, window ${innerHeight}`,
+            );
+        });
+        // Manual scrolling takes precedence over late row measurements.
+        await page.locator(".timeline .viewport").hover();
+        await page.mouse.wheel(0, -1000);
+        await page
+          .locator('[data-event="e9999"]')
+          .waitFor({ state: "attached" });
+        await page.waitForFunction(() => {
+          const focused = document.activeElement;
+          return (
+            focused.dataset.event === "e9999" &&
+            focused.getBoundingClientRect().top >
+              focused.closest(".viewport").getBoundingClientRect().bottom
           );
-        }
+        });
+        await last.evaluate(async (button) => {
+          button.style.minHeight = "180px";
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        });
+        assert.ok(
+          await last.evaluate(
+            (button) =>
+              button.getBoundingClientRect().top >
+              button.closest(".viewport").getBoundingClientRect().bottom,
+          ),
+          "Row measurements must respect manual scrolling",
+        );
       },
       "dist/qa",
     );
