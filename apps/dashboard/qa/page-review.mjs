@@ -1,4 +1,5 @@
-const language = process.argv.includes("--japanese") ? "ja" : "en";
+const design = process.argv.includes("--design");
+const language = design || process.argv.includes("--japanese") ? "ja" : "en";
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,13 +19,73 @@ const cases = [
 export async function pageProof(page) {
   await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
-  const proof = await page.evaluate(() => {
+  // The four-event fixture uses estimated row heights until ResizeObserver runs.
+  if (await page.locator("main .timeline .viewport ol").count())
+    await page.waitForFunction(() => {
+      const list = document.querySelector("main .timeline .viewport ol");
+      if (!list || list.children.length !== 4) return true;
+      const measured = Array.from(list.children).reduce(
+        (sum, row) => sum + Math.ceil(row.getBoundingClientRect().height),
+        0,
+      );
+      return list.offsetHeight === measured;
+    });
+  const proof = await page.evaluate((measure) => {
     const main = document.querySelector("main");
     const heading = main.querySelector("h1");
     const box = main.getBoundingClientRect();
     const style = getComputedStyle(heading);
     return {
       language: document.documentElement.lang,
+      viewport: [
+        innerWidth,
+        innerHeight,
+        visualViewport.scale,
+        scrollY,
+        devicePixelRatio,
+      ],
+      geometry: measure
+        ? Object.fromEntries(
+            Object.entries({
+              rail: "header.mast",
+              breadcrumb: "main .breadcrumb",
+              title: "main h1",
+              firstPanel: "main section section",
+              firstRow: "main ul li",
+              preview: "main aside",
+              log: ".timeline .viewport",
+              firstEvent: ".timeline .viewport li button[data-event]",
+            }).map(([key, selector]) => {
+              const element = document.querySelector(selector);
+              if (!element) return [key, null];
+              const r = element.getBoundingClientRect();
+              const css = getComputedStyle(element);
+              return [
+                key,
+                [r.x, r.y, r.width, r.height, css.fontSize, css.fontWeight],
+              ];
+            }),
+          )
+        : null,
+      overviewTop:
+        main.querySelector("input[type=date]")?.getBoundingClientRect().top ??
+        null,
+      filterTop: main.querySelector("aside blockquote")
+        ? main.querySelector("input[type=search]").getBoundingClientRect().top
+        : null,
+      previewCount: main.querySelector("aside blockquote")
+        ? (main.querySelector("output")?.innerText ?? null)
+        : null,
+      detail: main.querySelector(".timeline .viewport")
+        ? [
+            ".timeline .jump",
+            ".timeline .viewport",
+            ".timeline .viewport li button[data-event]",
+          ].map((selector) => {
+            const rect = main.querySelector(selector).getBoundingClientRect();
+            return [rect.x, rect.y, rect.width, rect.height];
+          })
+        : null,
       heading: heading.innerText,
       frameWidth: box.width,
       left: box.left,
@@ -37,7 +98,7 @@ export async function pageProof(page) {
         (f) => f.status === "loaded" && f.family.includes("Inter"),
       ),
     };
-  });
+  }, design);
   assert.ok(proof.inter && proof.font.includes("Inter"));
   assert.equal(proof.overflow, false);
   return proof;
@@ -67,7 +128,7 @@ async function review() {
       catalog = await start("storybook-static");
     browser = await chromium.launch();
     const report = [];
-    const indexed = process.argv.includes("--indexed");
+    const indexed = design || process.argv.includes("--indexed");
     const workspaces = [];
     if (process.argv.includes("--presentation")) {
       const { decisionFixture } = await import("./decision-fixture.mjs");
@@ -228,17 +289,20 @@ async function review() {
         workspaces.push({ state, page });
       }
     }
-    for (const [width, height] of [
-      [360, 800],
-      [1280, 840],
-      [2326, 1300],
-    ])
-      for (const theme of ["light", "dark"]) {
+    const sizes = design
+      ? [[1440, 1070]]
+      : [
+          [360, 800],
+          [1280, 840],
+          [2326, 1300],
+        ];
+    for (const [width, height] of sizes)
+      for (const theme of design ? ["light"] : ["light", "dark"]) {
         const context = await browser.newContext({
           viewport: { width, height },
           colorScheme: theme,
           timezoneId: "UTC",
-          locale: "en-US",
+          locale: design ? "ja-JP" : "en-US",
           serviceWorkers: "block",
           reducedMotion: "reduce",
         });
@@ -266,6 +330,7 @@ async function review() {
             await page.evaluate(() => window.scrollTo(0, 0));
           }
           if (
+            name === "pages-sessionexplorer--session-summary-story" ||
             name.startsWith("pages-growth--") ||
             name.startsWith("pages-exportstudio--") ||
             name.includes("--export-entry-")
@@ -319,6 +384,8 @@ async function review() {
           return { proof, png };
         }
         for (const { state, page: live, variant } of workspaces) {
+          if (design && state !== "directory-preview" && state !== "indexed")
+            continue;
           await live.setViewportSize({ width, height });
           await live.emulateMedia({
             colorScheme: theme,
@@ -348,7 +415,14 @@ async function review() {
               caret: "hide",
             });
             const story = await capture(storyUrl(id), id + "-story", ready);
-            assert.deepEqual(story.proof, proof);
+            if (design) {
+              assert.deepEqual(proof.viewport, [1440, 1070, 1, 0, 1]);
+              assert.equal(proof.language, "ja");
+              const { geometry, ...connected } = proof;
+              const { geometry: storyGeometry, ...isolated } = story.proof;
+              assert.deepEqual(isolated, connected);
+              assert.deepEqual(storyGeometry, geometry);
+            } else assert.deepEqual(story.proof, proof);
             report.push({
               route,
               id,
@@ -707,6 +781,12 @@ async function review() {
               "pages-sessionexplorer--directory-preview",
               "main aside blockquote",
             );
+            await live.locator("main li button[aria-pressed]").first().click();
+            await pair(
+              "detail",
+              "pages-sessionexplorer--session-summary",
+              "main .timeline .viewport li button[data-event]",
+            );
             continue;
           }
           await pair(
@@ -718,7 +798,7 @@ async function review() {
                 : "main output:text-is('No indexed sessions.')"
               : "main li button",
           );
-          if (state === "indexed") {
+          if (!design && state === "indexed") {
             await live
               .getByLabel(language === "ja" ? "プロバイダー" : "Provider")
               .selectOption("codex");
@@ -736,6 +816,11 @@ async function review() {
               "main li button",
             );
           }
+        }
+        if (design) {
+          await context.close();
+          assert.deepEqual(unexpected, []);
+          continue;
         }
         for (const [route, id, ready] of cases) {
           const live = await capture(`${app}/#${route}`, route + "-app", ready);
@@ -783,9 +868,15 @@ async function review() {
         await context.close();
         assert.deepEqual(unexpected, []);
       }
+    if (design)
+      assert.deepEqual(report.map((r) => r.route).sort(), [
+        "detail",
+        "explorer",
+        "overview",
+      ]);
     await writeFile(
       resolve(output, "review.json"),
-      JSON.stringify({ sha, report }, null, 2),
+      JSON.stringify({ sha, browser: browser.version(), report }, null, 2),
     );
     console.log(
       "Review candidates only",
