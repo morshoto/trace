@@ -1,6 +1,7 @@
 import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
+  Answer,
   SessionQuery,
   SessionSearch,
   SessionPage,
@@ -94,6 +95,7 @@ export function SessionExplorer({
   const [directories, setDirectories] = useState<SessionPage["directories"]>(
     [],
   );
+  const [expanded, setExpanded] = useState(false);
   const preview = useRef<HTMLElement>(null);
   const openPreview = useRef<HTMLButtonElement>(null);
   const focusPreview = useRef(false);
@@ -259,6 +261,8 @@ export function SessionExplorer({
   return (
     <section ref={section} className={styles.explorer} aria-label={m.search}>
       <Toolbar
+        expanded={expanded}
+        setExpanded={setExpanded}
         facets={facets}
         filters={filters}
         filter={filter}
@@ -503,7 +507,7 @@ export function SessionExplorer({
 function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
   const { m } = useLocale();
   const [result, set] = useState<
-    { text?: string; question?: string; choice?: string } | "loading" | "failed"
+    { text?: string; goal: boolean; choice?: Answer } | "loading" | "failed"
   >("loading");
   useEffect(() => {
     let active = true;
@@ -520,7 +524,7 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
           (e) =>
             e.agent === null &&
             e.confidence === "observed" &&
-            e.kind === "prompt" &&
+            (e.kind === "prompt" || e.kind === "goal") &&
             e.text.trim(),
         );
         const choice = r.value.answers?.find(
@@ -535,8 +539,8 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
         );
         set({
           text: prompt?.text,
-          question: choice?.question.text,
-          choice: choice?.reply?.text,
+          goal: prompt?.kind === "goal",
+          choice,
         });
       })
       .catch(() => {
@@ -550,7 +554,7 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
   if (result === "failed") return <p>{m.previewUnavailable}</p>;
   return (
     <>
-      <h3>{m.logPrompt}</h3>
+      <h3>{result.goal ? m.logGoal : m.logPrompt}</h3>
       {result.text ? (
         <blockquote>{result.text}</blockquote>
       ) : (
@@ -559,8 +563,21 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
       <h3>{m.logChoice}</h3>
       {result.choice ? (
         <>
-          <p>{result.question}</p>
-          <blockquote>{result.choice}</blockquote>
+          <p>{result.choice.question.text}</p>
+          <ul className={styles.options}>
+            {result.choice.question.options.map((option, index) => (
+              <li key={JSON.stringify([index, option])}>
+                {result.choice?.selected === index ? (
+                  <strong>
+                    <span>✓ {m.logChoice} · </span>
+                    <bdi>{option}</bdi>
+                  </strong>
+                ) : (
+                  <bdi>{option}</bdi>
+                )}
+              </li>
+            ))}
+          </ul>
         </>
       ) : (
         <p>{m.noChoice}</p>
@@ -570,6 +587,8 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
 }
 
 function Toolbar({
+  expanded,
+  setExpanded,
   facets,
   filters,
   filter,
@@ -578,6 +597,8 @@ function Toolbar({
   facets: boolean;
   filters: Filters;
   filter: (v: Filters) => void;
+  expanded: boolean;
+  setExpanded: (open: boolean) => void;
   directories: NonNullable<SessionPage["directories"]>;
 }) {
   const { m } = useLocale();
@@ -700,12 +721,15 @@ function Toolbar({
         {facets ? (
           <details
             className={styles.advanced}
+            open={expanded}
+            onToggle={(event) => setExpanded(event.currentTarget.open)}
             onKeyDown={(event) => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing)
                 return;
               event.preventDefault();
               event.stopPropagation();
               event.currentTarget.open = false;
+              setExpanded(false);
               event.currentTarget.querySelector("summary")?.focus();
             }}
           >

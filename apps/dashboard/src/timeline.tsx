@@ -273,7 +273,10 @@ function ScopedDetail({
           onTarget={visit?.onTarget ?? onTarget}
         />
       ) : (
-        <output>{m.noEvents}</output>
+        <div className="timeline">
+          {exportAction && <div className="jump">{exportAction}</div>}
+          <output>{m.noEvents}</output>
+        </div>
       )}
     </section>
   );

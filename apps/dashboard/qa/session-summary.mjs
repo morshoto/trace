@@ -112,3 +112,17 @@ for (const locale of ["ja", "en"])
       360,
     );
   });
+
+test("empty Detail retains keyboard access to Export and restores focus", async (t) => {
+  const page = await facetFixture(t, 1, false, false, true);
+  await page.locator(".language select").selectOption("en");
+  await page.locator("main li button[aria-pressed]").first().click();
+  await page.getByText("No events recorded.", { exact: true }).waitFor();
+  const trigger = page.getByRole("button", { name: "Export", exact: true });
+  assert.equal(await trigger.count(), 1);
+  await trigger.press("Enter");
+  await page.getByText("No eligible decisions in this session.").waitFor();
+  await page.keyboard.press("Escape");
+  await trigger.waitFor();
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+});

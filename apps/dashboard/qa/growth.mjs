@@ -1,13 +1,14 @@
+import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import test from "node:test";
 import {
-  runEvaluation,
   localRubric,
   readGrowth,
+  runEvaluation,
 } from "../../../packages/sdk/dist/index.js";
-import assert from "node:assert/strict";
-import test from "node:test";
 import { evaluationSession, normal } from "./evaluation-fixture.mjs";
+
 test("the local Growth route uses persisted results and preserves the selected period on return", async (t) => {
   const { page, cache, root } = await evaluationSession(t, (root) => {
     const input = join(root, "codex-normal.jsonl");
@@ -50,6 +51,20 @@ test("the local Growth route uses persisted results and preserves the selected p
     );
   }
   const trigger = table.getByRole("button", { name: /codex-normal/ });
+  await trigger.press("Enter");
+  await page.locator(".timeline article").first().waitFor();
+  const active = page.locator("nav button[aria-current=page]");
+  await active.waitFor({ timeout: 1800 });
+  await page.locator(".breadcrumb [aria-current=page]").waitFor();
+  await active.press("Enter");
+  assert.ok(
+    await page
+      .locator("main h1")
+      .evaluate((el) => el === document.activeElement),
+  );
+  await page.locator('nav a[href="#growth"]').click();
+  await trigger.waitFor();
+  assert.ok(await trigger.evaluate((el) => document.activeElement === el));
   await trigger.press("Enter");
   await page.locator(".timeline article").first().waitFor();
   await page.keyboard.press("Escape");
