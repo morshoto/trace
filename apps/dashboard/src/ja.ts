@@ -448,6 +448,7 @@ export const ja = {
   allProviders: "すべて",
   from: "開始日（UTC）",
   through: "終了日（UTC）",
+  advancedFilters: "詳細フィルター",
   clear: "絞り込みを解除",
   invalidRange: "開始日は終了日以前にしてください。",
   loadingActivity: "アクティビティを読み込み中…",

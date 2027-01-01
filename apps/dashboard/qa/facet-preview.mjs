@@ -8,6 +8,14 @@ test("offline keyboard preview keeps filter state and exact revision after a jum
   await dir.selectOption({ label: "team" });
   await page.getByLabel("Keyword").fill("確認");
   await row.focus();
+  await page.locator("li button[aria-pressed=true]").first().waitFor();
+  assert.ok(
+    await row.evaluate((el) =>
+      [...el.querySelectorAll("span")].every(
+        (s) => getComputedStyle(s).color === getComputedStyle(el).color,
+      ),
+    ),
+  );
   assert.match(await row.innerText(), /2 executions/);
   const aside = page.getByRole("complementary");
   await aside.getByText("確認").waitFor();
@@ -111,4 +119,39 @@ test("duplicate basenames and preview focus survive cursor navigation", async (t
   await page.locator("li button[aria-pressed]").first().waitFor();
   assert.equal(await page.locator("li button[aria-pressed=true]").count(), 0);
   assert.equal(await page.locator("aside blockquote").count(), 0);
+});
+
+test("advanced filters return focus and retain removable criteria", async (t) => {
+  const page = await facetFixture(t);
+  const toggle = page.locator("summary").filter({ hasText: "Filters" });
+  await toggle.waitFor({ timeout: 1800 });
+  await toggle.press("Enter");
+  await page.getByLabel("Provider").selectOption("codex");
+  await page.getByLabel("From").fill("2026-11-01");
+  await page.keyboard.press("Escape");
+  assert.ok(await toggle.evaluate((el) => el === document.activeElement));
+  assert.ok(await page.getByLabel("Provider").isHidden());
+  await page.getByRole("button", { name: /Remove.*Codex/ }).click();
+  assert.equal(await page.getByLabel("Provider").inputValue(), "");
+  assert.equal(await page.getByLabel("From").inputValue(), "2026-11-01");
+});
+
+test("desktop Explorer keeps the first row above the fold and exposes keyboard preview", async (t) => {
+  const page = await facetFixture(t);
+  await page.setViewportSize({ width: 1440, height: 1070 });
+  const row = page.locator("li button[aria-pressed]").first();
+  await row.waitFor();
+  const bounds = await row.boundingBox();
+  t.diagnostic(JSON.stringify({ top: bounds.y, height: bounds.height }));
+  assert.ok(bounds.y <= 240);
+  assert.equal(
+    await page.locator("main li button:visible").count(),
+    await page.locator("li button[aria-pressed]").count(),
+  );
+  await row.press("ArrowRight");
+  assert.ok(
+    await page
+      .getByRole("button", { name: "Open session" })
+      .evaluate((el) => el === document.activeElement),
+  );
 });

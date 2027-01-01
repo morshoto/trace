@@ -447,6 +447,7 @@ export const en = {
   allProviders: "All providers",
   from: "From (UTC)",
   through: "Through (UTC)",
+  advancedFilters: "Filters",
   clear: "Clear filters",
   invalidRange: "Choose a start date on or before the end date.",
   loadingActivity: "Loading activity…",
