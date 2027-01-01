@@ -68,6 +68,20 @@ test("desktop Detail gives the first event priority over secondary controls", as
   t.diagnostic(JSON.stringify(geometry));
   assert.ok(geometry[1][0] < 175);
   assert.ok(geometry[3][0] < 500);
+  await page.setViewportSize({ width: 2326, height: 1070 });
+  const stream = await page.locator(".viewport ol").boundingBox();
+  const viewport = await page.locator(".timeline .viewport").boundingBox();
+  assert.ok(stream.width <= 1060);
+  assert.ok(
+    Math.abs(stream.x + stream.width / 2 - viewport.x - viewport.width / 2) < 1,
+  );
+  assert.equal(
+    await page
+      .locator(".viewport li button[data-event]")
+      .first()
+      .evaluate((el) => getComputedStyle(el.lastElementChild).fontSize),
+    "14px",
+  );
 });
 
 for (const locale of ["ja", "en"])

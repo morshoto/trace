@@ -192,7 +192,7 @@ export async function prepare(t) {
     .first()
     .click();
   await page
-    .getByRole("button", { name: "Show all progress", exact: true })
+    .getByRole("button", { name: "Show all activity", exact: true })
     .waitFor();
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("checkbox").first().check();
