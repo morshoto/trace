@@ -489,6 +489,29 @@ test("leading gaps share one disclosure before the first available turn", async 
   expect(document.activeElement?.textContent).toContain("When?");
 });
 
+test("a session without a v3 log keeps technical output out of the reading column", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const detail: Detail = async (key) => {
+    const result = await replayExample.detail(key);
+    if (result.ok) delete result.value.log;
+    return result;
+  };
+  render(<SessionExplorer search={replayExample.search} detail={detail} />);
+  await user.click(await screen.findByRole("button", { name: /shared/ }));
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  const summary = within(list).getByRole("button", {
+    name: /Show activity.*Tool call.*Tool result.*Gap/,
+  });
+  await user.click(summary);
+  expect(list.textContent).not.toContain("done");
+  await user.click(
+    within(list).getByRole("button", { name: /3 · Tool result/ }),
+  );
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
+  expect(screen.getByRole("article").textContent).toContain("done");
+});
+
 test("tool JSON is nested behind activity, while conversational JSON stays visible and inert", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
