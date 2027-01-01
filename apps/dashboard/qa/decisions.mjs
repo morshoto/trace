@@ -94,7 +94,13 @@ test("from session to exact delayed replies and back without private URLs", asyn
     .locator(".reading-panel")
     .getByRole("button", { name: /Where\?/ })
     .click();
-  assert.equal(await page.getByText("Selected", { exact: true }).count(), 0);
+  assert.equal(
+    await page
+      .locator(".reading-panel")
+      .getByText("Selected", { exact: true })
+      .count(),
+    0,
+  );
   await page
     .locator(".reading-panel")
     .getByRole("button", { name: /Notes\?/ })
@@ -118,7 +124,7 @@ test("from session to exact delayed replies and back without private URLs", asyn
   assert.equal(await page.evaluate(() => window.scrollY), top);
   await page.keyboard.press("Enter");
   await page.getByRole("article", { name: "When?" }).waitFor();
-  await page.getByRole("button", { name: /セッションに戻る/ }).click();
+  await page.locator(".reading-panel").getByRole("button", { name: /セッションに戻る/ }).click();
   await back.waitFor();
   assert.ok(await back.evaluate((el) => el === document.activeElement));
 });
@@ -134,7 +140,7 @@ test("explicit private topics preserve anchors and never cross sessions", async 
     );
   });
   await page.setViewportSize({ width: 360, height: 800 });
-  const button = (name) => page.getByRole("button", { name });
+  const button = (name) => page.getByRole("button", { name, exact: true });
   const check = page.getByRole("checkbox", { name: "Discuss in 1on1" });
   async function enter(session) {
     await button(session).first().click();

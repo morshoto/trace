@@ -127,6 +127,18 @@ export function Shell({
     generation.current++;
     visit(undefined);
   }
+  useLayoutEffect(() => {
+    if (!reviewing || !jump || agenda) return;
+    function exitCitation(event: KeyboardEvent) {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        event.stopImmediatePropagation();
+        generation.current++;
+        visit(undefined);
+      }
+    }
+    window.addEventListener("keydown", exitCitation, true);
+    return () => window.removeEventListener("keydown", exitCitation, true);
+  }, [reviewing, jump, agenda]);
   async function openEvidence(c: Citation) {
     if (!review || !reviewing) return;
     const ticket = ++generation.current;
