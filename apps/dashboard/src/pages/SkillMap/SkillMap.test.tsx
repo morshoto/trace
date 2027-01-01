@@ -519,3 +519,85 @@ test.each([
   ).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
 });
+
+import { exchange, harbor } from "../../../qa/exchange-example.js";
+import { normalEvaluation } from "../../../qa/evaluation-example.js";
+import { en } from "../../en.js";
+
+test("embedded empty state offers only the eligible explicit action with no placeholder scores", async () => {
+  const fixture = evaluationFixture("ready");
+  fixture.view.reports = [];
+  const back = vi.fn();
+  const props = { ...base, back, embedded: true, evaluation: fixture.client };
+  const app = render(<SkillMap {...props} suspended />);
+  await screen.findByText(en.skillNoScore);
+  expect(screen.getByText(en.skillUnscored)).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByRole("meter")).toBeNull();
+  expect(screen.queryByText(new RegExp(base.sessionKey.id))).toBeNull();
+  expect(screen.queryByRole("button", { name: /Back to session/ })).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  expect(back).not.toHaveBeenCalled();
+  app.rerender(<SkillMap {...props} />);
+  expect(screen.getByRole("button", { name: "Evaluate" })).toBeTruthy();
+  expect(fixture.calls).toEqual(["open"]);
+  await userEvent.keyboard("{Escape}");
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
+test("a genuine zero retains its explanation, excerpt count and exact source turn", async () => {
+  const result = await exchange().detail(harbor);
+  if (!result.ok || !result.value.log) throw Error();
+  const data = skillsExample("zero");
+  const source = vi.fn();
+  render(
+    <SkillMap
+      {...base}
+      embedded
+      onEvidence={source}
+      log={result.value.log}
+      load={async () => ({ ok: true, value: data })}
+    />,
+  );
+  const table = await screen.findByRole("table");
+  const [scored, missing] = within(table).getAllByRole("rowgroup").slice(1);
+  expect(screen.getByText(en.skillScale)).toBeTruthy();
+  expect(scored.textContent).toContain(data.metrics[0].explanation);
+  expect(scored.textContent).toContain(en.skillEvidenceCount + " · 1");
+  expect(scored.textContent).toContain("Turn 6");
+  expect(scored.textContent).not.toContain("line9");
+  expect(missing.textContent).toContain(en.skillMissing);
+  expect(missing.textContent).toContain(en.skillEvidenceCount + " · 0");
+  expect(missing.textContent).not.toContain(en.skillUnscored);
+  expect(within(scored).getByRole("button").textContent).toContain("午後");
+  expect(within(missing).queryByRole("button")).toBeNull();
+  expect(within(table).queryByText(en.skillMeaning.risk)).toBeNull();
+  await userEvent.click(within(scored).getByRole("button"));
+  expect(source).toHaveBeenCalledExactlyOnceWith(data.metrics[0].evidence[0]);
+});
+
+test("the bundled profile defines each of its six axes independently of the recorded result", async () => {
+  const { key, client } = normalEvaluation("ready");
+  render(<SkillMap {...base} embedded sessionKey={key} evaluation={client} />);
+  const table = await screen.findByRole("table");
+  for (const meaning of Object.values(en.skillMeaning))
+    expect(within(table).getByText(meaning)).toBeTruthy();
+});
+
+test("a mismatched excerpt cannot label a turn or enable a jump", async () => {
+  const result = await exchange().detail(harbor);
+  if (!result.ok || !result.value.log) throw Error();
+  const data = skillsExample();
+  data.metrics[0].evidence[0].text = "夕方";
+  render(
+    <SkillMap
+      {...base}
+      embedded
+      log={result.value.log}
+      load={async () => ({ ok: true, value: data })}
+    />,
+  );
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("夕方")).toBeNull();
+  expect(screen.queryByRole("meter")).toBeNull();
+});
