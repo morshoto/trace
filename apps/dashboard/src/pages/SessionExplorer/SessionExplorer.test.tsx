@@ -70,6 +70,9 @@ test("round trips a tool pair without crediting adjacent blocks", async () => {
   const button = (name: RegExp) => screen.getByRole("button", { name });
   const selected = () => screen.getByRole("article").textContent;
   await user.click(
+    await screen.findByRole("button", { name: /Show activity.*Tool call/ }),
+  );
+  await user.click(
     await screen.findByRole("button", { name: /2 · Tool call/ }),
   );
   await user.click(screen.getByRole("button", { name: "Technical details" }));
@@ -535,6 +538,13 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   expect(list.querySelector("[data-chosen=true]")?.textContent).toContain(
     "Later",
   );
+  expect(list.textContent).not.toContain("Checking");
+  await user.click(
+    within(list).getByRole("button", {
+      name: /(?:Progress ×|Show progress ·) 1$/,
+    }),
+  );
+  expect(list.textContent).toContain("Checking");
   expect(list.textContent?.indexOf("Checking")).toBeLessThan(
     list.textContent?.indexOf("午後") ?? 0,
   );
@@ -558,6 +568,42 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
     /Tool result/i,
   );
 });
+test("keyboard skips a folded run, then restores its disclosure and precise event target", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(
+    <SessionDetail
+      sessionKey={harbor}
+      close={vi.fn()}
+      detail={exchange("long").detail}
+    />,
+  );
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  const summary = within(list).getByRole("button", {
+    name: /Show (?:activity.*Progress ×|progress ·) 1,001/,
+  });
+  summary.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line1009");
+  expect(list.querySelector('[data-event="line508"]')).toBeNull();
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(summary);
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line6");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.textContent).toContain("Checking");
+  const hide = within(list).getByRole("button", {
+    name: /Hide (?:activity.*Progress ×|progress ·) 1,001/,
+  });
+  hide.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(summary);
+  await user.type(screen.getByLabelText("Event number"), "505");
+  await user.click(screen.getByRole("button", { name: "Jump" }));
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
+  expect(document.querySelectorAll("[data-event]").length).toBeLessThan(16);
+});
+
 test("a scoped jump expands progress and reveals the exact long item inertly", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const onTarget = vi.fn();

@@ -601,3 +601,20 @@ html:has(.explorer [aria-pressed="true"]:focus) {
     }
   }
 }
+
+.reading li:has(.activity) {
+  min-height: 44px;
+}
+.reading li .activity {
+  height: auto;
+  min-height: 44px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.reading li .activity strong {
+  font-weight: 520;
+  text-transform: none;
+  color: var(--ink);
+}
