@@ -66,6 +66,7 @@ test("connected partial pages retain order and reject replaced membership", asyn
       await page.getByRole("button", { name: "Back to sessions" }).waitFor();
       await page.keyboard.press("Escape");
       await open.waitFor();
+      assert.ok(await page.getByLabel("Provider").isVisible());
       assert.ok(await open.evaluate((el) => el === document.activeElement));
       const explorer = page.getByRole("link", { name: "Session Explorer" });
       for (const width of [1280, 360]) {

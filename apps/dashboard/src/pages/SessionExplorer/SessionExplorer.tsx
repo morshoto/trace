@@ -94,6 +94,7 @@ export function SessionExplorer({
   const [directories, setDirectories] = useState<SessionPage["directories"]>(
     [],
   );
+  const [expanded, setExpanded] = useState(false);
   const preview = useRef<HTMLElement>(null);
   const openPreview = useRef<HTMLButtonElement>(null);
   const focusPreview = useRef(false);
@@ -259,6 +260,8 @@ export function SessionExplorer({
   return (
     <section ref={section} className={styles.explorer} aria-label={m.search}>
       <Toolbar
+        expanded={expanded}
+        setExpanded={setExpanded}
         facets={facets}
         filters={filters}
         filter={filter}
@@ -570,6 +573,8 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
 }
 
 function Toolbar({
+  expanded,
+  setExpanded,
   facets,
   filters,
   filter,
@@ -578,6 +583,8 @@ function Toolbar({
   facets: boolean;
   filters: Filters;
   filter: (v: Filters) => void;
+  expanded: boolean;
+  setExpanded: (open: boolean) => void;
   directories: NonNullable<SessionPage["directories"]>;
 }) {
   const { m } = useLocale();
@@ -700,16 +707,24 @@ function Toolbar({
         {facets ? (
           <details
             className={styles.advanced}
+            open={expanded}
             onKeyDown={(event) => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing)
                 return;
               event.preventDefault();
               event.stopPropagation();
-              event.currentTarget.open = false;
+              setExpanded(false);
               event.currentTarget.querySelector("summary")?.focus();
             }}
           >
-            <summary>{m.advancedFilters}</summary>
+            <summary
+              onClick={(event) => {
+                event.preventDefault();
+                setExpanded(!expanded);
+              }}
+            >
+              {m.advancedFilters}
+            </summary>
             <div>{advanced}</div>
           </details>
         ) : (
