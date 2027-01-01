@@ -250,6 +250,11 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
     .click();
   assert.match(await active.innerText(), /When\?/);
   assert.equal(await page.locator("[data-chosen=true]").count(), 1);
+  assert.match(
+    await page.locator("[data-chosen=true]").innerText(),
+    /✓ Matched choice/,
+  );
+  assert.ok((await active.locator("time").count()) > 0);
   assert.match(await page.locator('[data-event="line6"]').innerText(), /Gap/);
   assert.doesNotMatch(
     await page.locator("main").innerText(),

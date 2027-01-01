@@ -775,6 +775,10 @@ function Timeline({
                         : entry?.kind === "reply"
                           ? answer?.question
                           : null;
+                    const replyIndex =
+                      entry?.kind === "question" && answer?.reply
+                        ? lookup.get(answer.reply.event)
+                        : undefined;
                     const active = i === index && part === item;
                     return (
                       <div key={k}>
@@ -782,6 +786,7 @@ function Timeline({
                           type="button"
                           data-event={row.event.id}
                           data-item={part}
+                          data-speaker={entry?.role ?? "unknown"}
                           className={styles.message}
                           tabIndex={active ? 0 : -1}
                           aria-pressed={active}
@@ -818,10 +823,19 @@ function Timeline({
                             }
                           }}
                         >
+                          <span aria-hidden="true" className={styles.avatar}>
+                            {(entry?.role ?? "unknown") === "developer"
+                              ? "●"
+                              : (entry?.role ?? "unknown") === "assistant"
+                                ? "✦"
+                                : "·"}
+                          </span>
                           <strong>
                             {i + 1} · {describeEntry(entry, row.label)}
                           </strong>
-                          <span>{stamp(row.time)}</span>
+                          <span className={styles.stamp}>
+                            {stamp(row.time)}
+                          </span>
                           {!collapsed && (
                             <span className={styles.prose}>
                               {long && !expanded.has(k)
@@ -853,7 +867,11 @@ function Timeline({
                                     }
                                     className={styles.option}
                                   >
-                                    {chosen ? "✓ " : ""}
+                                    {chosen && (
+                                      <span className={styles.check}>
+                                        ✓ {m.logChoice} ·{" "}
+                                      </span>
+                                    )}
                                     {option}
                                     {entry.descriptions?.[n] && (
                                       <small>{entry.descriptions[n]}</small>
@@ -865,6 +883,9 @@ function Timeline({
                                 {answer
                                   ? statuses[answer.status]
                                   : m.logPending}
+                                {replyIndex !== undefined && (
+                                  <time> · {stamp(rows[replyIndex].time)}</time>
+                                )}
                               </small>
                             </>
                           )}
