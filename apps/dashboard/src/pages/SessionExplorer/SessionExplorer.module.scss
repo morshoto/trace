@@ -456,6 +456,6 @@ html:has(.explorer [aria-pressed="true"]:focus) {
     display: none;
   }
 }
-:global(main):has(> div:not([hidden]) > .explorer .toolbar) > h1 {
+:global(main):has(> .explorer .toolbar, > div:not([hidden]) > .explorer .toolbar) > h1 {
   margin-bottom: 12px;
 }
