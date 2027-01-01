@@ -93,9 +93,7 @@ export function measure(path) {
         page.setDefaultTimeout(8000);
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
-        await page
-          .getByRole("button", { name: /^Untitled session/ })
-          .click();
+        await page.getByRole("button", { name: /^Untitled session/ }).click();
         await button("Skill Map").click();
         await page
           .getByRole("combobox", { name: "Profile", exact: true })
