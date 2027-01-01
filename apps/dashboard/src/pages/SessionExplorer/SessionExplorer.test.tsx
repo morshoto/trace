@@ -989,5 +989,17 @@ test("Quick look pairs only the observed matching answer with its own question",
   const pane = within(screen.getByRole("complementary"));
   expect(await pane.findByText("Later")).toBeTruthy();
   expect(pane.getByText("When?")).toBeTruthy();
+  expect(pane.getByText("Soon")).toBeTruthy();
+  expect(pane.getByText("Later").closest("li")?.textContent).toContain("✓");
   expect(pane.queryByText("Desk")).toBeNull();
+});
+
+test("Quick look labels a goal without treating it as a user prompt", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange("goal")} />);
+  await user.hover(await screen.findByRole("button", { name: /harbor/ }));
+  const pane = within(screen.getByRole("complementary"));
+  expect(await pane.findByText("Plan a visit")).toBeTruthy();
+  expect(pane.getByRole("heading", { name: "Goal Prompt" })).toBeTruthy();
+  expect(pane.queryByRole("heading", { name: "Prompt" })).toBeNull();
 });

@@ -534,3 +534,14 @@ html:has(.explorer [aria-pressed="true"]:focus) {
     }
   }
 }
+
+.preview .options {
+  margin: 0 0 12px;
+  padding-inline-start: 1.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--accent);
+  }
+}
