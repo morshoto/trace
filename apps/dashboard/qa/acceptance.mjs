@@ -138,6 +138,18 @@ for (const provider of ["codex", "claude"])
         const article = page.getByRole("article", { name: "Selected event" });
         const buttons = page.locator("button[data-event]");
         await buttons.first().waitFor();
+        const activity = page.getByRole("button", {
+          name: /Show activity.*Tool call × 1.*Tool result × 1.*Gap × 1/,
+          expanded: false,
+        });
+        await activity.waitFor();
+        assert.deepEqual(
+          await buttons.evaluateAll((rows) =>
+            rows.map((row) => row.dataset.event),
+          ),
+          [ids[0], ids[1], ids[4]],
+        );
+        await activity.click();
         await page
           .getByRole("button", { name: "Technical details", expanded: false })
           .click();

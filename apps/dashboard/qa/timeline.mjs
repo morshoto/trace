@@ -89,6 +89,20 @@ for (const [width, theme] of [
             ),
           ["e0", "e1"],
         );
+        const second = page.locator('[data-event="e1"]');
+        const bounds = await second.locator("span").last().boundingBox();
+        await page.mouse.move(bounds.x + 2, bounds.y + 8);
+        await page.mouse.down();
+        await page.mouse.move(bounds.x + 55, bounds.y + 8, { steps: 8 });
+        await page.mouse.up();
+        assert.ok(
+          await page.evaluate(
+            () => window.getSelection().toString().length > 0,
+          ),
+        );
+        assert.equal(await second.getAttribute("aria-pressed"), "false");
+        await second.click();
+        assert.equal(await second.getAttribute("aria-pressed"), "true");
         const jump = async (n) => {
           await page.getByLabel("Event number").fill(String(n));
           await page.keyboard.press("Enter");
@@ -239,7 +253,11 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
   await page.waitForFunction(
     () => document.querySelector(".viewport").scrollTop > 0,
   );
-  assert.equal(await page.locator("[data-position]").count(), 7);
+  assert.equal(await page.locator("[data-position]").count(), 6);
+  const activity = page.locator('[data-event="line6"]');
+  assert.equal(await activity.getAttribute("aria-expanded"), "false");
+  assert.match(await activity.innerText(), /Gap × 1 · Progress × 1/);
+  assert.equal(await page.locator('[data-event="line8"]').count(), 0);
   await page.keyboard.press("ArrowUp");
   assert.match(await active.innerText(), /Desk/);
   await page.keyboard.press("ArrowUp");
@@ -250,7 +268,19 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
     .click();
   assert.match(await active.innerText(), /When\?/);
   assert.equal(await page.locator("[data-chosen=true]").count(), 1);
-  assert.match(await page.locator('[data-event="line6"]').innerText(), /Gap/);
+  assert.match(
+    await page.locator("[data-chosen=true]").innerText(),
+    /✓ Matched choice/,
+  );
+  assert.ok((await active.locator("time").count()) > 0);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+  assert.equal(await active.getAttribute("data-event"), "line6");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("[data-position]").count(), 7);
+  assert.match(await active.innerText(), /Gap/);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await active.getAttribute("data-event"), "line8");
+  assert.match(await active.innerText(), /Checking/);
   assert.doesNotMatch(
     await page.locator("main").innerText(),
     /OMIT_|accepted|send_user_message/,

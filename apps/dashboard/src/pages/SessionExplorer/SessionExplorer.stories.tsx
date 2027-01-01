@@ -183,6 +183,15 @@ export const ToolResult: Story = {
     await userEvent.click(
       await canvas.findByRole("button", { name: /shared/ }),
     );
+    const activity = await canvas.findByRole("button", {
+      name: /Show activity.*Tool call|作業を表示.*ツール呼び出し/,
+      expanded: false,
+    });
+    activity.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(
+      canvas.getByRole("button", { name: /2 · (Tool call|ツール呼び出し)/ }),
+    ).toHaveFocus();
     await userEvent.click(
       await canvas.findByRole("button", {
         name: /2 · (Tool call|ツール呼び出し)/,
@@ -246,11 +255,9 @@ export const IncomingHour: Story = {
     />
   ),
   play: async ({ canvas }) => {
-    await userEvent.click(
-      await canvas.findByRole("button", {
-        name: /Preview session 1|プレビューを開く 1/,
-      }),
-    );
+    const row = await canvas.findByRole("button", { name: /調査/ });
+    row.focus();
+    await userEvent.keyboard("{ArrowRight}");
     await expect(
       canvas.getByRole("button", { name: /Open session|セッションを開く/ }),
     ).toHaveFocus();
@@ -392,6 +399,12 @@ function conversation(mode: Parameters<typeof exchange>[0]): Story {
         ).toBeVisible();
       }
       if (mode === "partialGoal") {
+        await userEvent.click(
+          canvas.getByRole("button", {
+            name: /Show activity.*Partial|作業を表示.*一部のみ/,
+            expanded: false,
+          }),
+        );
         await expect(
           canvas.getByText(
             document.documentElement.lang === "ja" ? "一部のみ" : "Partial",
@@ -530,5 +543,15 @@ export const VerifiedAndUnavailableIntervals: Story = {
       return result;
     };
     return <SessionExplorer facets {...client} detail={detail} />;
+  },
+};
+
+export const QuickLook: Story = {
+  parameters: { local: true },
+  render: () => <SessionExplorer facets {...exchange()} />,
+  play: async ({ canvas }) => {
+    const row = await canvas.findByRole("button", { name: /harbor/ });
+    await userEvent.hover(row);
+    await expect(await canvas.findByText("Later")).toBeVisible();
   },
 };

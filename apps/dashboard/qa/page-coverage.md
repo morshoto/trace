@@ -174,3 +174,16 @@ chooses temporary destinations and never opens a system dialog.
 Run `sh tests/browser-suite.sh file-export 6` to compare all four outputs
 with CLI bytes and exercise cancellation, existing files, partial staging,
 revocation and fresh piped confirmation.
+
+### Synthetic desktop comparison (#72)
+
+After building production and Storybook, run `node qa/page-review.mjs --design`
+from the dashboard. This separate Japanese light run verifies 1440×1070 CSS
+pixels, zoom and device scale 1, top scroll, and paired geometry for indexed
+Overview, directory preview and connected Detail. Each geometry tuple holds
+left, top, width, height, font size and weight in that order. The log entry
+rectangle includes metadata. Inspect the prompt itself separately. Full-page
+captures can extend below the viewport. The report contains the commit and
+Chromium revision. Inspect every discrepancy before any design decision.
+Keep the original offline and isolated from this synthetic runner. Run both
+indexed language passes separately for the responsive matrix.
