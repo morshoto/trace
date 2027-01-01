@@ -1,20 +1,22 @@
-import { flushSync } from "react-dom";
+import type { commandCounts, ReplayV3 } from "@trace-internal/sdk";
 import {
+  type MouseEvent,
   useId,
-  useMemo,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
-  type MouseEvent,
 } from "react";
-import type { ReplayV3, commandCounts } from "@trace-internal/sdk";
+import { flushSync } from "react-dom";
 import { useLocale } from "./locale.js";
 import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 
-const rankLimit = 5;
+const rankLimit = 3;
 type Panel = "models" | "usage" | "history";
 type Props = {
   sessionTitle?: string;
+  actions?: React.ReactNode;
+  compact?: boolean;
   log: ReplayV3;
   targets: Set<string>;
   jump: (event: string) => void;
@@ -23,6 +25,8 @@ type Props = {
 };
 export function SessionSummary({
   sessionTitle,
+  actions,
+  compact,
   log,
   counts,
   onDirectory,
@@ -74,18 +78,22 @@ export function SessionSummary({
   return (
     <div className={styles.summary}>
       <div className={styles.crumb}>
-        {onDirectory ? (
-          <button
-            type="button"
-            onClick={() => onDirectory(directory?.key ?? "unknown")}
-          >
-            {label}
-          </button>
-        ) : (
-          <span>{label}</span>
+        {!compact && (
+          <>
+            {onDirectory ? (
+              <button
+                type="button"
+                onClick={() => onDirectory(directory?.key ?? "unknown")}
+              >
+                {label}
+              </button>
+            ) : (
+              <span>{label}</span>
+            )}
+            <span aria-hidden="true">/</span>
+            <h2>{sessionTitle ?? m.untitledSession}</h2>
+          </>
         )}
-        <span aria-hidden="true">/</span>
-        <h2>{sessionTitle ?? m.untitledSession}</h2>
         <span>{key.provider}</span>
         <button
           type="button"
@@ -95,6 +103,7 @@ export function SessionSummary({
         >
           {m.summaryModel} · {model} ↗
         </button>
+        {actions}
       </div>
       <div className={styles.panels}>
         <section>

@@ -239,9 +239,9 @@ test("focused preview uses exact keys, rejects a late response and returns after
   const preview = screen.getByRole("complementary", {
     name: "Session preview",
   });
-  const button = screen.getByRole("button", { name: "Preview session 2" });
+  const button = screen.getByRole("button", { name: /見直し/ });
   act(() => button.focus());
-  await user.keyboard("{Enter}");
+  await user.keyboard("{ArrowRight}");
   const open = within(preview).getByRole("button", { name: "Open session" });
   expect(document.activeElement).toBe(open);
   await act(async () => release());
@@ -276,7 +276,7 @@ test("discard a foreign revision and clear its preview on filter changes", async
   await user.type(screen.getByLabelText("Keyword"), "z");
   expect(screen.queryByText("Preview unavailable.")).toBeNull();
 });
-test("only observed prompts, questions or replies are eligible for preview", async () => {
+test("an unrelated message cannot substitute for a missing prompt", async () => {
   const user = userEvent.setup();
   const detail = async (key: Key) => {
     const data = await evidence(key);
@@ -285,9 +285,7 @@ test("only observed prompts, questions or replies are eligible for preview", asy
   };
   render(<SessionExplorer facets search={richPage} detail={detail} />);
   await user.hover(await screen.findByText("Study plan"));
-  expect(
-    await screen.findByText("No recorded prompt, question or reply."),
-  ).toBeTruthy();
+  expect(await screen.findByText("No recorded prompt")).toBeTruthy();
   expect(screen.queryByText(/<img>/)).toBeNull();
 });
 test("preview focus can return directly to the same row across pages", async () => {
@@ -622,8 +620,9 @@ test("route restoration forgets an outdated preview revision", async () => {
   expect(memory.current.key).toBeUndefined();
 });
 
-import { Shell } from "../../shell.js";
 import { skillsExample } from "../../../qa/skill-example.js";
+import { Shell } from "../../shell.js";
+
 test("a profile survives the exact delayed-reply return and locale switch", async () => {
   const previous = location.hash;
   location.hash = "#explorer";
@@ -666,6 +665,7 @@ test("a profile survives the exact delayed-reply return and locale switch", asyn
 });
 
 import { ExportContext } from "../../export-context.js";
+
 test("the single Export action passes only the current session key", async () => {
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   try {
@@ -934,8 +934,8 @@ test("mixed and conflicting intervals retain counts without picking the first ma
 });
 
 test.each([
-  0, 5, 6, 15,
-])("shows five ranked rows and preserves history for %i commands", async (size) => {
+  0, 3, 4, 5, 6, 15,
+])("shows three ranked rows and preserves history for %i commands", async (size) => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   const names = "git awk cat cd cp curl deno echo find grep head jq ls node sed"
@@ -945,9 +945,9 @@ test.each([
   await user.click(await screen.findByText("調査"));
   await screen.findByRole("heading", { name: "Common commands" });
   const ranks = () => screen.queryAllByRole("meter", { hidden: true });
-  expect(ranks()).toHaveLength(Math.min(5, size));
+  expect(ranks()).toHaveLength(Math.min(3, size));
   const toggle = screen.queryByRole("button", { name: "Show all" });
-  if (size <= 5) {
+  if (size <= 3) {
     expect(toggle).toBeNull();
     if (!size)
       expect(screen.getByText("No completed executions.")).toBeTruthy();
@@ -973,11 +973,46 @@ test.each([
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(last);
   await user.click(less);
-  expect(ranks()).toHaveLength(5);
+  expect(ranks()).toHaveLength(3);
   expect(document.activeElement).toBe(toggle);
   await user.click(less);
   await user.click(screen.getByRole("button", { name: "Back to sessions" }));
   await user.click(await screen.findByRole("button", { name: /調査/ }));
   await screen.findByRole("button", { name: "Show all" });
-  expect(ranks()).toHaveLength(5);
+  expect(ranks()).toHaveLength(3);
+});
+
+test("Quick look prioritizes the prompt and labels missing choice evidence", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets search={richPage} detail={evidence} />);
+  await user.hover(await screen.findByText("Study plan"));
+  const pane = screen.getByRole("complementary");
+  const prompt = await within(pane).findByText("demo-0 <img> 参考");
+  expect(within(pane).getByText("No verified choice")).toBeTruthy();
+  expect(
+    prompt.compareDocumentPosition(pane.querySelector("dl")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test("Quick look pairs only the observed matching answer with its own question", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange()} />);
+  await user.hover(await screen.findByRole("button", { name: /harbor/ }));
+  const pane = within(screen.getByRole("complementary"));
+  expect(await pane.findByText("Later")).toBeTruthy();
+  expect(pane.getByText("When?")).toBeTruthy();
+  expect(pane.getByText("Soon")).toBeTruthy();
+  expect(pane.getByText("Later").closest("li")?.textContent).toContain("✓");
+  expect(pane.queryByText("Desk")).toBeNull();
+});
+
+test("Quick look labels a goal without treating it as a user prompt", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange("goal")} />);
+  await user.hover(await screen.findByRole("button", { name: /harbor/ }));
+  const pane = within(screen.getByRole("complementary"));
+  expect(await pane.findByText("Plan a visit")).toBeTruthy();
+  expect(pane.getByRole("heading", { name: "Goal Prompt" })).toBeTruthy();
+  expect(pane.queryByRole("heading", { name: "Prompt" })).toBeNull();
 });

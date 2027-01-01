@@ -2,6 +2,7 @@ import { sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
+  Answer,
   SessionQuery,
   SessionSearch,
   SessionPage,
@@ -102,6 +103,7 @@ export function SessionExplorer({
   const [directories, setDirectories] = useState<SessionPage["directories"]>(
     [],
   );
+  const [expanded, setExpanded] = useState(false);
   const preview = useRef<HTMLElement>(null);
   const openPreview = useRef<HTMLButtonElement>(null);
   const focusPreview = useRef(false);
@@ -265,6 +267,8 @@ export function SessionExplorer({
   return (
     <section ref={section} className={styles.explorer} aria-label={m.search}>
       <Toolbar
+        expanded={expanded}
+        setExpanded={setExpanded}
         facets={facets}
         filters={filters}
         filter={filter}
@@ -317,9 +321,11 @@ export function SessionExplorer({
           {!result.items.length && !result.partial && (
             <>
               <output>{m.noMatches}</output>
-              <button type="button" onClick={() => filter({})}>
-                {m.clear}
-              </button>
+              {!facets && (
+                <button type="button" onClick={() => filter({})}>
+                  {m.clear}
+                </button>
+              )}
             </>
           )}
           {!!result.items.length && (
@@ -395,6 +401,42 @@ export function SessionExplorer({
                         {selected.labelSource === "derived" && (
                           <p>{m.derived}</p>
                         )}
+                        {detail && (
+                          <button
+                            ref={openPreview}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape" || e.key === "ArrowLeft") {
+                                e.preventDefault();
+                                section.current
+                                  ?.querySelector<HTMLButtonElement>(
+                                    "li button[aria-pressed=true]",
+                                  )
+                                  ?.focus();
+                              }
+                            }}
+                            type="button"
+                            onClick={() =>
+                              inspect(
+                                selected,
+                                result.items.indexOf(selected),
+                                true,
+                              )
+                            }
+                          >
+                            {m.openSession}
+                          </button>
+                        )}
+                        {detail && (
+                          <Excerpt
+                            key={JSON.stringify([
+                              selected.provider,
+                              selected.id,
+                              selected.revision,
+                            ])}
+                            row={selected}
+                            detail={detail}
+                          />
+                        )}
                         <p>
                           {names[selected.provider]} · {m.revision}{" "}
                           {selected.revision}
@@ -417,45 +459,6 @@ export function SessionExplorer({
                             </div>
                           ))}
                         </dl>
-                        {detail && (
-                          <>
-                            <button
-                              ref={openPreview}
-                              onKeyDown={(e) => {
-                                if (
-                                  e.key === "Escape" ||
-                                  e.key === "ArrowLeft"
-                                ) {
-                                  e.preventDefault();
-                                  section.current
-                                    ?.querySelector<HTMLButtonElement>(
-                                      "li button[aria-pressed=true]",
-                                    )
-                                    ?.focus();
-                                }
-                              }}
-                              type="button"
-                              onClick={() =>
-                                inspect(
-                                  selected,
-                                  result.items.indexOf(selected),
-                                  true,
-                                )
-                              }
-                            >
-                              {m.openSession}
-                            </button>
-                            <Excerpt
-                              key={JSON.stringify([
-                                selected.provider,
-                                selected.id,
-                                selected.revision,
-                              ])}
-                              row={selected}
-                              detail={detail}
-                            />
-                          </>
-                        )}
                       </>
                     ) : (
                       <p>{m.previewHint}</p>
@@ -506,9 +509,9 @@ export function SessionExplorer({
 
 function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
   const { m } = useLocale();
-  const [result, set] = useState<{ text?: string } | "loading" | "failed">(
-    "loading",
-  );
+  const [result, set] = useState<
+    { text?: string; goal: boolean; choice?: Answer } | "loading" | "failed"
+  >("loading");
   useEffect(() => {
     let active = true;
     const { id, revision, provider } = row;
@@ -520,15 +523,28 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
           set("failed");
           return;
         }
-        const event = r.value.log?.events.find(
+        const prompt = r.value.log?.events.find(
           (e) =>
             e.agent === null &&
             e.confidence === "observed" &&
-            (e.kind === "prompt" ||
-              e.kind === "question" ||
-              e.kind === "reply"),
+            (e.kind === "prompt" || e.kind === "goal") &&
+            e.text.trim(),
         );
-        set({ text: event?.text });
+        const choice = r.value.answers?.find(
+          (a) =>
+            a.status === "choice" &&
+            a.question.agent === null &&
+            a.question.confidence === "observed" &&
+            a.reply?.agent === null &&
+            a.reply.confidence === "observed" &&
+            a.selected !== null &&
+            a.question.options[a.selected] === a.reply.text,
+        );
+        set({
+          text: prompt?.text,
+          goal: prompt?.kind === "goal",
+          choice,
+        });
       })
       .catch(() => {
         if (active) set("failed");
@@ -539,17 +555,43 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
   }, [row, detail]);
   if (result === "loading") return <p>{m.loadingEvents}</p>;
   if (result === "failed") return <p>{m.previewUnavailable}</p>;
-  return result.text ? (
+  return (
     <>
-      <h3>{m.excerpt}</h3>
-      <blockquote>{result.text}</blockquote>
+      <h3>{result.goal ? m.logGoal : m.logPrompt}</h3>
+      {result.text ? (
+        <blockquote>{result.text}</blockquote>
+      ) : (
+        <p>{m.noPrompt}</p>
+      )}
+      <h3>{m.logChoice}</h3>
+      {result.choice ? (
+        <>
+          <p>{result.choice.question.text}</p>
+          <ul className={styles.options}>
+            {result.choice.question.options.map((option, index) => (
+              <li key={JSON.stringify([index, option])}>
+                {result.choice?.selected === index ? (
+                  <strong>
+                    <span>✓ {m.logChoice} · </span>
+                    <bdi>{option}</bdi>
+                  </strong>
+                ) : (
+                  <bdi>{option}</bdi>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>{m.noChoice}</p>
+      )}
     </>
-  ) : (
-    <p>{m.noExcerpt}</p>
   );
 }
 
 function Toolbar({
+  expanded,
+  setExpanded,
   facets,
   filters,
   filter,
@@ -558,12 +600,60 @@ function Toolbar({
   facets: boolean;
   filters: Filters;
   filter: (v: Filters) => void;
+  expanded: boolean;
+  setExpanded: (open: boolean) => void;
   directories: NonNullable<SessionPage["directories"]>;
 }) {
   const { m } = useLocale();
   const directoryInput = useRef<HTMLSelectElement>(null);
   const [draft, setDraft] = useState<string>();
   const composing = useRef(false);
+  const advanced = (
+    <>
+      <label>
+        {m.provider}
+        <select
+          value={filters.provider ?? ""}
+          onChange={(e) =>
+            filter({
+              ...filters,
+              provider: (e.target.value as Filters["provider"]) || undefined,
+            })
+          }
+        >
+          <option value="">{m.allProviders}</option>
+          <option value="codex">Codex</option>
+          <option value="claude">Claude Code</option>
+        </select>
+      </label>
+      <label>
+        {m.from}
+        <input
+          type="date"
+          value={filters.from ?? ""}
+          onChange={(e) =>
+            filter({ ...filters, from: e.target.value || undefined })
+          }
+        />
+      </label>
+      <label>
+        {m.through}
+        <input
+          type="date"
+          value={filters.to ?? ""}
+          onChange={(e) =>
+            filter({ ...filters, to: e.target.value || undefined })
+          }
+        />
+      </label>
+    </>
+  );
+  const conditions = [
+    ["keyword", filters.keyword],
+    ["provider", filters.provider && names[filters.provider]],
+    ["from", filters.from && m.from + " " + filters.from],
+    ["to", filters.to && m.through + " " + filters.to],
+  ] as const;
   return (
     <>
       {filters.dateMode === "activity" && (
@@ -571,6 +661,20 @@ function Toolbar({
       )}
       <div className={facets ? styles.toolbar : styles.filters}>
         <label>
+          {facets && (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
+          )}{" "}
           {m.keyword}
           <input
             type="search"
@@ -617,45 +721,59 @@ function Toolbar({
             </select>
           </label>
         )}
-        <label>
-          {m.provider}
-          <select
-            value={filters.provider ?? ""}
-            onChange={(e) =>
-              filter({
-                ...filters,
-                provider: (e.target.value as Filters["provider"]) || undefined,
-              })
-            }
+        {facets ? (
+          <details
+            className={styles.advanced}
+            open={expanded}
+            onToggle={(event) => setExpanded(event.currentTarget.open)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing)
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              setExpanded(false);
+              event.currentTarget.querySelector("summary")?.focus();
+            }}
           >
-            <option value="">{m.allProviders}</option>
-            <option value="codex">Codex</option>
-            <option value="claude">Claude Code</option>
-          </select>
-        </label>
-        <label>
-          {m.from}
-          <input
-            type="date"
-            value={filters.from ?? ""}
-            onChange={(e) =>
-              filter({ ...filters, from: e.target.value || undefined })
-            }
-          />
-        </label>
-        <label>
-          {m.through}
-          <input
-            type="date"
-            value={filters.to ?? ""}
-            onChange={(e) =>
-              filter({ ...filters, to: e.target.value || undefined })
-            }
-          />
-        </label>
+            <summary>{m.advancedFilters}</summary>
+            <div>{advanced}</div>
+          </details>
+        ) : (
+          advanced
+        )}
       </div>
-      {(filters.directory || filters.hour !== undefined) && (
+      {(filters.directory ||
+        filters.hour !== undefined ||
+        (facets && conditions.some(([, value]) => value))) && (
         <div className={styles.removable}>
+          {facets &&
+            conditions.map(
+              ([key, value]) =>
+                value && (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      filter({ ...filters, [key]: undefined });
+                      directoryInput.current?.focus();
+                    }}
+                  >
+                    {m.remove} · {value} ×
+                  </button>
+                ),
+            )}
+          {facets && (
+            <button
+              type="button"
+              onClick={() => {
+                filter({});
+                directoryInput.current?.focus();
+              }}
+            >
+              {m.clear}
+            </button>
+          )}
           {filters.directory && (
             <button
               type="button"
