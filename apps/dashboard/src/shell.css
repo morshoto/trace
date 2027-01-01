@@ -47,6 +47,9 @@
   color: var(--muted, #596260);
   margin-bottom: 0.4rem;
 }
+main h1[data-detail] {
+  font-size: 25px;
+}
 main h1 {
   margin-bottom: 1.5rem;
 }
@@ -108,7 +111,7 @@ main h1 {
   }
   .workspace-shell .mast {
     grid-row: 1 / 3;
-    background: var(--surface);
+    background: var(--sidebar);
     border: 0;
     border-right: var(--border);
   }
@@ -143,7 +146,7 @@ main h1 {
     flex: none;
   }
   .workspace-shell .mast [aria-current] {
-    background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+    background: var(--selection);
     color: var(--accent);
   }
   .workspace-shell .theme {

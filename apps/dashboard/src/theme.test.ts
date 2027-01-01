@@ -34,3 +34,11 @@ test.each(["light", "dark"])("%s labels and focus contrast", (theme) => {
     }
   }
 });
+
+test("light workspace surfaces and type remain independent of root zoom preferences", () => {
+  const css = readFileSync("apps/dashboard/src/theme.css", "utf8");
+  expect(css).toContain("--sidebar: light-dark(#f6f8f9,");
+  expect(css).toContain("--selection: light-dark(#e4f6f0,");
+  expect(css).toMatch(/body\s*\{\s*font-size: 14px;/);
+  expect(css).toContain("font-weight: 620;");
+});

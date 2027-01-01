@@ -341,10 +341,10 @@ function Frame({
   const picker = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [detail, setDetail] = useState<{ close: () => void }>();
-  const title =
-    detail && !reviewing && (owner === "overview" || owner === "explorer")
-      ? m.detailHeading
-      : m[current];
+  const showingDetail = Boolean(
+    detail && !reviewing && (owner === "overview" || owner === "explorer"),
+  );
+  const title = showingDetail ? m.detailHeading : m[current];
   const previous = useRef(current);
   useLayoutEffect(() => {
     document.title = `${title} · Trace`;
@@ -450,7 +450,11 @@ function Frame({
             ? m.localWorkspace
             : m.syntheticWorkspace}
         </p>
-        <h1 ref={heading} tabIndex={-1}>
+        <h1
+          data-detail={showingDetail || undefined}
+          ref={heading}
+          tabIndex={-1}
+        >
           {title}
         </h1>
         <DetailContext.Provider value={setDetail}>

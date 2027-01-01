@@ -1,18 +1,24 @@
 :root {
   color-scheme: light dark;
-  --page: light-dark(#fafaf9, #171818);
+  --page: light-dark(#ffffff, #171818);
   --surface: light-dark(#ffffff, #202222);
-  --ink: light-dark(#191c1b, #f5f6f5);
-  --muted: light-dark(#596260, #a8b3af);
-  --line: light-dark(#dce0de, #383e3c);
-  --accent: light-dark(#07644e, #78e2be);
+  --ink: light-dark(#171a1c, #f5f6f5);
+  --muted: light-dark(#697179, #a8b3af);
+  --line: light-dark(#e5e8eb, #383e3c);
+  --accent: light-dark(#0c846d, #78e2be);
   --focus: light-dark(#135ac2, #96c2ff);
   --chart: light-dark(#128568, #5ecba9);
+  --sidebar: light-dark(#f6f8f9, #191b1b);
+  --selection: light-dark(#e4f6f0, #183d35);
+  --card-radius: 15px;
+  --card-gap: 20px;
   --frame-width: clamp(68rem, 44rem + 30vw, 88rem);
   --space: clamp(1rem, 3vw, 2rem);
   --border: 1px solid var(--line);
   font:
     100% / 1.5 "Inter Variable",
+    "Hiragino Sans",
+    "Yu Gothic UI",
     system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
@@ -30,6 +36,9 @@
   box-sizing: border-box;
   min-width: 0;
 }
+body {
+  font-size: 14px;
+}
 body,
 h1,
 h2,
@@ -42,13 +51,15 @@ main {
   padding: var(--space);
 }
 h1 {
-  font-size: clamp(1.6rem, 4vw, 2rem);
-  letter-spacing: -0.035em;
+  font-size: clamp(24px, 2.3vw, 36px);
+  font-weight: 620;
+  letter-spacing: -0.048em;
   line-height: 1.25;
 }
 h2 {
-  font-size: 1.125rem;
-  letter-spacing: -0.02em;
+  font-size: 17px;
+  font-weight: 620;
+  letter-spacing: -0.028em;
 }
 a {
   color: var(--accent);

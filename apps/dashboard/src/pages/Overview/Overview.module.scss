@@ -90,7 +90,7 @@
 .panels {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
-  gap: 1rem;
+  gap: var(--card-gap);
   margin-bottom: 2rem;
   align-items: start;
 
@@ -99,7 +99,7 @@
     border: var(--border);
     background: var(--surface);
     padding: clamp(0.875rem, 1.7vw, 1.5rem);
-    border-radius: 0.875rem;
+    border-radius: var(--card-radius);
     overflow-wrap: anywhere;
   }
   h2 {
