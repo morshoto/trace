@@ -67,7 +67,7 @@ function arm(button, weights) {
 export function measure(path) {
   return withTrial(
     path,
-    async ({ cache, root, key, profileFile, verify, history }) => {
+    async ({ cache, root, profileFile, verify, history }) => {
       const { page, close } = await openDashboard(
         cache,
         root,
@@ -94,8 +94,7 @@ export function measure(path) {
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
         await page
-          .getByRole("button", { name: new RegExp(key.id) })
-          .first()
+          .getByRole("button", { name: /^Untitled session/ })
           .click();
         await button("Skill Map").click();
         await page
