@@ -27,20 +27,31 @@ export const browse: SessionSearch = async ({
   keyword,
   provider,
   directory: key,
-}) => ({
-  ok: true,
-  value: {
-    directories: [directory],
-    items:
-      (!keyword || "確認".includes(keyword)) &&
-      provider !== "claude" &&
-      (!key || key === directory.key)
-        ? [project]
-        : [],
-    cursor: null,
-    partial: true,
-  },
-});
+}) => {
+  const items =
+    (!keyword || "確認".includes(keyword)) &&
+    provider !== "claude" &&
+    (!key || key === directory.key)
+      ? [project]
+      : [];
+  return {
+    ok: true,
+    value: {
+      directories: [directory],
+      items,
+      cursor: null,
+      partial: true,
+      coverage: {
+        version: 1,
+        indexed: 1,
+        available: 1,
+        unavailable: 0,
+        partial: 1,
+        matched: items.length,
+      },
+    },
+  };
+};
 export const inspectProject: Detail = async (key) => {
   if (
     key.id !== project.id ||
