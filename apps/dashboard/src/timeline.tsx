@@ -61,6 +61,7 @@ export type ActiveDetail = {
   close: () => void;
   directory?: string;
   shortId?: string;
+  openDirectory?: () => void;
 };
 export const DetailContext = createContext<
   ((active: ActiveDetail | undefined) => void) | undefined
@@ -128,15 +129,19 @@ function ScopedDetail({
     const id = log?.key.id;
     setDetail?.({
       close,
-      directory: log?.directory?.label,
+      directory: log && (log.directory?.label ?? m.missingDirectory),
+      openDirectory:
+        log && onDirectory && !visit
+          ? () => onDirectory(log.directory?.key ?? "unknown")
+          : undefined,
       shortId: id && id.length > 16 ? id.slice(0, 8) + "…" + id.slice(-4) : id,
     });
     return () => setDetail?.(undefined);
-  }, [setDetail, close, log]);
+  }, [setDetail, close, log, onDirectory, visit, m.missingDirectory]);
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (visit && !visit.target) back.current?.focus();
-  }, [visit]);
+    if (visit && !visit.target) back.current?.focus({ preventScroll: true });
+  }, [visit, log]);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -171,8 +176,8 @@ function ScopedDetail({
       window.removeEventListener("keydown", onEscape);
     };
   }, [sessionKey, detail, close]);
-  return (
-    <section className="timeline" aria-label={m.detail}>
+  const actions = (
+    <div className="session-actions">
       <button ref={back} type="button" onClick={visit?.back ?? close}>
         {visit
           ? visit.fromSkills
@@ -220,8 +225,14 @@ function ScopedDetail({
           {m.openStudio}
         </button>
       )}
+    </div>
+  );
+  return (
+    <section className="timeline" aria-label={m.detail}>
       {typeof state !== "string" && state.log ? (
         <SessionSummary
+          actions={actions}
+          compact={!!setDetail && !visit}
           log={state.log}
           targets={targets}
           jump={(event) => point({ event })}
@@ -230,6 +241,7 @@ function ScopedDetail({
         />
       ) : (
         <>
+          {actions}
           <h2>{sessionKey.id}</h2>
           <p>
             {sessionKey.provider} · {m.revision} {sessionKey.revision}

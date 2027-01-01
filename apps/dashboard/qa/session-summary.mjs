@@ -42,3 +42,26 @@ test("native dialogs release inert state before restoring keyboard focus", async
     "team",
   );
 });
+
+test("desktop Detail gives the first event priority over secondary controls", async (t) => {
+  const page = await facetFixture(t);
+  await page.setViewportSize({ width: 1440, height: 1070 });
+  await page.locator(".language select").selectOption("ja");
+  await page.locator("main li button[aria-pressed]").first().click();
+  await page.locator(".timeline .viewport li").first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const geometry = await page.evaluate(() =>
+    [
+      "main h1",
+      ".timeline h3",
+      ".timeline .viewport",
+      ".timeline .viewport li",
+    ].map((selector) => {
+      const box = document.querySelector(selector).getBoundingClientRect();
+      return [box.y, box.width, box.height];
+    }),
+  );
+  t.diagnostic(JSON.stringify(geometry));
+  assert.ok(geometry[1][0] < 175);
+  assert.ok(geometry[3][0] < 500);
+});

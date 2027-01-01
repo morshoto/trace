@@ -11,9 +11,11 @@ import type { ReplayV3, commandCounts } from "@trace-internal/sdk";
 import { useLocale } from "./locale.js";
 import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 
-const rankLimit = 5;
+const rankLimit = 3;
 type Panel = "models" | "usage" | "history";
 type Props = {
+  actions?: React.ReactNode;
+  compact?: boolean;
   log: ReplayV3;
   targets: Set<string>;
   jump: (event: string) => void;
@@ -21,6 +23,8 @@ type Props = {
   onDirectory?: (directory: string) => void;
 };
 export function SessionSummary({
+  actions,
+  compact,
   log,
   counts,
   onDirectory,
@@ -72,22 +76,26 @@ export function SessionSummary({
   return (
     <div className={styles.summary}>
       <div className={styles.crumb}>
-        {onDirectory ? (
-          <button
-            type="button"
-            onClick={() => onDirectory(directory?.key ?? "unknown")}
-          >
-            {label}
-          </button>
-        ) : (
-          <span>{label}</span>
+        {!compact && (
+          <>
+            {onDirectory ? (
+              <button
+                type="button"
+                onClick={() => onDirectory(directory?.key ?? "unknown")}
+              >
+                {label}
+              </button>
+            ) : (
+              <span>{label}</span>
+            )}
+            <span aria-hidden="true">/</span>
+            <h2>
+              {key.id.length > 16
+                ? key.id.slice(0, 8) + "…" + key.id.slice(-4)
+                : key.id}
+            </h2>
+          </>
         )}
-        <span aria-hidden="true">/</span>
-        <h2>
-          {key.id.length > 16
-            ? key.id.slice(0, 8) + "…" + key.id.slice(-4)
-            : key.id}
-        </h2>
         <span>{key.provider}</span>
         <button
           type="button"
@@ -97,6 +105,7 @@ export function SessionSummary({
         >
           {m.summaryModel} · {model} ↗
         </button>
+        {actions}
       </div>
       <div className={styles.panels}>
         <section>
