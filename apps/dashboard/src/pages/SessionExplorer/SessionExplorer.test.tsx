@@ -489,6 +489,41 @@ test("leading gaps share one disclosure before the first available turn", async 
   expect(document.activeElement?.textContent).toContain("When?");
 });
 
+test("the jump toolbar offers a global disclosure only for multiple activity runs", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = exchange("normal");
+  const { rerender } = render(
+    <SessionDetail
+      sessionKey={harbor}
+      close={vi.fn()}
+      detail={client.detail}
+    />,
+  );
+  await screen.findByRole("list", { name: "Event timeline" });
+  expect(
+    screen.queryByRole("button", { name: "Show all activity" }),
+  ).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: /Show activity.*Progress/ }),
+  );
+  expect(screen.getByText("Checking")).toBeTruthy();
+  rerender(
+    <SessionDetail
+      sessionKey={harbor}
+      close={vi.fn()}
+      detail={exchange("missing").detail}
+    />,
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Show all activity" }),
+  );
+  expect(screen.getByText("Checking")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Hide all activity" }));
+  expect(screen.queryByText("Checking")).toBeNull();
+  expect(screen.getByText("When?")).toBeTruthy();
+});
+
 test("a session without a v3 log keeps technical output out of the reading column", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
