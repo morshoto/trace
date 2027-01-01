@@ -76,7 +76,10 @@ test("editing an ordered agenda guards Escape, saves and rejects intervening cor
   await button(page, "Decision Review").click();
   const checkbox = page.getByRole("checkbox");
   await checkbox.check();
-  await page.getByRole("button", { name: /Notes\?/ }).click();
+  await page
+    .locator(".reading-panel")
+    .getByRole("button", { name: /Notes\?/ })
+    .click();
   await checkbox.check();
   await button(page, "Open 1on1").click();
   const field = page.getByRole("textbox", { name: "Question 2", exact: true });

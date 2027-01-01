@@ -173,3 +173,22 @@
     margin: 0;
   }
 }
+
+.session-reading .reading-panel {
+  margin-block: 1rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--card-radius);
+  overflow-wrap: anywhere;
+}
+.reading-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.reading-heading h2 {
+  margin: 0;
+}

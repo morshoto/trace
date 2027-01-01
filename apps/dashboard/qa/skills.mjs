@@ -18,7 +18,12 @@ for (const route of ["explorer", "overview"])
         exact: true,
       });
       await trigger.click();
-      await page.getByText("Trace default", { exact: true }).waitFor();
+      await page
+        .getByText("No session evaluation has been recorded.", { exact: true })
+        .waitFor();
+      assert.equal(await page.locator("main h1").innerText(), "Session Detail");
+      assert.equal(await page.locator(".reading-panel h2:focus").count(), 1);
+      assert.equal(await page.locator(".reading-panel figure").count(), 0);
       assert.equal(await page.getByRole("meter").count(), 0);
       await page.keyboard.press("Escape");
       assert.ok(await trigger.evaluate((e) => e === document.activeElement));

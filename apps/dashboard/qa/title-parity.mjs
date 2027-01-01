@@ -124,7 +124,9 @@ for (const [shape, source] of [
       const choice = page.locator("[data-chosen=true]");
       await choice.waitFor();
       assert.match(await choice.innerText(), /Blue/);
-      await page.getByRole("button", { name: "Decision Review" }).click();
+      await page
+        .getByRole("button", { name: "Decision Review", exact: true })
+        .click();
       const card = page.getByRole("article", { name: prompt });
       await card.waitFor();
       assert.equal(await card.getByText("Blue", { exact: true }).count(), 2);

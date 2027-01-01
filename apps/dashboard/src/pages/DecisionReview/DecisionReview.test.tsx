@@ -273,7 +273,11 @@ test("return to the selected decision and triggering chip from a scoped reply", 
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
-    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    await user.click(
+      await within(
+        await screen.findByRole("region", { name: "Decision Review" }),
+      ).findByRole("button", { name: /Notes\?/ }),
+    );
     const chip = screen.getByRole("button", { name: "Original response 1" });
     await user.click(chip);
     await screen.findByRole("button", { name: "Back to decision" });
@@ -350,7 +354,11 @@ test("selecting another decision cancels an outstanding citation", async () => {
     await user.click(
       await screen.findByRole("button", { name: "Original proposal" }),
     );
-    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    await user.click(
+      await within(
+        await screen.findByRole("region", { name: "Decision Review" }),
+      ).findByRole("button", { name: /Notes\?/ }),
+    );
     await act(async () => resume());
     expect(
       screen.queryByRole("button", { name: "Back to decision" }),
@@ -556,7 +564,7 @@ test("open a specific recorded decision inside Detail and restore the turn", asy
     });
     await user.click(trigger);
     const panel = await screen.findByRole("article", { name: "Notes?" });
-    expect(log.closest("section.timeline")?.contains(panel)).toBe(true);
+    expect(log.closest("section.session-reading")?.contains(panel)).toBe(true);
     expect(log.closest("[hidden]")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
       "Session Detail",

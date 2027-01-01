@@ -10,7 +10,7 @@ test("from session to exact delayed replies and back without private URLs", asyn
     .getByRole("button", { name: /harbor/ })
     .first()
     .click();
-  const go = page.getByRole("button", { name: "Decision Review" });
+  const go = page.getByRole("button", { name: "Decision Review", exact: true });
   await go.waitFor();
   const detail = await page.evaluate(
     (key) => window.traceRequest({ op: "detail", key }),
@@ -26,7 +26,12 @@ test("from session to exact delayed replies and back without private URLs", asyn
   const card = page.getByRole("article", { name: "When?" });
   await card.waitFor();
   assert.equal(await page.evaluate(() => navigator.onLine), false);
-  assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1");
+  assert.ok(await page.locator(".reading-panel h2:focus").count());
+  assert.equal(await page.locator("main h1").innerText(), "Session Detail");
+  assert.equal(
+    await page.locator(".session-reading .viewport:visible").count(),
+    1,
+  );
   assert.equal(await card.getByText("Later", { exact: true }).count(), 2);
   assert.equal(
     await page.evaluate(
@@ -85,9 +90,15 @@ test("from session to exact delayed replies and back without private URLs", asyn
     JSON.stringify(actual),
     /OMIT|questionItemId|fingerprint|source|replay|Check the dates/,
   );
-  await page.getByRole("button", { name: /Where\?/ }).click();
+  await page
+    .locator(".reading-panel")
+    .getByRole("button", { name: /Where\?/ })
+    .click();
   assert.equal(await page.getByText("Selected", { exact: true }).count(), 0);
-  await page.getByRole("button", { name: /Notes\?/ }).click();
+  await page
+    .locator(".reading-panel")
+    .getByRole("button", { name: /Notes\?/ })
+    .click();
   await page
     .getByRole("article", { name: "Notes?" })
     .getByText("午後", { exact: true })
@@ -98,7 +109,10 @@ test("from session to exact delayed replies and back without private URLs", asyn
     .getByText("午後", { exact: true })
     .waitFor();
   await page.keyboard.press("Escape");
-  const back = page.getByRole("button", { name: "判断の振り返り" });
+  const back = page.getByRole("button", {
+    name: "判断の振り返り",
+    exact: true,
+  });
   await back.waitFor();
   assert.ok(await back.evaluate((el) => el === document.activeElement));
   assert.equal(await page.evaluate(() => window.scrollY), top);
@@ -130,7 +144,10 @@ test("explicit private topics preserve anchors and never cross sessions", async 
     assert.equal(await button("Open 1on1").count(), 0);
   }
   await enter(/harbor/);
-  await button(/Notes\?/).click();
+  await page
+    .locator(".reading-panel")
+    .getByRole("button", { name: /Notes\?/ })
+    .click();
   await check.focus();
   await page.keyboard.press("Space");
   const source = button("Topic source 1");

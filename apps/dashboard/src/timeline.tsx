@@ -9,6 +9,7 @@ import type {
   Session,
 } from "@trace-internal/sdk";
 import {
+  type ReactNode,
   createContext,
   useContext,
   useEffect,
@@ -56,7 +57,9 @@ export function matches(key: Key, value: Replay) {
   );
 }
 
-type OpenReview = (key: Key) => void;
+export type ReviewAnchor = Pick<EvidenceSpan, "event" | "item">;
+type OpenReview = (key: Key, anchor?: ReviewAnchor) => void;
+export const ReadingPanel = createContext<ReactNode>(null);
 export type ActiveDetail = {
   close: () => void;
   directory?: string;
@@ -100,6 +103,11 @@ function ScopedDetail({
   const visit = useContext(EvidenceContext);
   const studio = useContext(ExportContext);
   const skills = useContext(SkillContext);
+  const panel = useContext(ReadingPanel);
+  const panelOpen = useRef(false);
+  useLayoutEffect(() => {
+    panelOpen.current = !!panel;
+  }, [panel]);
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
@@ -184,6 +192,7 @@ function ScopedDetail({
     const onEscape = (e: KeyboardEvent) => {
       if (
         e.key === "Escape" &&
+        !panelOpen.current &&
         !e.defaultPrevented &&
         !document.querySelector("dialog[open]")
       )
@@ -250,45 +259,50 @@ function ScopedDetail({
     </div>
   );
   return (
-    <section className="timeline" aria-label={m.detail}>
-      {typeof state !== "string" && state.log ? (
-        <SessionSummary
-          sessionTitle={sessionTitle}
-          actions={actions}
-          compact={!!setDetail && !visit}
-          log={state.log}
-          targets={targets}
-          jump={(event) => point({ event })}
-          counts={state.commandCounts}
-          onDirectory={visit ? undefined : onDirectory}
-        />
-      ) : (
-        <>
-          {actions}
-          <h2>{sessionTitle ?? m.untitledSession}</h2>
-          <p>
-            {sessionKey.provider} · {m.revision} {sessionKey.revision}
-          </p>
-        </>
-      )}
-      {state === "loading" ? (
-        <output>{m.loadingEvents}</output>
-      ) : state === "failed" ? (
-        <p role="alert">{m.sessionUnavailable}</p>
-      ) : state.session.events.length ? (
-        <Timeline
-          exportAction={exportAction}
-          replay={state}
-          interval={interval}
-          target={visit?.target ?? target}
-          onTarget={visit?.onTarget ?? onTarget}
-        />
-      ) : (
-        <div className="timeline">
-          {exportAction && <div className="jump">{exportAction}</div>}
-          <output>{m.noEvents}</output>
-        </div>
-      )}
+    <section className="session-reading" aria-label={m.detail}>
+      <div className="timeline">
+        {typeof state !== "string" && state.log ? (
+          <SessionSummary
+            sessionTitle={sessionTitle}
+            actions={actions}
+            compact={!!setDetail}
+            log={state.log}
+            targets={targets}
+            jump={(event) => point({ event })}
+            counts={state.commandCounts}
+            onDirectory={visit ? undefined : onDirectory}
+          />
+        ) : (
+          <>
+            {actions}
+            <h2>{sessionTitle ?? m.untitledSession}</h2>
+            <p>
+              {sessionKey.provider} · {m.revision} {sessionKey.revision}
+            </p>
+          </>
+        )}
+      </div>
+      {panel}
+      <div className="timeline">
+        {state === "loading" ? (
+          <output>{m.loadingEvents}</output>
+        ) : state === "failed" ? (
+          <p role="alert">{m.sessionUnavailable}</p>
+        ) : state.session.events.length ? (
+          <Timeline
+            exportAction={exportAction}
+            replay={state}
+            interval={interval}
+            target={visit?.target ?? target}
+            onTarget={visit?.onTarget ?? onTarget}
+          />
+        ) : (
+          <div className="timeline">
+            {exportAction && <div className="jump">{exportAction}</div>}
+            <output>{m.noEvents}</output>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -499,6 +513,8 @@ function Timeline({
   exportAction,
 }: TimelineProps) {
   const { m, number, value } = useLocale();
+  const review = useContext(ReviewContext);
+  const key = replay.log?.key;
   const [expandedDetails, showDetails] = useState(false);
   const panelId = useId();
   const {
@@ -1032,6 +1048,27 @@ function Timeline({
                             <small>{m.logUnlinked}</small>
                           )}
                         </button>
+                        {!collapsed &&
+                          review &&
+                          key &&
+                          entry?.kind === "question" &&
+                          entry.agent === null &&
+                          entry.confidence === "observed" && (
+                            <button
+                              type="button"
+                              className={styles.action}
+                              aria-label={m.review + " · " + entry.text}
+                              onClick={(e) => {
+                                e.currentTarget.focus({ preventScroll: true });
+                                review(key, {
+                                  event: entry.event,
+                                  item: entry.item,
+                                });
+                              }}
+                            >
+                              {m.review}
+                            </button>
+                          )}
                         {long && !collapsed && (
                           <button
                             className={styles.action}

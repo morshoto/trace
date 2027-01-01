@@ -512,11 +512,21 @@ test("the recent session opens its unscored default Skill Map without evaluation
     trigger.focus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Skill Map",
+      "Session Detail",
     );
-    expect(screen.getByText("Trace default")).toBeTruthy();
-    expect(screen.getByText("Not evaluated", { selector: "dd" })).toBeTruthy();
-    expect(screen.getAllByRole("row")).toHaveLength(7);
+    const panel = await screen.findByRole("heading", {
+      name: "Skill Map",
+      level: 2,
+    });
+    expect(document.activeElement).toBe(panel);
+    expect(
+      await screen.findByText("No session evaluation has been recorded."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("meter")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.getByRole("list", { name: "Event timeline" }).closest("[hidden]"),
+    ).toBeNull();
     expect(location.hash).toBe("#overview");
     await user.keyboard("{Escape}");
     expect(document.activeElement).toBe(trigger);

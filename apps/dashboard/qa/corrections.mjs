@@ -10,7 +10,9 @@ async function review(page) {
     .getByRole("button", { name: /harbor/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Decision Review" }).click();
+  await page
+    .getByRole("button", { name: "Decision Review", exact: true })
+    .click();
   await page.getByRole("article", { name: "When?" }).waitFor();
 }
 const click = (page, name) =>
