@@ -568,7 +568,7 @@ test("a genuine zero retains its explanation, excerpt count and exact source tur
   expect(screen.getByText(en.skillScale)).toBeTruthy();
   expect(scored.textContent).toContain(data.metrics[0].explanation);
   expect(scored.textContent).toContain(en.skillEvidenceCount + " · 1");
-  expect(scored.textContent).toContain("Turn 6");
+  expect(scored.textContent).toContain("Event 6");
   expect(scored.textContent).not.toContain("line9");
   expect(missing.textContent).toContain(en.skillMissing);
   expect(missing.textContent).toContain(en.skillEvidenceCount + " · 0");

@@ -52,3 +52,41 @@ test("never derive display text from the stable key or an unknown directory", ()
     ),
   ).toBe("無題");
 });
+
+test.each([
+  "PIN1234",
+  "My 2FA 1234",
+  "OTP12345",
+  "password1234",
+  row.id,
+  "Exit code 0",
+  "Tool call completed",
+])("do not republish an unsafe basename %s", (name) => {
+  const result = sessionTitle(
+    {
+      ...row,
+      labelSource: "id",
+      label: row.id,
+      directory: { key: "demo", label: name },
+      startedAt: null,
+    },
+    "en",
+    "Untitled",
+  );
+  expect(result).toBe("Untitled");
+});
+test("do not tag a directory alias of a stable key as a project", () => {
+  expect(
+    sessionTitle(
+      {
+        ...row,
+        id: "internal-reference",
+        labelSource: "id",
+        directory: { key: "demo", label: "internal-reference" },
+        startedAt: null,
+      },
+      "en",
+      "Untitled",
+    ),
+  ).toBe("Untitled");
+});
