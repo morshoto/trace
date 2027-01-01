@@ -89,6 +89,20 @@ for (const [width, theme] of [
             ),
           ["e0", "e1"],
         );
+        const second = page.locator('[data-event="e1"]');
+        const bounds = await second.locator("span").last().boundingBox();
+        await page.mouse.move(bounds.x + 2, bounds.y + 8);
+        await page.mouse.down();
+        await page.mouse.move(bounds.x + 55, bounds.y + 8, { steps: 8 });
+        await page.mouse.up();
+        assert.ok(
+          await page.evaluate(
+            () => window.getSelection().toString().length > 0,
+          ),
+        );
+        assert.equal(await second.getAttribute("aria-pressed"), "false");
+        await second.click();
+        assert.equal(await second.getAttribute("aria-pressed"), "true");
         const jump = async (n) => {
           await page.getByLabel("Event number").fill(String(n));
           await page.keyboard.press("Enter");

@@ -467,6 +467,7 @@ function Timeline({
   );
   const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const alignment = useRef<HTMLButtonElement | null>(null);
   function releaseAlignment() {
     alignment.current = null;
@@ -798,7 +799,30 @@ function Timeline({
                           className={styles.message}
                           tabIndex={active ? 0 : -1}
                           aria-pressed={active}
-                          onClick={() => jump(i, part)}
+                          onPointerDown={(event) => {
+                            pointerStart.current = {
+                              x: event.clientX,
+                              y: event.clientY,
+                            };
+                          }}
+                          onClick={(event) => {
+                            const start = pointerStart.current;
+                            pointerStart.current = null;
+                            const selection = window.getSelection();
+                            if (
+                              event.detail > 0 &&
+                              start &&
+                              Math.hypot(
+                                start.x - event.clientX,
+                                start.y - event.clientY,
+                              ) > 2 &&
+                              selection &&
+                              !selection.isCollapsed &&
+                              selection.containsNode(event.currentTarget, true)
+                            )
+                              return;
+                            jump(i, part);
+                          }}
                           onKeyDown={(e) => {
                             const pos = shown.indexOf(i);
                             if (
