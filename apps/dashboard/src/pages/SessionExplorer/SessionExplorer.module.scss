@@ -448,6 +448,7 @@ html:has(.explorer [aria-pressed="true"]:focus) {
   transform: rotate(45deg);
 }
 .results li button[aria-pressed="true"] {
+  --muted: var(--ink);
   background: var(--selection);
   color: var(--ink);
 }
