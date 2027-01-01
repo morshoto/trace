@@ -497,3 +497,14 @@ html:has(.explorer [aria-pressed="true"]:focus) {
   max-height: 6rem;
   overflow: auto;
 }
+
+.preview .options {
+  margin: 0 0 12px;
+  padding-inline-start: 1.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--accent);
+  }
+}
