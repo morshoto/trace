@@ -622,3 +622,34 @@ test("repair refresh replaces unavailable coverage without fabricated totals", a
   await screen.findByRole("button", { name: /23:00 UTC/ });
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test.each([
+  "detail",
+  "stats",
+])("changing %s clears the previous session before loading", async (service) => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const source = {
+      stats: vi.fn().mockResolvedValue({ ok: true, value: activity }),
+      detail: vi.fn().mockResolvedValue({ ok: false, error: "missing" }),
+      filters: range,
+      open: vi.fn(),
+      change: vi.fn(),
+    };
+    const view = render(<Overview local indexed={source} />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: /Review.*Derived/ }));
+    await screen.findByRole("heading", { name: "Review" });
+    const replacement = vi
+      .fn()
+      .mockResolvedValue({ ok: false, error: "missing" });
+    view.rerender(
+      <Overview local indexed={{ ...source, [service]: replacement }} />,
+    );
+    expect(screen.queryByRole("heading", { name: "Review" })).toBeNull();
+    if (service === "detail") expect(replacement).not.toHaveBeenCalled();
+  } finally {
+    scroll.mockRestore();
+  }
+});
