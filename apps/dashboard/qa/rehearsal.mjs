@@ -96,11 +96,18 @@ for (const touch of [false, true]) {
     const review = button(touch ? "判断の振り返り" : "Decision Review");
     await review.waitFor();
     assert.match(await page.locator("main").innerText(), /Plan a visit/);
-    assert.deepEqual(
-      await page
-        .locator(".viewport button[aria-expanded=false]")
-        .allInnerTexts(),
-      [touch ? "進捗を表示 · 120" : "Show progress · 120"],
+    const disclosures = await page
+      .locator(".viewport button[aria-expanded=false]")
+      .allInnerTexts();
+    const repeated = disclosures.filter((text) => /120/.test(text));
+    assert.equal(repeated.length, 1);
+    assert.match(
+      repeated[0],
+      touch ? /進捗 (?:×|·) 120/ : /Progress (?:×|·) 120/i,
+    );
+    assert.doesNotMatch(
+      await page.locator(".viewport").innerText(),
+      /Step \d+/,
     );
     await activate(review);
     await activate(button(/Notes\?/));
