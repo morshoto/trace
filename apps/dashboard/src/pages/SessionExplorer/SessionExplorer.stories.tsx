@@ -145,7 +145,7 @@ export const LongTimeline: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: /repeated-session/ }),
+      await canvas.findByRole("button", { name: /各セッションの実行結果/ }),
     );
     await expect(
       await canvas.findByRole("heading", {
@@ -293,7 +293,7 @@ export const MissingPreview: Story = {
   ),
   play: async ({ canvas }) => {
     await userEvent.hover(
-      await canvas.findByRole("button", { name: /repeated-session/ }),
+      await canvas.findByRole("button", { name: /各セッションの実行結果/ }),
     );
     await expect(
       await canvas.findByText(/Preview unavailable|プレビューを表示できません/),
