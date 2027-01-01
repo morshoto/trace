@@ -18,6 +18,17 @@ const cases = [
 export async function pageProof(page) {
   await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // The four-event fixture uses estimated row heights until ResizeObserver runs.
+  if (await page.locator("main .timeline .viewport ol").count())
+    await page.waitForFunction(() => {
+      const list = document.querySelector("main .timeline .viewport ol");
+      if (!list || list.children.length !== 4) return true;
+      const measured = Array.from(list.children).reduce(
+        (sum, row) => sum + Math.ceil(row.getBoundingClientRect().height),
+        0,
+      );
+      return list.offsetHeight === measured;
+    });
   const proof = await page.evaluate(() => {
     const main = document.querySelector("main");
     const heading = main.querySelector("h1");
@@ -25,6 +36,16 @@ export async function pageProof(page) {
     const style = getComputedStyle(heading);
     return {
       language: document.documentElement.lang,
+      detail: main.querySelector(".timeline .viewport")
+        ? [
+            ".timeline .jump",
+            ".timeline .viewport",
+            ".timeline .viewport li button[data-event]",
+          ].map((selector) => {
+            const rect = main.querySelector(selector).getBoundingClientRect();
+            return [rect.x, rect.y, rect.width, rect.height];
+          })
+        : null,
       heading: heading.innerText,
       frameWidth: box.width,
       left: box.left,
@@ -706,6 +727,12 @@ async function review() {
               "explorer",
               "pages-sessionexplorer--directory-preview",
               "main aside blockquote",
+            );
+            await live.locator("main li button[aria-pressed]").first().click();
+            await pair(
+              "detail",
+              "pages-sessionexplorer--session-summary",
+              "main .timeline .viewport li button[data-event]",
             );
             continue;
           }
