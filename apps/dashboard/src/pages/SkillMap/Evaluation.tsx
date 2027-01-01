@@ -16,11 +16,12 @@ import styles from "./SkillMap.module.scss";
 
 type Props = Pick<
   SkillMapProps,
-  "sessionKey" | "log" | "onEvidence" | "renderHistory"
+  "sessionKey" | "log" | "onEvidence" | "renderHistory" | "embedded"
 > & { client: EvaluationClient };
 export function Evaluation({
   sessionKey,
   client,
+  embedded,
   log,
   onEvidence,
   renderHistory,
@@ -52,8 +53,10 @@ export function Evaluation({
   const report = redraw ?? applied?.report ?? undefined;
   const valid =
     !report ||
-    (!redraw && !applied?.evidenceAvailable) ||
-    validSkills(sessionKey, report, log);
+    (!redraw && applied && !applied.evidenceAvailable
+      ? sameKey(applied.key, report.key) &&
+        report.metrics.every((m) => !m.evidence.length)
+      : validSkills(sessionKey, report, log));
   function update(item: RunRecord) {
     if (job.current || !item.report) return;
     dismiss();
@@ -434,6 +437,9 @@ export function Evaluation({
       {valid ? (
         <SkillChart
           headingRef={heading}
+          evidenceAvailable={applied?.evidenceAvailable}
+          log={log}
+          embedded={embedded}
           report={report}
           onEvidence={onEvidence}
           controls={

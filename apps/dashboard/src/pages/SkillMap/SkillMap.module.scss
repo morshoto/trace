@@ -150,3 +150,13 @@
  overflow-wrap:anywhere; border:var(--border); padding:.75rem;
  border-radius:.55rem; font-size:.875rem;
 }
+
+.map td .definition {
+  color: var(--ink);
+  font-weight: 600;
+}
+.map td .count {
+  display: block;
+  margin-block-start: .5rem;
+  font-size: .875rem;
+}
