@@ -269,7 +269,7 @@ test("return to the selected decision and triggering chip from a scoped reply", 
     const client: LocalClient = { ...exchange(), review: props.load };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
@@ -301,7 +301,7 @@ test("stale evidence explains the failure and restores the originating control",
     };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
@@ -342,7 +342,7 @@ test("selecting another decision cancels an outstanding citation", async () => {
     };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
@@ -509,7 +509,7 @@ test("the private 1on1 handoff restores the same selection and trigger on Escape
     };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
