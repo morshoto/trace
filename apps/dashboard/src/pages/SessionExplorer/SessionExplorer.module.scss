@@ -460,6 +460,30 @@ html:has(.explorer [aria-pressed="true"]:focus) {
   margin-bottom: 12px;
 }
 
+@media (min-width: 87rem) {
+  :global(main):has(> .explorer .toolbar, > div:not([hidden]) > .explorer .toolbar) > h1 {
+    float: inline-start;
+    margin: 0 20px 0 0;
+    line-height: 44px;
+  }
+  .explorer .toolbar > label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .explorer .toolbar > label :is(input, select) {
+    flex: 1;
+    width: 0;
+    margin: 0;
+  }
+  .explorer .toolbar > label svg {
+    flex: none;
+  }
+  .explorer .counts {
+    clear: both;
+  }
+}
+
 .preview blockquote {
   margin-block: 0 12px;
   padding: 10px 12px;

@@ -135,7 +135,7 @@ test("desktop Explorer keeps the first row above the fold and exposes keyboard p
   await row.waitFor();
   const bounds = await row.boundingBox();
   t.diagnostic(JSON.stringify({ top: bounds.y, height: bounds.height }));
-  assert.ok(bounds.y <= 291);
+  assert.ok(bounds.y <= 240);
   assert.equal(
     await page.locator("main li button:visible").count(),
     await page.locator("li button[aria-pressed]").count(),
