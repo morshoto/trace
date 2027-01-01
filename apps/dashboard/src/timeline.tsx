@@ -433,17 +433,25 @@ function displayRows(replay: Replay) {
     return { ...row, contents, group };
   });
   const firstTurn = rows.findIndex((r) => r.group === null);
-  const firstEntry = rows[firstTurn]?.contents[0];
-  const missingStart = replay.log
-    ? rows[0].contents[0]?.kind === "gap" ||
-      !(
-        firstEntry?.kind === "prompt" ||
-        firstEntry?.kind === "goal" ||
-        (firstEntry?.kind === "message" &&
-          firstEntry.role === "developer" &&
-          firstEntry.confidence === "observed")
-      )
-    : rows[0].event.kind === "gap";
+  const opening = rows[firstTurn];
+  const entry = opening?.contents[0];
+  const recordedStart = entry
+    ? entry.agent === null &&
+      entry.confidence === "observed" &&
+      (entry.kind === "goal" ||
+        entry.kind === "prompt" ||
+        (entry.kind === "message" && entry.role === "developer"))
+    : !replay.log &&
+      opening?.event.kind === "message" &&
+      !opening.event.source.agent &&
+      opening.event.speaker === "developer";
+  // An observed prompt can itself follow a truncation. Check every preceding
+  // row, including gaps that a disclosure hides behind an earlier tool.
+  const missingStart =
+    !recordedStart ||
+    rows
+      .slice(0, firstTurn)
+      .some((r) => (r.contents[0]?.kind ?? r.event.kind) === "gap");
   return {
     ...links,
     rows,
