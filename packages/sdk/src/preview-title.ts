@@ -5,6 +5,20 @@ import type { Session, SessionRow } from "./ports.js";
 import { sensitive } from "./sensitive.js";
 import { record } from "./replay.js";
 
+// A digit immediately following a marker is part of a word to JavaScript's
+// boundary matcher. Check credential cues before considering their values.
+function credentialCue(value: string) {
+  const words = value.replace(/[ .・-]+/gu, " ");
+  return (
+    /\b(?:pin|otp|totp|hotp|mfa|2 ?fa|pass ?phrase|pass ?code|pwd|passwd|pass ?word|verification code|one ?time (?:code|password)|(?:auth|recovery|security|verification) ?code|secret key|access key|token|credentials?|secret|private|bearer|authorization|api ?key)(?![a-z])/iu.test(
+      words,
+    ) ||
+    /パスワード|秘密鍵|認証情報|トークン|暗証番号|ワンタイム(?:コード|パスワード)|認証コード|確認コード|パスフレーズ|暗証コード/iu.test(
+      value,
+    )
+  );
+}
+
 // A preview is a short, single plain-language line. Do not truncate a
 // structured message (even if the first few words look like a request).
 export function plainTitle(value: unknown, id: string) {
@@ -16,7 +30,8 @@ export function plainTitle(value: unknown, id: string) {
     clean.normalize("NFKC") !== clean ||
     sensitive(clean) ||
     /^(?:true|false|null)$/i.test(clean) ||
-    /\b(?:pin|otp|totp|hotp|passphrase|passcode|pwd|passwd|pass[- ]?word|verification code|one[- ]?time (?:code|password)|(?:mfa|2fa|auth|recovery|security|verification)[- ]?code|secret key|access key)\b|暗証番号|ワンタイム(?:コード|パスワード)|認証コード|確認コード|パスフレーズ|暗証コード/iu.test(
+    credentialCue(clean) ||
+    /(?:[.。] *){2}|--|\b(?:truncated|omitted|redacted|shortened)\b|省略|中略|切り捨て/iu.test(
       clean,
     ) ||
     !/^[\p{L}\p{M}\p{N} ,.?!'’、。「」！？・ー()（）-]+$/u.test(value) ||
@@ -24,9 +39,7 @@ export function plainTitle(value: unknown, id: string) {
     /[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}|[a-z\d]{24,}|\d{6}|\b[a-f\d]{12,}\b|\b(?=[a-z\d]*\d)[a-z\d]{16,}\b|\w\.\w/i.test(
       clean,
     ) ||
-    /\b(?:token|credentials?|password|secret|private|bearer|authorization|api[- ]?key|tool output|tool result|stdout|stderr|uuid)\b|パスワード|秘密鍵|認証情報|トークン/iu.test(
-      clean,
-    ) ||
+    /\b(?:tool output|tool result|stdout|stderr|uuid)\b/iu.test(clean) ||
     /^(?:git|npm|pnpm|bash|sh|zsh|echo|curl|cat|ls|node|python|sudo|rm|select .+ from|insert into|update .+ set|delete from)\s/i.test(
       clean,
     )
