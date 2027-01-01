@@ -148,3 +148,28 @@
     margin: 0;
   }
 }
+@media (max-width: 42rem) {
+  .timeline .jump {
+    justify-content: flex-start;
+    gap: 4px 8px;
+    margin-block: 8px;
+  }
+  .timeline .jump h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+  .timeline .jump form {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .timeline .jump input {
+    width: 5rem;
+  }
+  .timeline .jump button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .timeline .jump .review-trigger {
+    margin: 0;
+  }
+}
