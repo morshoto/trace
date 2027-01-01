@@ -23,6 +23,7 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { EvidenceContext } from "./evidence.js";
 import { ExportContext } from "./export-context.js";
 import { useLocale } from "./locale.js";
+import { sameKey } from "./review.js";
 import { SkillContext } from "./skills.js";
 import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
@@ -59,7 +60,11 @@ export function matches(key: Key, value: Replay) {
 
 export type ReviewAnchor = Pick<EvidenceSpan, "event" | "item">;
 type OpenReview = (key: Key, anchor?: ReviewAnchor) => void;
-export const ReadingPanel = createContext<ReactNode>(null);
+export const ReadingPanel = createContext<{
+  key: Key;
+  content: ReactNode;
+  detach: () => void;
+} | null>(null);
 export type ActiveDetail = {
   close: () => void;
   directory?: string;
@@ -103,7 +108,14 @@ function ScopedDetail({
   const visit = useContext(EvidenceContext);
   const studio = useContext(ExportContext);
   const skills = useContext(SkillContext);
-  const panel = useContext(ReadingPanel);
+  const reading = useContext(ReadingPanel);
+  const panel =
+    reading && sameKey(sessionKey, reading.key) ? reading.content : null;
+  const owner = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    owner.current = reading?.detach;
+  }, [reading]);
+  useLayoutEffect(() => () => owner.current?.(), []);
   const panelOpen = useRef(false);
   useLayoutEffect(() => {
     panelOpen.current = !!panel;
@@ -206,6 +218,7 @@ function ScopedDetail({
   }, [sessionKey, detail, close]);
   const exportAction = studio &&
     !visit &&
+    !panel &&
     typeof state !== "string" &&
     state.log && (
       <button
@@ -233,6 +246,7 @@ function ScopedDetail({
       {open && typeof state !== "string" && (
         <button
           hidden={!!visit}
+          disabled={!!panel}
           className="review-trigger"
           type="button"
           onClick={() => {
@@ -246,6 +260,7 @@ function ScopedDetail({
       {skills && typeof state !== "string" && state.log && (
         <button
           hidden={!!visit}
+          disabled={!!panel}
           type="button"
           className="review-trigger"
           onClick={(e) => {
@@ -514,6 +529,8 @@ function Timeline({
 }: TimelineProps) {
   const { m, number, value } = useLocale();
   const review = useContext(ReviewContext);
+  const citing = useContext(EvidenceContext);
+  const reading = useContext(ReadingPanel);
   const key = replay.log?.key;
   const [expandedDetails, showDetails] = useState(false);
   const panelId = useId();
@@ -1050,6 +1067,7 @@ function Timeline({
                         </button>
                         {!collapsed &&
                           review &&
+                          !citing &&
                           key &&
                           entry?.kind === "question" &&
                           entry.agent === null &&
@@ -1057,6 +1075,7 @@ function Timeline({
                             <button
                               type="button"
                               className={styles.action}
+                              disabled={!!reading}
                               aria-label={m.review + " · " + entry.text}
                               onClick={(e) => {
                                 e.currentTarget.focus({ preventScroll: true });

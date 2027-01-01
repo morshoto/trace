@@ -123,6 +123,14 @@ export function Shell({
   const onTarget = useCallback((found: boolean) => {
     if (!found) visit("missing");
   }, []);
+  const detach = useCallback(() => {
+    generation.current++;
+    origin.current = null;
+    restore.current = null;
+    visit(undefined);
+    present(undefined);
+    showReview(undefined);
+  }, []);
   function returnToReview() {
     generation.current++;
     visit(undefined);
@@ -339,20 +347,29 @@ export function Shell({
             >
               <ReadingPanel.Provider
                 value={
-                  reviewing && !review.studio ? (
-                    <div className="reading-panel" hidden={!!jump || !!agenda}>
-                      {views.review}
-                      {views.skills && (
-                        <>
-                          <SkillsHeading
-                            heading={skillsHeading}
-                            back={() => showReview(undefined)}
-                          />
-                          {views.skills}
-                        </>
-                      )}
-                    </div>
-                  ) : null
+                  reviewing && !review.studio
+                    ? {
+                        key: review.key,
+                        detach,
+                        content: (
+                          <div
+                            className="reading-panel"
+                            hidden={!!jump || !!agenda}
+                          >
+                            {views.review}
+                            {views.skills && (
+                              <>
+                                <SkillsHeading
+                                  heading={skillsHeading}
+                                  back={() => showReview(undefined)}
+                                />
+                                {views.skills}
+                              </>
+                            )}
+                          </div>
+                        ),
+                      }
+                    : null
                 }
               >
                 <div hidden={reviewing && (review.studio || !!agenda)}>

@@ -56,16 +56,24 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
     SessionStats | "loading" | "failed" | "stale"
   >("loading");
   const [choices, setChoices] = useState<{ key: string; label: string }[]>([]);
-  const [source, setSource] = useState({ stats, filters });
-  if (source.stats !== stats || source.filters !== filters) {
-    setSource({ stats, filters });
+  const [selected, select] = useState<SessionStats["recent"][number]>();
+  const close = useCallback(() => select(undefined), []);
+  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
+  const [source, setSource] = useState({ stats, detail, filters });
+  if (
+    source.stats !== stats ||
+    source.detail !== detail ||
+    source.filters !== filters
+  ) {
+    if (source.stats !== stats || source.detail !== detail) {
+      select(undefined);
+      restore.current = undefined;
+    }
+    setSource({ stats, detail, filters });
     setResult("loading");
     if (source.stats !== stats || source.filters.provider !== filters.provider)
       setChoices([]);
   }
-  const [selected, select] = useState<SessionStats["recent"][number]>();
-  const close = useCallback(() => select(undefined), []);
-  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     if (!selected && restore.current) {
@@ -195,7 +203,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           disabled={invalid || result === "loading"}
           onClick={() => {
             setResult("loading");
-            setSource({ stats, filters });
+            setSource({ stats, detail, filters });
           }}
         >
           {m.refresh}
