@@ -222,7 +222,8 @@ export const JapaneseRecent: Story = snapshot({
   ...indexed,
   recent: indexed.recent.map((r) => ({
     ...r,
-    id: "調査を再開する前に記録とセッションの日時を確認する".repeat(4),
+    label: "調査を再開する前に記録とセッションの日時を確認する".repeat(3),
+    labelSource: "recorded" as const,
   })),
 });
 export const RecentReplay: Story = {

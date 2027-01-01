@@ -63,6 +63,8 @@ const search: Record<string, SessionSearch> = {
         {
           provider: "codex",
           id: longId,
+          label: "各セッションの実行結果を確認して改善案を検討する".repeat(3),
+          labelSource: "recorded",
           revision: 1,
           count: 10000,
           startedAt: null,
