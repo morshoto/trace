@@ -687,23 +687,18 @@ function Toolbar({
           <details
             className={styles.advanced}
             open={expanded}
+            onToggle={(event) => setExpanded(event.currentTarget.open)}
             onKeyDown={(event) => {
               if (event.key !== "Escape" || event.nativeEvent.isComposing)
                 return;
               event.preventDefault();
               event.stopPropagation();
+              event.currentTarget.open = false;
               setExpanded(false);
               event.currentTarget.querySelector("summary")?.focus();
             }}
           >
-            <summary
-              onClick={(event) => {
-                event.preventDefault();
-                setExpanded(!expanded);
-              }}
-            >
-              {m.advancedFilters}
-            </summary>
+            <summary>{m.advancedFilters}</summary>
             <div>{advanced}</div>
           </details>
         ) : (
