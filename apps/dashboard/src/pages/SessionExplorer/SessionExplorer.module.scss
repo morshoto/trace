@@ -555,3 +555,24 @@ html:has(.explorer [aria-pressed="true"]:focus) {
     column-gap: 8px;
   }
 }
+@media (max-width: 42rem) {
+  .summary {
+    margin-block: 0 8px;
+    .panels h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+    .panels header {
+      gap: 4px;
+    }
+    .panels header button {
+      font-size: 13px;
+    }
+    .intervals {
+      min-width: min(100%, 8rem);
+    }
+    .metric b {
+      font-size: 20px;
+    }
+  }
+}
