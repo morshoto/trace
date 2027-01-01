@@ -46,10 +46,14 @@ test("native dialogs release inert state before restoring keyboard focus", async
 test("desktop Detail gives the first event priority over secondary controls", async (t) => {
   const page = await facetFixture(t);
   await page.setViewportSize({ width: 1440, height: 1070 });
+  const toolbarExport = page
+    .locator(".jump")
+    .getByRole("button", { name: "エクスポート", exact: true });
   await page.locator(".language select").selectOption("ja");
   await page.locator("main li button[aria-pressed]").first().click();
   await page.locator(".timeline .viewport li").first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  assert.equal(await toolbarExport.count(), 1);
   const geometry = await page.evaluate(() =>
     [
       "main h1",

@@ -19,10 +19,10 @@ import {
   useState,
 } from "react";
 import type { Result } from "../../../contracts/v2/client.mjs";
-import { ExportContext } from "./export-context.js";
-import { SkillContext } from "./skills.js";
 import { EvidenceContext } from "./evidence.js";
+import { ExportContext } from "./export-context.js";
 import { useLocale } from "./locale.js";
+import { SkillContext } from "./skills.js";
 import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
 
@@ -140,8 +140,9 @@ function ScopedDetail({
   }, [setDetail, close, log, onDirectory, visit, m.missingDirectory]);
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (visit && !visit.target) back.current?.focus({ preventScroll: true });
-  }, [visit, log]);
+    if (visit && !visit.target && (log || state === "failed"))
+      back.current?.focus({ preventScroll: true });
+  }, [visit, log, state]);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -176,6 +177,22 @@ function ScopedDetail({
       window.removeEventListener("keydown", onEscape);
     };
   }, [sessionKey, detail, close]);
+  const exportAction = studio &&
+    !visit &&
+    typeof state !== "string" &&
+    state.log && (
+      <button
+        type="button"
+        className="review-trigger"
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true });
+          const { provider, id, revision } = sessionKey;
+          studio({ provider, id, revision });
+        }}
+      >
+        {m.openStudio}
+      </button>
+    );
   const actions = (
     <div className="session-actions">
       <button ref={back} type="button" onClick={visit?.back ?? close}>
@@ -212,19 +229,6 @@ function ScopedDetail({
           {m.skills}
         </button>
       )}
-      {studio && !visit && typeof state !== "string" && state.log && (
-        <button
-          type="button"
-          className="review-trigger"
-          onClick={(e) => {
-            e.currentTarget.focus({ preventScroll: true });
-            const { provider, id, revision } = sessionKey;
-            studio({ provider, id, revision });
-          }}
-        >
-          {m.openStudio}
-        </button>
-      )}
     </div>
   );
   return (
@@ -254,6 +258,7 @@ function ScopedDetail({
         <p role="alert">{m.sessionUnavailable}</p>
       ) : state.session.events.length ? (
         <Timeline
+          exportAction={exportAction}
           replay={state}
           interval={interval}
           target={visit?.target ?? target}
@@ -384,6 +389,7 @@ function displayRows(replay: Replay) {
 }
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
+  exportAction?: React.ReactNode;
   interval?: { event: string };
 };
 function revealCitation(button: HTMLButtonElement) {
@@ -399,7 +405,13 @@ function revealCitation(button: HTMLButtonElement) {
   if (oversized)
     viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
 }
-function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
+function Timeline({
+  replay,
+  target,
+  onTarget,
+  interval,
+  exportAction,
+}: TimelineProps) {
   const { m, number, value } = useLocale();
   const [expandedDetails, showDetails] = useState(false);
   const panelId = useId();
@@ -716,6 +728,7 @@ function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
           </label>
           <button type="submit">{m.jump}</button>
         </form>
+        {exportAction}
       </div>
       <div
         className={"viewport " + styles.reading}

@@ -1,13 +1,13 @@
-import { flushSync } from "react-dom";
+import type { commandCounts, ReplayV3 } from "@trace-internal/sdk";
 import {
+  type MouseEvent,
   useId,
-  useMemo,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
-  type MouseEvent,
 } from "react";
-import type { ReplayV3, commandCounts } from "@trace-internal/sdk";
+import { flushSync } from "react-dom";
 import { useLocale } from "./locale.js";
 import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 
