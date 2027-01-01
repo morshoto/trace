@@ -468,9 +468,15 @@ function Frame({
                   {m[owner]}
                 </button>
               )}
-              {showingDetail && detail?.directory && (
-                <bdi>{detail.directory}</bdi>
-              )}
+              {showingDetail &&
+                detail?.directory &&
+                (detail.openDirectory ? (
+                  <button type="button" onClick={detail.openDirectory}>
+                    <bdi>{detail.directory}</bdi>
+                  </button>
+                ) : (
+                  <bdi>{detail.directory}</bdi>
+                ))}
               <span aria-current="page">
                 {showingDetail && detail?.shortId ? detail.shortId : title}
               </span>

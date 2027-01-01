@@ -19,10 +19,10 @@ import {
   useState,
 } from "react";
 import type { Result } from "../../../contracts/v2/client.mjs";
-import { ExportContext } from "./export-context.js";
-import { SkillContext } from "./skills.js";
 import { EvidenceContext } from "./evidence.js";
+import { ExportContext } from "./export-context.js";
 import { useLocale } from "./locale.js";
+import { SkillContext } from "./skills.js";
 import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
 
@@ -61,6 +61,7 @@ export type ActiveDetail = {
   close: () => void;
   directory?: string;
   shortId?: string;
+  openDirectory?: () => void;
 };
 export const DetailContext = createContext<
   ((active: ActiveDetail | undefined) => void) | undefined
@@ -128,15 +129,27 @@ function ScopedDetail({
     const id = log?.key.id;
     setDetail?.({
       close,
-      directory: log?.directory?.label,
+      directory: log && (log.directory?.label ?? m.missingDirectory),
+      openDirectory:
+        log && onDirectory && !visit
+          ? () => onDirectory(log.directory?.key ?? "unknown")
+          : undefined,
       shortId: id && id.length > 16 ? id.slice(0, 8) + "…" + id.slice(-4) : id,
     });
     return () => setDetail?.(undefined);
-  }, [setDetail, close, log]);
+  }, [setDetail, close, log, onDirectory, visit, m.missingDirectory]);
   const back = useRef<HTMLButtonElement>(null);
+  // Loading controls move into the summary once a log is available.
+  const restoreBack = useRef(false);
   useLayoutEffect(() => {
-    if (visit && !visit.target) back.current?.focus();
-  }, [visit]);
+    if (log && restoreBack.current && document.activeElement === document.body)
+      back.current?.focus({ preventScroll: true });
+    restoreBack.current = false;
+  }, [log]);
+  useLayoutEffect(() => {
+    if (visit && !visit.target && (log || state === "failed"))
+      back.current?.focus({ preventScroll: true });
+  }, [visit, log, state]);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -147,12 +160,13 @@ function ScopedDetail({
     const key = { provider, id, revision };
     detail(key)
       .then((response) => {
-        if (active)
-          setState(
-            response.ok && matches(key, response.value)
-              ? response.value
-              : "failed",
-          );
+        if (!active) return;
+        restoreBack.current = document.activeElement === back.current;
+        setState(
+          response.ok && matches(key, response.value)
+            ? response.value
+            : "failed",
+        );
       })
       .catch(() => {
         if (active) setState("failed");
@@ -171,8 +185,24 @@ function ScopedDetail({
       window.removeEventListener("keydown", onEscape);
     };
   }, [sessionKey, detail, close]);
-  return (
-    <section className="timeline" aria-label={m.detail}>
+  const exportAction = studio &&
+    !visit &&
+    typeof state !== "string" &&
+    state.log && (
+      <button
+        type="button"
+        className="review-trigger"
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true });
+          const { provider, id, revision } = sessionKey;
+          studio({ provider, id, revision });
+        }}
+      >
+        {m.openStudio}
+      </button>
+    );
+  const actions = (
+    <div className="session-actions">
       <button ref={back} type="button" onClick={visit?.back ?? close}>
         {visit
           ? visit.fromSkills
@@ -207,21 +237,14 @@ function ScopedDetail({
           {m.skills}
         </button>
       )}
-      {studio && !visit && typeof state !== "string" && state.log && (
-        <button
-          type="button"
-          className="review-trigger"
-          onClick={(e) => {
-            e.currentTarget.focus({ preventScroll: true });
-            const { provider, id, revision } = sessionKey;
-            studio({ provider, id, revision });
-          }}
-        >
-          {m.openStudio}
-        </button>
-      )}
+    </div>
+  );
+  return (
+    <section className="timeline" aria-label={m.detail}>
       {typeof state !== "string" && state.log ? (
         <SessionSummary
+          actions={actions}
+          compact={!!setDetail && !visit}
           log={state.log}
           targets={targets}
           jump={(event) => point({ event })}
@@ -230,6 +253,7 @@ function ScopedDetail({
         />
       ) : (
         <>
+          {actions}
           <h2>{sessionKey.id}</h2>
           <p>
             {sessionKey.provider} · {m.revision} {sessionKey.revision}
@@ -242,13 +266,17 @@ function ScopedDetail({
         <p role="alert">{m.sessionUnavailable}</p>
       ) : state.session.events.length ? (
         <Timeline
+          exportAction={exportAction}
           replay={state}
           interval={interval}
           target={visit?.target ?? target}
           onTarget={visit?.onTarget ?? onTarget}
         />
       ) : (
-        <output>{m.noEvents}</output>
+        <div className="timeline">
+          {exportAction && <div className="jump">{exportAction}</div>}
+          <output>{m.noEvents}</output>
+        </div>
       )}
     </section>
   );
@@ -372,6 +400,7 @@ function displayRows(replay: Replay) {
 }
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
+  exportAction?: React.ReactNode;
   interval?: { event: string };
 };
 function revealCitation(button: HTMLButtonElement) {
@@ -387,7 +416,13 @@ function revealCitation(button: HTMLButtonElement) {
   if (oversized)
     viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
 }
-function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
+function Timeline({
+  replay,
+  target,
+  onTarget,
+  interval,
+  exportAction,
+}: TimelineProps) {
   const { m, number, value } = useLocale();
   const [expandedDetails, showDetails] = useState(false);
   const panelId = useId();
@@ -704,6 +739,7 @@ function Timeline({ replay, target, onTarget, interval }: TimelineProps) {
           </label>
           <button type="submit">{m.jump}</button>
         </form>
+        {exportAction}
       </div>
       <div
         className={"viewport " + styles.reading}

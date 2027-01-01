@@ -921,8 +921,8 @@ test("mixed and conflicting intervals retain counts without picking the first ma
 });
 
 test.each([
-  0, 5, 6, 15,
-])("shows five ranked rows and preserves history for %i commands", async (size) => {
+  0, 3, 4, 5, 6, 15,
+])("shows three ranked rows and preserves history for %i commands", async (size) => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   const names = "git awk cat cd cp curl deno echo find grep head jq ls node sed"
@@ -932,9 +932,9 @@ test.each([
   await user.click(await screen.findByText("調査"));
   await screen.findByRole("heading", { name: "Common commands" });
   const ranks = () => screen.queryAllByRole("meter", { hidden: true });
-  expect(ranks()).toHaveLength(Math.min(5, size));
+  expect(ranks()).toHaveLength(Math.min(3, size));
   const toggle = screen.queryByRole("button", { name: "Show all" });
-  if (size <= 5) {
+  if (size <= 3) {
     expect(toggle).toBeNull();
     if (!size)
       expect(screen.getByText("No completed executions.")).toBeTruthy();
@@ -960,13 +960,13 @@ test.each([
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(last);
   await user.click(less);
-  expect(ranks()).toHaveLength(5);
+  expect(ranks()).toHaveLength(3);
   expect(document.activeElement).toBe(toggle);
   await user.click(less);
   await user.click(screen.getByRole("button", { name: "Back to sessions" }));
   await user.click(await screen.findByRole("button", { name: /調査/ }));
   await screen.findByRole("button", { name: "Show all" });
-  expect(ranks()).toHaveLength(5);
+  expect(ranks()).toHaveLength(3);
 });
 
 test("Quick look prioritizes the prompt and labels missing choice evidence", async () => {
