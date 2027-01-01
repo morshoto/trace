@@ -24,10 +24,13 @@ function credentialCue(value: string) {
 export function plainTitle(value: unknown, id: string) {
   if (typeof value !== "string" || value.length > 96) return;
   const clean = value.trim().normalize("NFC");
+  // Preserve Japanese punctuation. Continue to reject compatibility forms
+  // of letters, digits and other characters that can obscure source syntax.
+  const check = clean.replace(/[！？（）]/gu, "");
   if (
     !clean ||
     clean === id ||
-    clean.normalize("NFKC") !== clean ||
+    check.normalize("NFKC") !== check ||
     sensitive(clean) ||
     /^(?:true|false|null)$/i.test(clean) ||
     credentialCue(clean) ||
@@ -39,7 +42,9 @@ export function plainTitle(value: unknown, id: string) {
     /[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}|[a-z\d]{24,}|\d{6}|\b[a-f\d]{12,}\b|\b(?=[a-z\d]*\d)[a-z\d]{16,}\b|\w\.\w/i.test(
       clean,
     ) ||
-    /\b(?:tool output|tool result|stdout|stderr|uuid)\b/iu.test(clean) ||
+    /\b(?:(?:tool|command|shell|execution|function) (?:output|result|call|invocation|response)|exit (?:code|status)|(?:process|command|program) exited|wall time|stdout|stderr|uuid)\b|終了コード|ツール(?:出力|結果|呼び出し|実行)|コマンド(?:出力|結果|実行結果)/iu.test(
+      clean.replace(/[ -]+/g, " "),
+    ) ||
     /^(?:git|npm|pnpm|bash|sh|zsh|echo|curl|cat|ls|node|python|sudo|rm|select .+ from|insert into|update .+ set|delete from)\s/i.test(
       clean,
     )

@@ -93,12 +93,43 @@ export function claudeOpening(rows: ReturnType<typeof record>[], id: string) {
       first.version === "synthetic-1" &&
       row.version === first.version);
   if (attribution(row, known, false) !== "developer") return;
+  // User-role envelopes may carry an automated tool result, context or
+  // generated continuation. Unknown wrappers are ineligible for a preview.
+  if (
+    !Object.keys(row).every((key) =>
+      [
+        "sessionId",
+        "version",
+        "uuid",
+        "parentUuid",
+        "type",
+        "message",
+        "timestamp",
+        "cwd",
+        "userType",
+        "entrypoint",
+        "gitBranch",
+        "slug",
+        "permissionMode",
+        "promptId",
+        "isMeta",
+        "isSidechain",
+        "isCompactSummary",
+        "isVisibleInTranscriptOnly",
+      ].includes(key),
+    ) ||
+    !Object.keys(row.message).every(
+      (key) => key === "role" || key === "content",
+    )
+  )
+    return;
   const content = row.message.content;
   if (typeof content === "string") return content;
   if (
     Array.isArray(content) &&
     content.length === 1 &&
-    content[0]?.type === "text"
+    content[0]?.type === "text" &&
+    Object.keys(content[0]).every((key) => key === "type" || key === "text")
   )
     return content[0].text;
 }
