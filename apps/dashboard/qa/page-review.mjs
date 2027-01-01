@@ -36,6 +36,12 @@ export async function pageProof(page) {
     const style = getComputedStyle(heading);
     return {
       language: document.documentElement.lang,
+      filterTop: main.querySelector("aside blockquote")
+        ? main.querySelector("input[type=search]").getBoundingClientRect().top
+        : null,
+      previewCount: main.querySelector("aside blockquote")
+        ? (main.querySelector("output")?.innerText ?? null)
+        : null,
       detail: main.querySelector(".timeline .viewport")
         ? [
             ".timeline .jump",
@@ -287,6 +293,7 @@ async function review() {
             await page.evaluate(() => window.scrollTo(0, 0));
           }
           if (
+            name === "pages-sessionexplorer--session-summary-story" ||
             name.startsWith("pages-growth--") ||
             name.startsWith("pages-exportstudio--") ||
             name.includes("--export-entry-")
