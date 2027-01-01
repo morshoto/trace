@@ -379,7 +379,7 @@ test("a new workspace cannot reuse a cursor or preview from its predecessor", as
   expect(screen.queryByText(/demo-0 <img>/)).toBeNull();
 });
 
-import { SessionDetail } from "../../timeline.js";
+import { type Detail, SessionDetail } from "../../timeline.js";
 
 test("replacing the active client drops a dialog even with the same revision key", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -438,6 +438,87 @@ test("review entry only opens the active revision after detail resolves", async 
 });
 
 import { exchange, harbor } from "../../../qa/exchange-example.js";
+
+test("leading gaps share one disclosure before the first available turn", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = exchange("missing");
+  const detail: typeof client.detail = async (key) => {
+    const r = await client.detail(key);
+    if (r.ok && r.value.log) {
+      const entries = r.value.log.events;
+      entries[1] = {
+        ...entries[1],
+        kind: "gap",
+        role: "unknown",
+        confidence: "uncertain",
+        text: "partial",
+      };
+      r.value.session.events[1] = {
+        ...r.value.session.events[1],
+        kind: "gap",
+        reason: "partial",
+      };
+    }
+    return r;
+  };
+  render(<SessionDetail sessionKey={harbor} close={vi.fn()} detail={detail} />);
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(screen.getAllByText("Start unavailable")).toHaveLength(1);
+  const summary = within(list).getByRole("button", {
+    name: /Show activity.*Gap.*2.*Partial/,
+    expanded: false,
+  });
+  expect(list.querySelector('[data-event="line3"]')).toBeNull();
+  expect(
+    list.querySelector('[aria-pressed="true"]')?.getAttribute("data-event"),
+  ).toBe("line5");
+  expect(list.textContent).toContain("When?");
+  expect(list.textContent).toContain("Ready");
+  expect(list.textContent).not.toContain("Checking");
+  summary.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line2");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line3");
+  expect(document.activeElement?.textContent).toContain("Partial");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.textContent).toContain("When?");
+});
+
+test("tool JSON is nested behind activity, while conversational JSON stays visible and inert", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const raw = JSON.stringify({ checks: [{ output: "<img>".repeat(300) }] });
+  const code = '{"intent":"show <img> as code"}';
+  const detail: Detail = async (key) => {
+    const result = await replayExample.detail(key);
+    if (result.ok && result.value.log) {
+      const { session, log } = result.value;
+      const resultEvent = session.events[2];
+      if (resultEvent.kind === "tool") resultEvent.output = raw;
+      log.events[0].text = code;
+      log.events[4].text = code;
+    }
+    return result;
+  };
+  render(<SessionExplorer search={replayExample.search} detail={detail} />);
+  await user.click(await screen.findByRole("button", { name: /shared/ }));
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(within(list).getAllByText(code)).toHaveLength(2);
+  expect(list.querySelector('[data-event="result"]')).toBeNull();
+  await user.click(
+    within(list).getByRole("button", {
+      name: /Show activity.*Tool call.*Tool result.*Gap/,
+    }),
+  );
+  expect(list.textContent).not.toContain("checks");
+  const output = within(list).getByRole("button", { name: /3 · Tool result/ });
+  await user.click(output);
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
+  expect(screen.getByRole("article").textContent).toContain(raw);
+  expect(document.querySelector(".timeline img")).toBeNull();
+});
 
 test("distinguish goals and choices, preserving delayed replies and repeated options", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
