@@ -400,3 +400,8 @@ div.reading:global(.viewport) {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+/* Explorer owns exact focus and scroll restoration when Detail closes. */
+html:has(.explorer [aria-pressed="true"]:focus) {
+  overflow-anchor: none;
+}
