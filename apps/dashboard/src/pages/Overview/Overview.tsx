@@ -116,7 +116,10 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
             filters.directory &&
             previous.some((d) => d.key === filters.directory)
               ? previous
-              : scope.directories.map(({ key, label }) => ({ key, label })),
+              : scope.directories.map((d) => ({
+                  key: d.key,
+                  label: directoryLabel(d, ""),
+                })),
           );
         setResult(r.ok ? r.value : r.error === "stale" ? "stale" : "failed");
       })
@@ -315,6 +318,12 @@ function RecentTitle({ row }: { row: SessionStats["recent"][number] }) {
   );
 }
 type Workspace = NonNullable<SessionStats["workspace"]>;
+function directoryLabel(d: Workspace["directories"][number], fallback: string) {
+  if (d.sessions.some((session) => session.id === d.label.trim()))
+    return fallback;
+  return safeDirectory(d, fallback);
+}
+
 function DirectoryActivity({
   data,
   coverage,
@@ -328,7 +337,7 @@ function DirectoryActivity({
   const [hint, setHint] = useState("");
   const dirs = data.directories.map((d, i) => ({
     ...d,
-    name: safeDirectory(d, m.unknown),
+    name: directoryLabel(d, m.unknown),
     color:
       "light-dark(hsl(" +
       ((161 + i * 137.508) % 360) +
