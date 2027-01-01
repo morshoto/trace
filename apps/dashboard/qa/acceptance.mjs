@@ -134,7 +134,14 @@ for (const provider of ["codex", "claude"])
         await page.getByLabel("Keyword").fill("review");
         await page.getByLabel("From (UTC)").fill("2026-01-02");
         await page.getByLabel("Through (UTC)").fill("2026-01-02");
-        await page.getByRole("button", { name: /shared/ }).click();
+        const result = page.locator("main li button[aria-pressed]");
+        await result.first().waitFor();
+        assert.equal(await result.count(), 1);
+        assert.doesNotMatch(
+          await result.locator("strong").innerText(),
+          /shared/,
+        );
+        await result.click();
         const article = page.getByRole("article", { name: "Selected event" });
         const buttons = page.locator("button[data-event]");
         await buttons.first().waitFor();

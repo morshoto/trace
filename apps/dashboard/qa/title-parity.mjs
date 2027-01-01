@@ -27,6 +27,7 @@ for (const [shape, source] of [
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
+      rows[0].payload.title = "Study the palette";
       if (source === "response_item") {
         const authored = readFileSync(
           new URL(
