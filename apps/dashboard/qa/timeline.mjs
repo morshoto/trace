@@ -155,6 +155,13 @@ for (const [width, theme] of [
           () => document.activeElement.dataset.event === "e8999",
         );
         assert.match(await detail.innerText(), /Success/);
+        assert.doesNotMatch(
+          await page
+            .locator("[data-event]")
+            .allInnerTexts()
+            .then((rows) => rows.join(" ")),
+          /T\d\d:\d\d:\d\d\.\d{3}Z/,
+        );
         assert.match(await detail.innerText(), /1970-01-01T00:00:08.999Z/);
         await page.getByRole("button", { name: "Go to parent" }).click();
         await page.waitForFunction(

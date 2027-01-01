@@ -631,6 +631,15 @@ function Timeline({
     ["nextSibling", nextSibling.get(index)],
     [pair !== undefined && pair < index ? "goCall" : "goResult", pair],
   ] as const;
+  const clock = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }),
+    [],
+  );
   function stamp(time: number | null) {
     return time === null ? m.unknownDate : new Date(time).toISOString();
   }
@@ -954,10 +963,6 @@ function Timeline({
                         : entry?.kind === "reply"
                           ? answer?.question
                           : null;
-                    const replyIndex =
-                      entry?.kind === "question" && answer?.reply
-                        ? lookup.get(answer.reply.event)
-                        : undefined;
                     const active = i === index && part === item;
                     return (
                       <div key={k}>
@@ -1048,7 +1053,9 @@ function Timeline({
                                 {i + 1} · {describeEntry(entry, row.label)}
                               </strong>
                               <span className={styles.stamp}>
-                                {stamp(row.time)}
+                                {row.time === null
+                                  ? m.unknownDate
+                                  : clock.format(row.time)}
                               </span>
                             </>
                           )}
@@ -1099,9 +1106,6 @@ function Timeline({
                                 {answer
                                   ? statuses[answer.status]
                                   : m.logPending}
-                                {replyIndex !== undefined && (
-                                  <time> · {stamp(rows[replyIndex].time)}</time>
-                                )}
                               </small>
                             </>
                           )}
