@@ -62,6 +62,7 @@ export type ReviewAnchor = Pick<EvidenceSpan, "event" | "item">;
 type OpenReview = (key: Key, anchor?: ReviewAnchor) => void;
 export const ReadingPanel = createContext<{
   key: Key;
+  anchor?: ReviewAnchor;
   content: ReactNode;
   detach: () => void;
 } | null>(null);
@@ -659,8 +660,25 @@ function Timeline({
         ?.focus();
     }
   }
+  // A citation can virtualize the originating button out of the DOM.
+  // Return by the original event and item, never by question text.
+  const returnAnchor = useRef<ReviewAnchor | undefined>(undefined);
+  const restoringTurn = useRef(false);
   const move = useRef(jump);
   move.current = jump;
+  useLayoutEffect(() => {
+    if (reading) {
+      returnAnchor.current = reading.anchor;
+      return;
+    }
+    const source = returnAnchor.current;
+    returnAnchor.current = undefined;
+    if (!source) return;
+    const row = lookup.get(source.event);
+    if (row === undefined) return;
+    restoringTurn.current = true;
+    move.current(row, source.item, true);
+  }, [reading, lookup]);
   useLayoutEffect(() => {
     if (!interval) return;
     const i = lookup.get(interval.event);
@@ -716,15 +734,26 @@ function Timeline({
           y + button.offsetHeight > box.scrollTop + box.clientHeight
         )
           box.scrollTop = Math.max(0, y - 12);
-        button.focus({ preventScroll: true });
+        const trigger = restoringTurn.current
+          ? button.parentElement?.querySelector<HTMLButtonElement>(
+              "[data-review-turn]",
+            )
+          : undefined;
+        restoringTurn.current = false;
+        (trigger ?? button).focus({ preventScroll: true });
         const citation =
           (interval && button.dataset.event === interval.event) ||
           (target &&
             button.dataset.event === target.event &&
             button.dataset.item === String(target.item));
         const reveal = citation ? revealCitation : revealEvent;
-        reveal(button);
-        alignment.current = { button, reveal, scrollTop: box.scrollTop };
+        const focused = trigger ?? button;
+        reveal(focused);
+        alignment.current = {
+          button: focused,
+          reveal,
+          scrollTop: box.scrollTop,
+        };
         setTop(box.scrollTop);
       }
     }
@@ -1088,6 +1117,7 @@ function Timeline({
                             <button
                               type="button"
                               className={styles.action}
+                              data-review-turn=""
                               disabled={!!reading}
                               aria-label={m.review + " · " + entry.text}
                               onClick={(e) => {

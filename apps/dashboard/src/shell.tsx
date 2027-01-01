@@ -350,6 +350,7 @@ export function Shell({
                   reviewing && !review.studio
                     ? {
                         key: review.key,
+                        anchor: review.anchor,
                         detach,
                         content: (
                           <div
