@@ -1,3 +1,4 @@
+import { safeDirectory, sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
@@ -56,7 +57,14 @@ export function SessionExplorer({
       return result;
     };
   }, [readDetail]);
-  const { m, date: formatDate, eventLabel, pageCount, number } = useLocale();
+  const {
+    m,
+    locale,
+    date: formatDate,
+    eventLabel,
+    pageCount,
+    number,
+  } = useLocale();
   function date(time: number | null) {
     return time === null
       ? m.unknownDate
@@ -101,16 +109,11 @@ export function SessionExplorer({
   const focusPreview = useRef(false);
   function directory(row: Row) {
     return row.directory
-      ? row.directory.key === "unknown"
-        ? m.unknown
-        : row.directory.label
+      ? safeDirectory(row.directory, m.unknown, row.id)
       : m.missingDirectory;
   }
   function title(row: Row) {
-    return row.label &&
-      (row.labelSource === "recorded" || row.labelSource === "derived")
-      ? row.label
-      : row.id;
+    return sessionTitle(row, locale, m.untitledSession);
   }
   function highlight(row: Row) {
     if (facets && !preview.current?.contains(document.activeElement))
@@ -201,7 +204,12 @@ export function SessionExplorer({
     })
       .then((response) => {
         if (active && response.ok) {
-          setDirectories(response.value.directories ?? []);
+          const ids = new Set(response.value.items.map((row) => row.id));
+          setDirectories(
+            (response.value.directories ?? []).map((entry) =>
+              ids.has(entry.label.trim()) ? { ...entry, label: "" } : entry,
+            ),
+          );
           const key = pendingKey.current;
           if (key) {
             pendingKey.current = undefined;
@@ -253,6 +261,7 @@ export function SessionExplorer({
               }
             : undefined
         }
+        sessionTitle={title(selected)}
         sessionKey={selected}
         detail={detail}
         close={close}
@@ -353,9 +362,11 @@ export function SessionExplorer({
                         onClick={() => inspect(row, i)}
                       >
                         <strong>{title(row)}</strong>
-                        {facets && row.labelSource === "derived" && (
-                          <span className={styles.derived}>{m.derived}</span>
-                        )}
+                        {facets &&
+                          row.labelSource === "derived" &&
+                          title(row) === row.label?.trim() && (
+                            <span className={styles.derived}>{m.derived}</span>
+                          )}
                         {facets && <span>{directory(row)}</span>}
                         <span>{names[row.provider]}</span>
                         <span>{date(row.startedAt)}</span>
@@ -392,9 +403,10 @@ export function SessionExplorer({
                     {selected ? (
                       <>
                         <h2>{title(selected)}</h2>
-                        {selected.labelSource === "derived" && (
-                          <p>{m.derived}</p>
-                        )}
+                        {selected.labelSource === "derived" &&
+                          title(selected) === selected.label?.trim() && (
+                            <p>{m.derived}</p>
+                          )}
                         {detail && (
                           <button
                             ref={openPreview}
@@ -430,9 +442,6 @@ export function SessionExplorer({
                             row={selected}
                             detail={detail}
                           />
-                        )}
-                        {title(selected) !== selected.id && (
-                          <code>{selected.id}</code>
                         )}
                         <p>
                           {names[selected.provider]} · {m.revision}{" "}
@@ -493,7 +502,7 @@ export function SessionExplorer({
           )}
           {!facets && selected && (
             <output>
-              {m.selected} {names[selected.provider]} · {selected.id} ·{" "}
+              {m.selected} {names[selected.provider]} · {title(selected)} ·{" "}
               {m.revision} {selected.revision} · {m.latest}{" "}
               {date(selected.lastActivity)}
             </output>
@@ -712,7 +721,7 @@ function Toolbar({
                 )}
               {directories?.map((d) => (
                 <option key={d.key} value={d.key}>
-                  {d.key === "unknown" ? m.unknown : d.label}
+                  {safeDirectory(d, m.unknown)}
                 </option>
               ))}
             </select>
@@ -782,8 +791,10 @@ function Toolbar({
               {m.remove} ·{" "}
               {filters.directory === "unknown"
                 ? m.unknown
-                : (directories.find((d) => d.key === filters.directory)
-                    ?.label ?? m.missingDirectory)}{" "}
+                : safeDirectory(
+                    directories.find((d) => d.key === filters.directory),
+                    m.missingDirectory,
+                  )}{" "}
               ×
             </button>
           )}

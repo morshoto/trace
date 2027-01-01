@@ -203,6 +203,10 @@ main h1 {
   color: var(--muted);
   margin-inline-end: 8px;
 }
+/* Keep the same line box when viewing evidence disables navigation. */
+.crumbs > bdi {
+  padding-block: 4px;
+}
 .crumbs button {
   padding: 4px 0;
   border: none;

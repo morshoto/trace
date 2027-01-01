@@ -14,7 +14,7 @@ async function prepare(t) {
   });
   const { page } = view;
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Plan the harbor visit/ })
     .first()
     .click();
   await button(page, "Export").click();
@@ -94,7 +94,7 @@ test("reload cannot recover the shared content and session switching closes the 
   await done;
   await button(page, "Back to sessions").click();
   await page
-    .getByRole("button", { name: /lagoon/ })
+    .getByRole("button", { name: /^Plan the lagoon visit/ })
     .first()
     .click();
   assert.equal(page.context().browser().contexts().length, 1);

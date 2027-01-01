@@ -38,7 +38,12 @@ test(
         import.meta.url,
       ),
       "utf8",
-    ).replaceAll("harbor", "native-test");
+    )
+      .replaceAll("harbor", "native-test")
+      .replace(
+        '"id":"native-test"',
+        '"id":"native-test","title":"Review the local boundary"',
+      );
     writeFileSync(source, input);
     const browser = await chromium.launch();
     t.after(() => browser.close());
@@ -79,10 +84,30 @@ test(
       });
       await page.goto(url);
       await page
-        .getByRole("button", { name: native ? /native-test/ : /codex-normal/ })
+        .getByRole("button", {
+          name: native
+            ? /^Review the local boundary.*Codex/
+            : /^Untitled session.*Codex/,
+        })
         .first()
         .waitFor({ timeout: 12000 });
       assert.ok(hot);
+      const keys = await page.evaluate(async () => {
+        const listing = await window.traceLocal.search({ limit: 25 });
+        return listing.value.items
+          .map(({ provider, id }) => [provider, id])
+          .sort();
+      });
+      assert.deepEqual(
+        keys,
+        native
+          ? [["codex", "native-test"]]
+          : [
+              ["claude", "claude-normal"],
+              ["codex", "codex-normal"],
+              ["codex", "harbor"],
+            ],
+      );
       if (native) {
         assert.match(
           await page.locator(".context").innerText(),
@@ -90,12 +115,14 @@ test(
         );
         assert.equal(
           await page
-            .getByRole("button", { name: /codex-normal|claude-normal|harbor/ })
+            .getByRole("button", {
+              name: /^Untitled session|codex-normal|claude-normal|harbor/,
+            })
             .count(),
           0,
         );
         await page
-          .getByRole("button", { name: /native-test/ })
+          .getByRole("button", { name: /^Review the local boundary.*Codex/ })
           .first()
           .click();
         await page

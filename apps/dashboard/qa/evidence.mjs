@@ -9,11 +9,11 @@ async function start(page) {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.getByLabel("Keyword").fill("dates");
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Plan the harbor visit/ })
     .first()
     .click();
   await button(page, "Decision Review").click();
-  await page.getByRole("article").waitFor();
+  await page.locator(".reading-panel").getByRole("article").waitFor();
 }
 test("duplicate proposals, options and delayed replies cross virtual pages by coordinate", async (t) => {
   const { page } = await decisionFixture(t, (root) => {
@@ -133,9 +133,39 @@ test("duplicate proposals, options and delayed replies cross virtual pages by co
       (e) => document.activeElement === e,
     ),
   );
+  const jump = page.locator('input[name="number"]');
+  await jump.fill("1");
+  await jump.press("Enter");
+  const launch = page
+    .locator(".viewport")
+    .getByRole("button", { name: /Decision Review ·/ })
+    .nth(1);
+  await launch.focus();
+  await page.keyboard.press("Enter");
+  const reply = page
+    .locator(".reading-panel")
+    .getByRole("button", { name: "Original response 1", exact: true });
+  await reply.press("Enter");
+  await page
+    .locator('button[data-event="line649"][data-item="2"]:focus')
+    .waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await reply.evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Escape");
+  await page.locator(".reading-panel").waitFor({ state: "detached" });
+  assert.ok(await launch.evaluate((el) => el === document.activeElement));
+  assert.equal(
+    await page
+      .locator('[aria-pressed=true][data-event="line5"][data-item="1"]')
+      .count(),
+    1,
+  );
   await button(page, "Back to sessions").click();
   assert.equal(await page.getByLabel("Keyword").inputValue(), "dates");
-  await page.getByRole("button", { name: /other/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Plan the other visit/ })
+    .first()
+    .click();
   await button(page, "Decision Review").waitFor();
   assert.equal(await page.locator("[data-citation=true]").count(), 0);
   assert.equal(await button(page, "Back to decision").count(), 0);

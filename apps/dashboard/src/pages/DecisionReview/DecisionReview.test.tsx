@@ -269,15 +269,22 @@ test("return to the selected decision and triggering chip from a scoped reply", 
     const client: LocalClient = { ...exchange(), review: props.load };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
-    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    await user.click(
+      await within(
+        await screen.findByRole("region", { name: "Decision Review" }),
+      ).findByRole("button", { name: /Notes\?/ }),
+    );
     const chip = screen.getByRole("button", { name: "Original response 1" });
     await user.click(chip);
     await screen.findByRole("button", { name: "Back to decision" });
     expect(document.activeElement?.getAttribute("data-event")).toBe("line9");
+    expect(
+      screen.queryByRole("button", { name: /Decision Review ·/ }),
+    ).toBeNull();
     expect(document.activeElement?.getAttribute("data-item")).toBe("0");
     await user.keyboard("{Escape}");
     expect(document.activeElement).toBe(chip);
@@ -301,7 +308,7 @@ test("stale evidence explains the failure and restores the originating control",
     };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
@@ -342,7 +349,7 @@ test("selecting another decision cancels an outstanding citation", async () => {
     };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
@@ -350,7 +357,11 @@ test("selecting another decision cancels an outstanding citation", async () => {
     await user.click(
       await screen.findByRole("button", { name: "Original proposal" }),
     );
-    await user.click(await screen.findByRole("button", { name: /Notes\?/ }));
+    await user.click(
+      await within(
+        await screen.findByRole("region", { name: "Decision Review" }),
+      ).findByRole("button", { name: /Notes\?/ }),
+    );
     await act(async () => resume());
     expect(
       screen.queryByRole("button", { name: "Back to decision" }),
@@ -509,7 +520,7 @@ test("the private 1on1 handoff restores the same selection and trigger on Escape
     };
     const user = userEvent.setup();
     render(<Shell local={client} explorer={() => client} />);
-    await user.click(await screen.findByText("harbor"));
+    await user.click(await screen.findByText("Plan a harbor visit"));
     await user.click(
       await screen.findByRole("button", { name: "Decision Review" }),
     );
@@ -539,4 +550,89 @@ test("only the visible owner can handle Escape during agenda editing", async () 
   view.rerender(<DecisionReview {...editable} back={back} />);
   await user.keyboard("{Escape}");
   expect(back).toHaveBeenCalledOnce();
+});
+
+test("open a specific recorded decision inside Detail and restore the turn", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const client: LocalClient = { ...exchange(), review: props.load };
+    const user = userEvent.setup();
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("Plan a harbor visit"));
+    const log = await screen.findByRole("list", { name: "Event timeline" });
+    const trigger = await within(log).findByRole("button", {
+      name: "Decision Review · Notes?",
+    });
+    await user.click(trigger);
+    const panel = await screen.findByRole("article", { name: "Notes?" });
+    expect(log.closest("section.session-reading")?.contains(panel)).toBe(true);
+    expect(log.closest("[hidden]")).toBeNull();
+    expect((trigger as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Skill Map" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "Session Detail",
+    );
+    expect(within(panel).queryByText("harbor")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole("article", { name: "Notes?" })).toBeNull();
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
+});
+
+test("closing Detail discards its embedded review before another revision opens", async () => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const original = exchange();
+    const load = vi.fn(props.load);
+    const local: LocalClient = {
+      ...original,
+      review: load,
+      search: async (query) => {
+        const response = await original.search(query);
+        if (!response.ok) return response;
+        const row = response.value.items[0];
+        return {
+          ok: true,
+          value: {
+            ...response.value,
+            items: [
+              row,
+              { ...row, revision: row.revision + 1, label: "Next revision" },
+            ],
+          },
+        };
+      },
+    };
+    const user = userEvent.setup();
+    render(<Shell local={local} explorer={() => local} />);
+    await user.click(await screen.findByText("Plan a harbor visit"));
+    await user.click(
+      await screen.findByRole("button", { name: "Decision Review" }),
+    );
+    await screen.findByRole("article", { name: "When?" });
+    await user.click(screen.getByRole("button", { name: "Back to sessions" }));
+    await user.click(await screen.findByText("Next revision"));
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByRole("region", { name: "Decision Review" }),
+    ).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: /Next revision/ })).toBe(
+      document.activeElement,
+    );
+  } finally {
+    location.hash = previous;
+    scroll.mockRestore();
+  }
 });

@@ -52,7 +52,7 @@ async function studio(t, input, pick) {
   t.after(close);
   page.setDefaultTimeout(5000);
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
     .first()
     .click();
   await button(page, "Export").click();

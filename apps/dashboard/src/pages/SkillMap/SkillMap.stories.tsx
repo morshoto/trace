@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent } from "storybook/test";
+import { exchange, harbor } from "../../../qa/exchange-example.js";
 import { skillsExample } from "../../../qa/skill-example.js";
 import { SkillMap } from "./index.js";
 
@@ -211,3 +212,42 @@ export const BlockedEvidence = scopeStory("blocked");
 export const PrivatePreview = scopeStory("consent");
 export const OfflineOnly = scopeStory("disabled");
 export const ExperimentalProvider = scopeStory("experimental");
+
+export const EmbeddedEmpty: Story = {
+  ...ProfileSelection,
+  args: { ...ProfileSelection.args, embedded: true },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("button", { name: /^Evaluate$|^評価する$/ }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("table")).toBeNull();
+    await expect(canvas.queryByRole("meter")).toBeNull();
+  },
+};
+export const EmbeddedEvidence: Story = {
+  ...Zero,
+  args: {
+    ...Zero.args,
+    embedded: true,
+    log: undefined,
+  },
+  loaders: [
+    async () => {
+      const result = await exchange().detail(harbor);
+      if (!result.ok || !result.value.log)
+        throw Error("Synthetic session missing");
+      return { log: result.value.log };
+    },
+  ],
+  render: (args, { loaded }) => <SkillMap {...args} log={loaded.log} />,
+  play: async ({ canvas }) => {
+    const table = await canvas.findByRole("table");
+    await expect(table).toHaveTextContent(
+      /Evidence excerpts · 1|根拠の抜粋数 · 1/,
+    );
+    await expect(canvas.getByRole("meter")).toHaveAttribute(
+      "aria-valuenow",
+      "0",
+    );
+  },
+};

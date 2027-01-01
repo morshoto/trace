@@ -10,6 +10,7 @@ import type {
 } from "@trace-internal/sdk";
 import {
   createContext,
+  type ReactNode,
   useContext,
   useEffect,
   useId,
@@ -22,6 +23,8 @@ import type { Result } from "../../../contracts/v2/client.mjs";
 import { EvidenceContext } from "./evidence.js";
 import { ExportContext } from "./export-context.js";
 import { useLocale } from "./locale.js";
+import { sameKey } from "./review.js";
+import { safeDirectory } from "./session-title.js";
 import { SkillContext } from "./skills.js";
 import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
@@ -56,11 +59,18 @@ export function matches(key: Key, value: Replay) {
   );
 }
 
-type OpenReview = (key: Key) => void;
+export type ReviewAnchor = Pick<EvidenceSpan, "event" | "item">;
+type OpenReview = (key: Key, anchor?: ReviewAnchor) => void;
+export const ReadingPanel = createContext<{
+  key: Key;
+  anchor?: ReviewAnchor;
+  content: ReactNode;
+  detach: () => void;
+} | null>(null);
 export type ActiveDetail = {
   close: () => void;
   directory?: string;
-  shortId?: string;
+  sessionTitle?: string;
   openDirectory?: () => void;
 };
 export const DetailContext = createContext<
@@ -68,6 +78,7 @@ export const DetailContext = createContext<
 >(undefined);
 export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 type DetailProps = {
+  sessionTitle?: string;
   backLabel?: string;
   onReview?: OpenReview;
   target?: EvidenceSpan;
@@ -84,6 +95,7 @@ export function SessionDetail(props: DetailProps) {
   );
 }
 function ScopedDetail({
+  sessionTitle,
   backLabel,
   onReview,
   target,
@@ -98,6 +110,18 @@ function ScopedDetail({
   const visit = useContext(EvidenceContext);
   const studio = useContext(ExportContext);
   const skills = useContext(SkillContext);
+  const reading = useContext(ReadingPanel);
+  const panel =
+    reading && sameKey(sessionKey, reading.key) ? reading.content : null;
+  const owner = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    owner.current = reading?.detach;
+  }, [reading]);
+  useLayoutEffect(() => () => owner.current?.(), []);
+  const panelOpen = useRef(false);
+  useLayoutEffect(() => {
+    panelOpen.current = !!panel;
+  }, [panel]);
   const review = useContext(ReviewContext);
   const open = onReview ?? review;
   const [state, setState] = useState<Replay | "loading" | "failed">("loading");
@@ -126,18 +150,27 @@ function ScopedDetail({
   }
   const log = typeof state === "string" ? undefined : state.log;
   useLayoutEffect(() => {
-    const id = log?.key.id;
     setDetail?.({
       close,
-      directory: log && (log.directory?.label ?? m.missingDirectory),
+      directory:
+        log && safeDirectory(log.directory, m.missingDirectory, log.key.id),
       openDirectory:
         log && onDirectory && !visit
           ? () => onDirectory(log.directory?.key ?? "unknown")
           : undefined,
-      shortId: id && id.length > 16 ? id.slice(0, 8) + "…" + id.slice(-4) : id,
+      sessionTitle: sessionTitle ?? m.untitledSession,
     });
     return () => setDetail?.(undefined);
-  }, [setDetail, close, log, onDirectory, visit, m.missingDirectory]);
+  }, [
+    setDetail,
+    close,
+    log,
+    onDirectory,
+    visit,
+    m.missingDirectory,
+    sessionTitle,
+    m.untitledSession,
+  ]);
   const back = useRef<HTMLButtonElement>(null);
   // Loading controls move into the summary once a log is available.
   const restoreBack = useRef(false);
@@ -174,6 +207,7 @@ function ScopedDetail({
     const onEscape = (e: KeyboardEvent) => {
       if (
         e.key === "Escape" &&
+        !panelOpen.current &&
         !e.defaultPrevented &&
         !document.querySelector("dialog[open]")
       )
@@ -187,6 +221,7 @@ function ScopedDetail({
   }, [sessionKey, detail, close]);
   const exportAction = studio &&
     !visit &&
+    !panel &&
     typeof state !== "string" &&
     state.log && (
       <button
@@ -214,6 +249,7 @@ function ScopedDetail({
       {open && typeof state !== "string" && (
         <button
           hidden={!!visit}
+          disabled={!!panel}
           className="review-trigger"
           type="button"
           onClick={() => {
@@ -227,6 +263,7 @@ function ScopedDetail({
       {skills && typeof state !== "string" && state.log && (
         <button
           hidden={!!visit}
+          disabled={!!panel}
           type="button"
           className="review-trigger"
           onClick={(e) => {
@@ -240,44 +277,50 @@ function ScopedDetail({
     </div>
   );
   return (
-    <section className="timeline" aria-label={m.detail}>
-      {typeof state !== "string" && state.log ? (
-        <SessionSummary
-          actions={actions}
-          compact={!!setDetail && !visit}
-          log={state.log}
-          targets={targets}
-          jump={(event) => point({ event })}
-          counts={state.commandCounts}
-          onDirectory={visit ? undefined : onDirectory}
-        />
-      ) : (
-        <>
-          {actions}
-          <h2>{sessionKey.id}</h2>
-          <p>
-            {sessionKey.provider} · {m.revision} {sessionKey.revision}
-          </p>
-        </>
-      )}
-      {state === "loading" ? (
-        <output>{m.loadingEvents}</output>
-      ) : state === "failed" ? (
-        <p role="alert">{m.sessionUnavailable}</p>
-      ) : state.session.events.length ? (
-        <Timeline
-          exportAction={exportAction}
-          replay={state}
-          interval={interval}
-          target={visit?.target ?? target}
-          onTarget={visit?.onTarget ?? onTarget}
-        />
-      ) : (
-        <div className="timeline">
-          {exportAction && <div className="jump">{exportAction}</div>}
-          <output>{m.noEvents}</output>
-        </div>
-      )}
+    <section className="session-reading" aria-label={m.detail}>
+      <div className="timeline">
+        {typeof state !== "string" && state.log ? (
+          <SessionSummary
+            sessionTitle={sessionTitle}
+            actions={actions}
+            compact={!!setDetail}
+            log={state.log}
+            targets={targets}
+            jump={(event) => point({ event })}
+            counts={state.commandCounts}
+            onDirectory={visit ? undefined : onDirectory}
+          />
+        ) : (
+          <>
+            {actions}
+            <h2>{sessionTitle ?? m.untitledSession}</h2>
+            <p>
+              {sessionKey.provider} · {m.revision} {sessionKey.revision}
+            </p>
+          </>
+        )}
+      </div>
+      {panel}
+      <div className="timeline">
+        {state === "loading" ? (
+          <output>{m.loadingEvents}</output>
+        ) : state === "failed" ? (
+          <p role="alert">{m.sessionUnavailable}</p>
+        ) : state.session.events.length ? (
+          <Timeline
+            exportAction={exportAction}
+            replay={state}
+            interval={interval}
+            target={visit?.target ?? target}
+            onTarget={visit?.onTarget ?? onTarget}
+          />
+        ) : (
+          <div className="timeline">
+            {exportAction && <div className="jump">{exportAction}</div>}
+            <output>{m.noEvents}</output>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -491,6 +534,10 @@ function Timeline({
   exportAction,
 }: TimelineProps) {
   const { m, number, value } = useLocale();
+  const review = useContext(ReviewContext);
+  const citing = useContext(EvidenceContext);
+  const reading = useContext(ReadingPanel);
+  const key = replay.log?.key;
   const [expandedDetails, showDetails] = useState(false);
   const panelId = useId();
   const {
@@ -584,6 +631,15 @@ function Timeline({
     ["nextSibling", nextSibling.get(index)],
     [pair !== undefined && pair < index ? "goCall" : "goResult", pair],
   ] as const;
+  const clock = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }),
+    [],
+  );
   function stamp(time: number | null) {
     return time === null ? m.unknownDate : new Date(time).toISOString();
   }
@@ -615,8 +671,25 @@ function Timeline({
         ?.focus();
     }
   }
+  // A citation can virtualize the originating button out of the DOM.
+  // Return by the original event and item, never by question text.
+  const returnAnchor = useRef<ReviewAnchor | undefined>(undefined);
+  const restoringTurn = useRef(false);
   const move = useRef(jump);
   move.current = jump;
+  useLayoutEffect(() => {
+    if (reading) {
+      returnAnchor.current = reading.anchor;
+      return;
+    }
+    const source = returnAnchor.current;
+    returnAnchor.current = undefined;
+    if (!source) return;
+    const row = lookup.get(source.event);
+    if (row === undefined) return;
+    restoringTurn.current = true;
+    move.current(row, source.item, true);
+  }, [reading, lookup]);
   useLayoutEffect(() => {
     if (!interval) return;
     const i = lookup.get(interval.event);
@@ -672,15 +745,26 @@ function Timeline({
           y + button.offsetHeight > box.scrollTop + box.clientHeight
         )
           box.scrollTop = Math.max(0, y - 12);
-        button.focus({ preventScroll: true });
+        const trigger = restoringTurn.current
+          ? button.parentElement?.querySelector<HTMLButtonElement>(
+              "[data-review-turn]",
+            )
+          : undefined;
+        restoringTurn.current = false;
+        (trigger ?? button).focus({ preventScroll: true });
         const citation =
           (interval && button.dataset.event === interval.event) ||
           (target &&
             button.dataset.event === target.event &&
             button.dataset.item === String(target.item));
         const reveal = citation ? revealCitation : revealEvent;
-        reveal(button);
-        alignment.current = { button, reveal, scrollTop: box.scrollTop };
+        const focused = trigger ?? button;
+        reveal(focused);
+        alignment.current = {
+          button: focused,
+          reveal,
+          scrollTop: box.scrollTop,
+        };
         setTop(box.scrollTop);
       }
     }
@@ -883,6 +967,8 @@ function Timeline({
                       entry?.kind === "question" && answer?.reply
                         ? lookup.get(answer.reply.event)
                         : undefined;
+                    const replyTime =
+                      replyIndex === undefined ? null : rows[replyIndex].time;
                     const active = i === index && part === item;
                     return (
                       <div key={k}>
@@ -972,9 +1058,15 @@ function Timeline({
                               <strong>
                                 {i + 1} · {describeEntry(entry, row.label)}
                               </strong>
-                              <span className={styles.stamp}>
-                                {stamp(row.time)}
-                              </span>
+                              {row.time === null ? (
+                                <span className={styles.stamp}>
+                                  {m.unknownDate}
+                                </span>
+                              ) : (
+                                <time className={styles.stamp}>
+                                  {clock.format(row.time)}
+                                </time>
+                              )}
                             </>
                           )}
                           {!collapsed && (
@@ -1024,8 +1116,8 @@ function Timeline({
                                 {answer
                                   ? statuses[answer.status]
                                   : m.logPending}
-                                {replyIndex !== undefined && (
-                                  <time> · {stamp(rows[replyIndex].time)}</time>
+                                {replyTime !== null && (
+                                  <time> · {clock.format(replyTime)}</time>
                                 )}
                               </small>
                             </>
@@ -1034,6 +1126,30 @@ function Timeline({
                             <small>{m.logUnlinked}</small>
                           )}
                         </button>
+                        {!collapsed &&
+                          review &&
+                          !citing &&
+                          key &&
+                          entry?.kind === "question" &&
+                          entry.agent === null &&
+                          entry.confidence === "observed" && (
+                            <button
+                              type="button"
+                              className={styles.action}
+                              data-review-turn=""
+                              disabled={!!reading}
+                              aria-label={m.review + " · " + entry.text}
+                              onClick={(e) => {
+                                e.currentTarget.focus({ preventScroll: true });
+                                review(key, {
+                                  event: entry.event,
+                                  item: entry.item,
+                                });
+                              }}
+                            >
+                              {m.review}
+                            </button>
+                          )}
                         {long && !collapsed && (
                           <button
                             className={styles.action}

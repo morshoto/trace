@@ -16,7 +16,7 @@ test("keyboard opens and closes a selected session at the same row", async () =>
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   render(<SessionExplorer search={demoSearch} detail={demoDetail} />);
-  const result = await screen.findByRole("button", { name: /demo-0\b/ });
+  const result = await screen.findByRole("button", { name: /Sample demo-0/ });
   result.focus();
   await user.keyboard("{Enter}");
   expect(
@@ -24,7 +24,7 @@ test("keyboard opens and closes a selected session at the same row", async () =>
   ).toBeTruthy();
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(
-    await screen.findByRole("button", { name: /demo-0\b/ }),
+    await screen.findByRole("button", { name: /Sample demo-0/ }),
   );
 });
 
@@ -115,7 +115,9 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
   await user.type(query, "mixed 日本語");
   await user.selectOptions(screen.getByLabelText("Language"), "ja");
   expect(screen.getByDisplayValue("mixed 日本語")).toBe(query);
-  await user.click(await screen.findByRole("button", { name: /demo-0\b/ }));
+  await user.click(
+    await screen.findByRole("button", { name: /Sample demo-0/ }),
+  );
   const jump = await screen.findByLabelText("イベント番号");
   await user.type(jump, "2");
   await user.click(screen.getByRole("button", { name: "移動" }));
@@ -661,7 +663,13 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   render(<SessionExplorer facets {...exchange()} />);
-  await user.click(await screen.findByText("harbor"));
+  await user.click(await screen.findByText("Plan a harbor visit"));
+  expect(
+    await screen.findByRole("heading", {
+      name: "Plan a harbor visit",
+      level: 2,
+    }),
+  ).toBeTruthy();
   const list = await screen.findByRole("list", { name: "Event timeline" });
   expect(list.textContent).toContain("context · Goal Prompt");
   expect(list.textContent).toContain("Plan a visit");
@@ -766,8 +774,12 @@ test("a scoped jump expands progress and reveals the exact long item inertly", a
   expect(onTarget).toHaveBeenCalledWith(true);
   expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
   expect(document.activeElement?.textContent).toContain("確認".repeat(1));
-  expect(document.activeElement?.textContent).toContain(
-    "1970-01-01T00:00:00.005Z",
+  expect(document.activeElement?.querySelector("time")?.textContent).toBe(
+    new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(5),
   );
   expect(stamps.mock.calls.length).toBeLessThan(100);
   expect(document.querySelector("main img, .timeline img")).toBeNull();
@@ -845,7 +857,13 @@ test("a partial objective remains a gap and has no jump target", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   render(<SessionExplorer facets {...exchange("partialGoal")} />);
-  await user.click(await screen.findByText("harbor"));
+  await user.click(await screen.findByText("Plan a harbor visit"));
+  expect(
+    await screen.findByRole("heading", {
+      name: "Plan a harbor visit",
+      level: 2,
+    }),
+  ).toBeTruthy();
   const menu = await screen.findByRole("combobox", {
     name: "Jump to exchange",
   });
@@ -966,7 +984,8 @@ test("partial paging separates indexed, readable, matched and displayed counts",
     },
   });
   render(<SessionExplorer search={search} facets />);
-  await screen.findByText("demo");
+  await screen.findByText(/Untitled session/);
+  expect(screen.queryByText("demo")).toBeNull();
   expect(
     screen.getByText("Indexed 53 · Readable 52 · Matches 27 · On this page 1"),
   ).toBeTruthy();
@@ -1263,4 +1282,76 @@ test("Quick look labels a goal without treating it as a user prompt", async () =
   expect(await pane.findByText("Plan a visit")).toBeTruthy();
   expect(pane.getByRole("heading", { name: "Goal Prompt" })).toBeTruthy();
   expect(pane.queryByRole("heading", { name: "Prompt" })).toBeNull();
+});
+
+test.each([
+  "PIN1234",
+  "project",
+])("opening a protected directory keeps its key but hides its name %s", async (label) => {
+  const previous = location.hash;
+  location.hash = "#explorer";
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const fixture = summaryExample("project");
+  const calls: string[] = [];
+  const client: import("../../bridge.js").LocalClient = {
+    ...fixture,
+    search: async (q) => {
+      if (q.directory) calls.push(q.directory);
+      const result = await fixture.search(q);
+      if (!result.ok) return result;
+      return {
+        ok: true,
+        value: {
+          ...result.value,
+          directories: result.value.directories?.map((d) => ({ ...d, label })),
+          items: result.value.items.map((r) => ({
+            ...r,
+            directory: r.directory && { ...r.directory, label },
+          })),
+        },
+      };
+    },
+    detail: async (key) => {
+      const r = await fixture.detail(key);
+      if (!r.ok || !r.value.log?.directory) return r;
+      return {
+        ok: true,
+        value: {
+          ...r.value,
+          log: {
+            ...r.value.log,
+            directory: { ...r.value.log.directory, label },
+          },
+        },
+      };
+    },
+  };
+  const user = userEvent.setup();
+  try {
+    render(<Shell local={client} explorer={() => client} />);
+    await user.click(await screen.findByText("調査"));
+    const navigation = await screen.findByRole("button", {
+      name: /No directory information/,
+    });
+    expect(document.body.textContent).not.toContain(label);
+    await user.click(navigation);
+    await screen.findByRole("button", {
+      name: /Remove.*No directory information/,
+    });
+    expect(document.body.textContent).not.toContain(label);
+    expect(calls[0]).toMatch(/^dir_[a-f0-9]{64}$/);
+    cleanup();
+    const source = { provider: "codex", id: "project", revision: 1 } as const;
+    render(
+      <SessionDetail
+        sessionKey={source}
+        detail={client.detail}
+        close={vi.fn()}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Common commands" });
+    expect(document.body.textContent).not.toContain(label);
+  } finally {
+    location.hash = previous;
+  }
 });

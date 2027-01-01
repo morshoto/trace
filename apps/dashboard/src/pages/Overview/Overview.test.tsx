@@ -512,11 +512,21 @@ test("the recent session opens its unscored default Skill Map without evaluation
     trigger.focus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Skill Map",
+      "Session Detail",
     );
-    expect(screen.getByText("Trace default")).toBeTruthy();
-    expect(screen.getByText("Not evaluated", { selector: "dd" })).toBeTruthy();
-    expect(screen.getAllByRole("row")).toHaveLength(7);
+    const panel = await screen.findByRole("heading", {
+      name: "Skill Map",
+      level: 2,
+    });
+    expect(document.activeElement).toBe(panel);
+    expect(
+      await screen.findByText("No session evaluation has been recorded."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("meter")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.getByRole("list", { name: "Event timeline" }).closest("[hidden]"),
+    ).toBeNull();
     expect(location.hash).toBe("#overview");
     await user.keyboard("{Escape}");
     expect(document.activeElement).toBe(trigger);
@@ -611,4 +621,51 @@ test("repair refresh replaces unavailable coverage without fabricated totals", a
   await user.click(refresh);
   await screen.findByRole("button", { name: /23:00 UTC/ });
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  "detail",
+  "stats",
+])("changing %s clears the previous session before loading", async (service) => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const source = {
+      stats: vi.fn().mockResolvedValue({ ok: true, value: activity }),
+      detail: vi.fn().mockResolvedValue({ ok: false, error: "missing" }),
+      filters: range,
+      open: vi.fn(),
+      change: vi.fn(),
+    };
+    const view = render(<Overview local indexed={source} />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: /Review.*Derived/ }));
+    await screen.findByRole("heading", { name: "Review" });
+    const replacement = vi
+      .fn()
+      .mockResolvedValue({ ok: false, error: "missing" });
+    view.rerender(
+      <Overview local indexed={{ ...source, [service]: replacement }} />,
+    );
+    expect(screen.queryByRole("heading", { name: "Review" })).toBeNull();
+    if (service === "detail") expect(replacement).not.toHaveBeenCalled();
+  } finally {
+    scroll.mockRestore();
+  }
+});
+
+test("directory controls and chart hide a directory that repeats its stable session key", async () => {
+  const directory = activity.workspace.directories[0];
+  show({
+    ...activity,
+    workspace: {
+      ...activity.workspace,
+      directories: [{ ...directory, label: key.id }],
+    },
+  });
+  await screen.findByRole("button", { name: /Review.*Derived/ });
+  const option = document.querySelector('option[value="folder"]');
+  expect(option?.textContent).toBe("Unknown");
+  expect(screen.queryByRole("button", { name: new RegExp(key.id) })).toBeNull();
+  expect(document.body.textContent).not.toContain(key.id);
 });

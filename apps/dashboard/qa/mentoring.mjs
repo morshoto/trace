@@ -161,14 +161,16 @@ test("an offline restart preserves only selected topic edits and isolates a no-d
   assert.equal(await box(page, "Private memo").inputValue(), "");
   await page.locator('nav [href="#explorer"]').click();
   await page
-    .getByRole("button", { name: /harbor/ })
-    .first()
+    .getByRole("button", { name: /^Untitled session · .*1970.*Codex/ })
     .click();
   await button(page, "Decision Review").click();
   const toggle = page.getByRole("checkbox", { name: "Discuss in 1on1" });
   assert.equal(await toggle.isChecked(), false);
   await toggle.press("Space");
-  await page.getByRole("button", { name: /Notes\?/ }).click();
+  await page
+    .locator(".reading-panel")
+    .getByRole("button", { name: /Notes\?/ })
+    .click();
   await toggle.press("Space");
   await button(page, "Open 1on1").click();
   await box(page, "Question 2").fill(question);

@@ -7,6 +7,7 @@ import type { Detail } from "../../timeline.js";
 import { SessionExplorer, type SessionExplorerProps } from "./index.js";
 
 const longId = "repeated-session-長いセッション名と確認事項の一覧-".repeat(4);
+const longTitle = "各セッションの実行結果を確認して改善案を検討する".repeat(3);
 const search: Record<string, SessionSearch> = {
   Populated: demoSearch,
   Indexed: async ({ provider, keyword, from, to }) => ({
@@ -63,6 +64,8 @@ const search: Record<string, SessionSearch> = {
         {
           provider: "codex",
           id: longId,
+          label: longTitle,
+          labelSource: "recorded",
           revision: 1,
           count: 10000,
           startedAt: null,
@@ -143,7 +146,7 @@ export const LongTimeline: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole("button", { name: /repeated-session/ }),
+      await canvas.findByRole("button", { name: /各セッションの実行結果/ }),
     );
     await expect(
       await canvas.findByRole("heading", {
@@ -164,7 +167,9 @@ export const ActivityDay: Story = {
   args: { state: "Indexed", initialFilters: activityDay },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByRole("button", { name: /codex-normal/ }),
+      await within(
+        await canvas.findByRole("list", { name: /^Sessions$|^セッション$/ }),
+      ).findByRole("button", { name: /Untitled session|無題のセッション/ }),
     ).toBeVisible();
     await expect(
       canvas.getByLabelText(/From \(UTC\)|開始日（UTC）/),
@@ -275,7 +280,7 @@ export const MissingPreview: Story = {
           items: [
             {
               ...project,
-              label: longId,
+              label: longTitle,
               labelSource: "derived",
               directory: { key: "unknown", label: "Unknown" },
               executionCount: null,
@@ -291,7 +296,7 @@ export const MissingPreview: Story = {
   ),
   play: async ({ canvas }) => {
     await userEvent.hover(
-      await canvas.findByRole("button", { name: /repeated-session/ }),
+      await canvas.findByRole("button", { name: /各セッションの実行結果/ }),
     );
     await expect(
       await canvas.findByText(/Preview unavailable|プレビューを表示できません/),

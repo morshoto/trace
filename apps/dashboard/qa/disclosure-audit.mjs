@@ -188,7 +188,7 @@ export async function prepare(t) {
     assert.ok(control.includes(marker), "Missing private control: " + marker);
   }
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^garden · .*Codex/ })
     .first()
     .click();
   await page

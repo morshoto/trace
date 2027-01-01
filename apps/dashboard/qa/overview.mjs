@@ -3,6 +3,20 @@ import { test } from "node:test";
 import { rmSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fixture } from "./overview-fixture.mjs";
+// Check both the CLI key and the label a person reads. Claude starts with
+// an assistant here, so only the localized project/time fallback is valid.
+async function overviewTitles(page) {
+  const date = await page.evaluate(() =>
+    new Intl.DateTimeFormat("en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(0),
+  );
+  return {
+    "claude-normal": "Untitled session · " + date,
+    "codex-normal": "Review boundary conditions",
+  };
+}
 for (const [theme, width] of [
   ["light", 1280],
   ["dark", 360],
@@ -13,6 +27,7 @@ for (const [theme, width] of [
     await page.emulateMedia({ colorScheme: theme });
     await page.getByRole("link", { name: "Overview" }).click();
     const summary = page.getByRole("region", { name: "Indexed activity" });
+    const titles = await overviewTitles(page);
     async function compare(...args) {
       const expected = run("stats", ...args);
       await summary.waitFor();
@@ -39,7 +54,18 @@ for (const [theme, width] of [
           .getByRole("list", { name: "Recent sessions" })
           .locator("strong")
           .allInnerTexts(),
-        expected.recent.map((row) => row.id),
+        expected.recent.map((row) => titles[row.id]),
+      );
+      assert.deepEqual(
+        await page
+          .getByRole("list", { name: "Recent sessions" })
+          .getByRole("button")
+          .evaluateAll((nodes) =>
+            nodes.map((n) => n.querySelector(":scope > span")?.textContent),
+          ),
+        expected.recent.map((row) =>
+          row.provider === "codex" ? "Codex" : "Claude Code",
+        ),
       );
       assert.ok(
         await page.evaluate(
@@ -71,7 +97,7 @@ for (const [theme, width] of [
         .getByRole("list", { name: "Sessions" })
         .locator("strong")
         .allInnerTexts(),
-      ["codex-normal"],
+      [titles["codex-normal"]],
     );
     assert.equal(await page.evaluate(() => navigator.onLine), false);
   });
@@ -107,8 +133,16 @@ test("recent session opens its exact revision and resync invalidates totals", as
     .getByRole("list", { name: "Recent sessions" })
     .getByRole("button")
     .first();
+  const {
+    recent: [key],
+  } = run("stats");
+  assert.deepEqual(
+    [key.provider, key.id, key.revision],
+    ["claude", "claude-normal", 1],
+  );
+  const title = (await overviewTitles(page))[key.id];
   await recent.click();
-  await page.getByRole("heading", { name: "claude-normal" }).waitFor();
+  await page.locator(".crumbs").getByText(title, { exact: true }).waitFor();
   await page.getByRole("list", { name: "Event timeline" }).waitFor();
   await page.getByRole("button", { name: "Back to sessions" }).click();
   await recent.waitFor();
@@ -193,7 +227,9 @@ test("large daily counts and repeated days stay readable and focusable", async (
   await page.keyboard.press("Enter");
   await page.getByText("Dates match any event in the session.").waitFor();
   assert.equal(await page.getByLabel("From").inputValue(), "1970-02-01");
-  await page.getByRole("button", { name: /codex-normal/ }).waitFor();
+  await page
+    .getByRole("button", { name: /^Review boundary conditions.*Codex/ })
+    .waitFor();
 });
 
 test("connected Overview keeps readable sessions and recovers", async (t) => {

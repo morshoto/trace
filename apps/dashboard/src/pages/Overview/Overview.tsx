@@ -1,5 +1,6 @@
+import { safeDirectory, sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
-import type { Key, SessionStats, StatsFilters } from "@trace-internal/sdk";
+import type { SessionStats, StatsFilters } from "@trace-internal/sdk";
 import {
   useEffect,
   useLayoutEffect,
@@ -50,21 +51,29 @@ export function Overview({
 }
 
 function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
-  const { m, date, eventLabel, number } = useLocale();
+  const { m, locale, date, eventLabel, number } = useLocale();
   const [result, setResult] = useState<
     SessionStats | "loading" | "failed" | "stale"
   >("loading");
   const [choices, setChoices] = useState<{ key: string; label: string }[]>([]);
-  const [source, setSource] = useState({ stats, filters });
-  if (source.stats !== stats || source.filters !== filters) {
-    setSource({ stats, filters });
+  const [selected, select] = useState<SessionStats["recent"][number]>();
+  const close = useCallback(() => select(undefined), []);
+  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
+  const [source, setSource] = useState({ stats, detail, filters });
+  if (
+    source.stats !== stats ||
+    source.detail !== detail ||
+    source.filters !== filters
+  ) {
+    if (source.stats !== stats || source.detail !== detail) {
+      select(undefined);
+      restore.current = undefined;
+    }
+    setSource({ stats, detail, filters });
     setResult("loading");
     if (source.stats !== stats || source.filters.provider !== filters.provider)
       setChoices([]);
   }
-  const [selected, select] = useState<Key>();
-  const close = useCallback(() => select(undefined), []);
-  const restore = useRef<{ index: number; top: number } | undefined>(undefined);
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     if (!selected && restore.current) {
@@ -107,7 +116,10 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
             filters.directory &&
             previous.some((d) => d.key === filters.directory)
               ? previous
-              : scope.directories.map(({ key, label }) => ({ key, label })),
+              : scope.directories.map((d) => ({
+                  key: d.key,
+                  label: directoryLabel(d, ""),
+                })),
           );
         setResult(r.ok ? r.value : r.error === "stale" ? "stale" : "failed");
       })
@@ -129,6 +141,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
       <div className={styles.recentDetail}>
         <SessionDetail
           onDirectory={(directory) => open({ ...filters, directory })}
+          sessionTitle={sessionTitle(selected, locale, m.untitledSession)}
           sessionKey={selected}
           close={close}
           detail={detail}
@@ -167,7 +180,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
               )}
             {choices.map((d) => (
               <option key={d.key} value={d.key}>
-                {d.key === "unknown" ? m.unknown : d.label}
+                {safeDirectory(d, m.unknown)}
               </option>
             ))}
           </select>
@@ -193,7 +206,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
           disabled={invalid || result === "loading"}
           onClick={() => {
             setResult("loading");
-            setSource({ stats, filters });
+            setSource({ stats, detail, filters });
           }}
         >
           {m.refresh}
@@ -245,11 +258,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
                       type="button"
                       onClick={() => {
                         restore.current = { index, top: window.scrollY };
-                        select({
-                          provider: row.provider,
-                          id: row.id,
-                          revision: row.revision,
-                        });
+                        select(row);
                       }}
                     >
                       <RecentTitle row={row} />
@@ -291,30 +300,30 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
 }
 
 function RecentTitle({ row }: { row: SessionStats["recent"][number] }) {
-  const { m } = useLocale();
-  const chars = Array.from(row.id);
-  const short =
-    chars.length > 20
-      ? chars.slice(0, 10).join("") + "…" + chars.slice(-6).join("")
-      : row.id;
-  const label = row.labelSource !== "id" && row.label;
+  const { m, locale } = useLocale();
+  const title = sessionTitle(row, locale, m.untitledSession);
   return (
     <div className={styles.title}>
-      <strong>{label || short}</strong>
-      {row.labelSource === "derived" && <span>{m.derived}</span>}
+      <strong>{title}</strong>
+      {row.labelSource === "derived" && title === row.label?.trim() && (
+        <span>{m.derived}</span>
+      )}
       {row.directory && (
-        <span>
-          {row.directory.key === "unknown" ? m.unknown : row.directory.label}
-        </span>
+        <span>{safeDirectory(row.directory, m.unknown, row.id)}</span>
       )}
       <span>
-        {label && short + " · "}
         {m.revision} {row.revision}
       </span>
     </div>
   );
 }
 type Workspace = NonNullable<SessionStats["workspace"]>;
+function directoryLabel(d: Workspace["directories"][number], fallback: string) {
+  if (d.sessions.some((session) => session.id === d.label.trim()))
+    return fallback;
+  return safeDirectory(d, fallback);
+}
+
 function DirectoryActivity({
   data,
   coverage,
@@ -328,7 +337,7 @@ function DirectoryActivity({
   const [hint, setHint] = useState("");
   const dirs = data.directories.map((d, i) => ({
     ...d,
-    name: d.key === "unknown" ? m.unknown : d.label,
+    name: directoryLabel(d, m.unknown),
     color:
       "light-dark(hsl(" +
       ((161 + i * 137.508) % 360) +

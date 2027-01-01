@@ -221,11 +221,13 @@ test("assistant-only input stays unscored across locale changes and CLI refusal"
   );
   await page.locator('nav a[href="#explorer"]').click();
   await page
-    .getByRole("button", { name: /codex-insufficient/ })
+    .getByRole("button", { name: /^Untitled session .*Codex/ })
     .first()
     .click();
   await page.getByRole("button", { name: "Skill Map", exact: true }).click();
-  await page.getByText("Trace default", { exact: true }).waitFor();
+  await page
+    .getByText("No session evaluation has been recorded.", { exact: true })
+    .waitFor();
   for (const locale of ["en", "ja", "en"]) {
     await page.locator(".language select").selectOption(locale);
     assert.equal(await page.getByRole("meter").count(), 0);

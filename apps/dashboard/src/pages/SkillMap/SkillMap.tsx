@@ -1,9 +1,7 @@
-import { EvaluationHistory } from "./EvaluationHistory.js";
-import type { EvaluationClient, HistoryProps } from "../../evaluation.js";
-import { Evaluation } from "./Evaluation.js";
 import type { Key, ReplayV3 } from "@trace-internal/sdk";
 import { defaultProfile } from "@trace-internal/sdk/profile";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import type { EvaluationClient, HistoryProps } from "../../evaluation.js";
 import { useLocale } from "../../locale.js";
 import type { Citation } from "../../review.js";
 import {
@@ -11,6 +9,8 @@ import {
   type SkillReport,
   validSkills,
 } from "../../skills.js";
+import { Evaluation } from "./Evaluation.js";
+import { EvaluationHistory } from "./EvaluationHistory.js";
 import styles from "./SkillMap.module.scss";
 
 export type SkillMapProps = {
@@ -19,6 +19,8 @@ export type SkillMapProps = {
   log?: ReplayV3;
   onEvidence: (citation: Citation) => void;
   back: () => void;
+  embedded?: boolean;
+  suspended?: boolean;
   history?: ReactNode;
   evaluation?: EvaluationClient;
   renderHistory?: (props: HistoryProps) => ReactNode;
@@ -34,8 +36,18 @@ const unscored = profile.metrics.map(({ id, label, weight }) => ({
 }));
 export function SkillMap(props: SkillMapProps) {
   const { provider, id, revision } = props.sessionKey;
+  // A citation visit may construct a fresh key object for the same revision.
+  // Keep that visit from restarting the evaluation client or cancelling a job.
+  const sessionKey = useMemo(
+    () => ({ provider, id, revision }),
+    [provider, id, revision],
+  );
   return (
-    <SessionMap key={JSON.stringify([provider, id, revision])} {...props} />
+    <SessionMap
+      key={JSON.stringify([provider, id, revision])}
+      {...props}
+      sessionKey={sessionKey}
+    />
   );
 }
 function SessionMap({
@@ -44,6 +56,8 @@ function SessionMap({
   log,
   onEvidence,
   back,
+  embedded,
+  suspended,
   history,
   evaluation,
   renderHistory,
@@ -69,6 +83,7 @@ function SessionMap({
     };
   }, [load, sessionKey]);
   useEffect(() => {
+    if (suspended) return;
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
         event.stopImmediatePropagation();
@@ -77,22 +92,25 @@ function SessionMap({
     }
     window.addEventListener("keydown", handleEscape, true);
     return () => window.removeEventListener("keydown", handleEscape, true);
-  }, [back]);
+  }, [back, suspended]);
   const data = loaded?.source === load ? loaded?.value : undefined;
   return (
     <section className={styles.map}>
-      <div className={styles.actions}>
-        <button type="button" onClick={back}>
-          ← {m.reviewBack}
-        </button>
-        <span>
-          {sessionKey.id} · {m.revision} {number(sessionKey.revision)}
-        </span>
-      </div>
+      {!embedded && (
+        <div className={styles.actions}>
+          <button type="button" onClick={back}>
+            ← {m.reviewBack}
+          </button>
+          <span>
+            {sessionKey.id} · {m.revision} {number(sessionKey.revision)}
+          </span>
+        </div>
+      )}
       {evaluation && !load ? (
         <Evaluation
           sessionKey={sessionKey}
           client={evaluation}
+          embedded={embedded}
           renderHistory={
             renderHistory ?? ((props) => <EvaluationHistory {...props} />)
           }
@@ -104,7 +122,12 @@ function SessionMap({
       ) : data === null || (data && !validSkills(sessionKey, data, log)) ? (
         <p role="alert">{m.skillUnavailable}</p>
       ) : (
-        <SkillChart report={data} onEvidence={onEvidence} />
+        <SkillChart
+          report={data}
+          log={log}
+          embedded={embedded}
+          onEvidence={onEvidence}
+        />
       )}
       {history}
     </section>
@@ -112,17 +135,52 @@ function SessionMap({
 }
 export function SkillChart({
   headingRef,
+  log,
+  evidenceAvailable = true,
+  embedded,
   controls,
   report,
   onEvidence,
 }: {
   headingRef?: React.Ref<HTMLHeadingElement>;
+  log?: ReplayV3;
+  evidenceAvailable?: boolean;
+  embedded?: boolean;
   controls?: ReactNode;
   report?: SkillReport;
   onEvidence: SkillMapProps["onEvidence"];
 }) {
   const { m, number, locale } = useLocale();
   const metrics = report?.metrics ?? unscored;
+  const eventPositions = useMemo(() => {
+    const positions = new Map<string, number>();
+    for (const e of log?.events ?? [])
+      if (
+        e.agent === null &&
+        e.role === "developer" &&
+        e.confidence === "observed"
+      )
+        positions.set(e.event, e.order + 1);
+    return positions;
+  }, [log]);
+  const bundled =
+    !report ||
+    (report.profileId === profile.id &&
+      report.profileVersion === profile.version);
+  function meaning(metric: SkillReport["metrics"][number]) {
+    if (
+      !bundled ||
+      !profile.metrics.some(
+        (m) => m.id === metric.id && m.label === metric.label,
+      )
+    )
+      return;
+    return Object.entries(m.skillMeaning).find(([id]) => id === metric.id)?.[1];
+  }
+  function eventLabel(citation: Citation) {
+    const ordinal = eventPositions.get(citation.evidence.event);
+    return ordinal ? m.skillEvent + " " + number(ordinal) + " · " : "";
+  }
   const all = metrics.reduce((sum, item) => sum + item.weight, 0);
   const format = new Intl.NumberFormat(locale, {
     style: "percent",
@@ -135,7 +193,17 @@ export function SkillChart({
         ? ">" + format.format(0.9999)
         : format.format(fraction);
   const label = useId();
+  const scale = useId();
   const missing = report ? m.skillMissing : m.skillUnscored;
+  if (!report && embedded)
+    return (
+      <div>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {m.skillUnscored}
+        </h2>
+        <p>{m.skillNoScore}</p>
+      </div>
+    );
   return (
     <>
       <div className={styles.heading}>
@@ -146,7 +214,11 @@ export function SkillChart({
           {m.skillVersion} {report?.profileVersion ?? profile.version}
         </span>
       </div>
+      {!report && <p>{m.skillNoScore}</p>}
       <p className={styles.note}>{m.skillGuide}</p>
+      <p className={styles.note} id={scale}>
+        {m.skillScale}
+      </p>
       <div className={styles.panel}>
         <dl>
           <div>
@@ -200,6 +272,7 @@ export function SkillChart({
                     value={metric.score}
                     aria-label={metric.label}
                     aria-valuenow={metric.score}
+                    aria-valuetext={number(metric.score) + " / 100"}
                   />
                   <b>{number(metric.score)}</b>
                 </>
@@ -235,7 +308,7 @@ export function SkillChart({
                 <th scope="row">{metric.label}</th>
               )}
               <td>{percentage(metric.weight / all)}</td>
-              <td>
+              <td aria-describedby={scale}>
                 {!report
                   ? "—"
                   : metric.score === null
@@ -243,10 +316,25 @@ export function SkillChart({
                     : number(metric.score)}
               </td>
             </tr>
-            {(metric.explanation || metric.evidence.length > 0) && (
+            {(report || meaning(metric)) && (
               <tr>
                 <td colSpan={3}>
-                  {metric.explanation && <p>{metric.explanation}</p>}
+                  {meaning(metric) && (
+                    <p className={styles.definition}>{meaning(metric)}</p>
+                  )}
+                  {report && (
+                    <p>
+                      {metric.explanation ||
+                        (metric.score === null
+                          ? m.skillMissing
+                          : m.skillRationaleMissing)}
+                    </p>
+                  )}
+                  {report && evidenceAvailable && (
+                    <small className={styles.count}>
+                      {m.skillEvidenceCount} · {number(metric.evidence.length)}
+                    </small>
+                  )}
                   {metric.evidence.map((c, i) => (
                     <button
                       key={JSON.stringify(c.evidence)}
@@ -258,6 +346,7 @@ export function SkillChart({
                         " · " +
                         metric.label +
                         " · " +
+                        eventLabel(c) +
                         c.text
                       }
                       onClick={(e) => {
@@ -265,8 +354,8 @@ export function SkillChart({
                         onEvidence(c);
                       }}
                     >
-                      {m.skillOriginal} {number(i + 1)} · {c.text}{" "}
-                      <span aria-hidden="true">↗</span>
+                      {m.skillOriginal} {number(i + 1)} · {eventLabel(c)}
+                      {c.text} <span aria-hidden="true">↗</span>
                     </button>
                   ))}
                 </td>

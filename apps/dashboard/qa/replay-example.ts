@@ -53,6 +53,8 @@ const events: ReplayEvent[] = [
   },
 ];
 const row = {
+  label: "Review a shared draft",
+  labelSource: "recorded" as const,
   ...key,
   count: events.length,
   startedAt: time,

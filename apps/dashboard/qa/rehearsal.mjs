@@ -91,7 +91,10 @@ for (const touch of [false, true]) {
     const filter = button(/(Remove|解除).*00:00 UTC/);
     await filter.waitFor();
     const row = page.locator("main li button[aria-pressed]");
-    assert.equal(await row.locator("strong").innerText(), "harbor");
+    assert.equal(
+      await row.locator("strong").innerText(),
+      "Plan the harbor visit",
+    );
     await activate(row);
     const review = button(touch ? "判断の振り返り" : "Decision Review");
     await review.waitFor();
@@ -110,7 +113,9 @@ for (const touch of [false, true]) {
       /Step \d+/,
     );
     await activate(review);
-    await activate(button(/Notes\?/));
+    await activate(
+      page.locator(".reading-panel").getByRole("button", { name: /Notes\?/ }),
+    );
     const card = page.getByRole("article", { name: "Notes?" });
     await card.getByText("午後", { exact: true }).waitFor();
     const result = run(

@@ -155,6 +155,13 @@ for (const [width, theme] of [
           () => document.activeElement.dataset.event === "e8999",
         );
         assert.match(await detail.innerText(), /Success/);
+        assert.doesNotMatch(
+          await page
+            .locator("[data-event]")
+            .allInnerTexts()
+            .then((rows) => rows.join(" ")),
+          /T\d\d:\d\d:\d\d\.\d{3}Z/,
+        );
         assert.match(await detail.innerText(), /1970-01-01T00:00:08.999Z/);
         await page.getByRole("button", { name: "Go to parent" }).click();
         await page.waitForFunction(
@@ -306,7 +313,9 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
   const { page } = view;
   page.setDefaultTimeout(5000);
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByRole("button", { name: /harbor/ }).click();
+  await page
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
+    .click();
   await page
     .getByRole("combobox", { name: "Jump to exchange" })
     .selectOption("9");
@@ -339,7 +348,7 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
     await page.locator("[data-chosen=true]").innerText(),
     /✓ Matched choice/,
   );
-  assert.ok((await active.locator("time").count()) > 0);
+  assert.match(await active.innerText(), /\b\d{2}:\d{2}\b/);
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
   assert.equal(await active.getAttribute("data-event"), "line6");
   await page.keyboard.press("Enter");

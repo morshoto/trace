@@ -37,6 +37,8 @@ const sources = {
     .join("\n")
     .replaceAll("synthetic-1", "2.1.231")
     .replaceAll("claude-normal", "coral")
+    // Distinguish two assistant-first Claude sessions by their local start.
+    .replace('"uuid":"u0"', '"uuid":"u0","timestamp":"2026-05-05T12:00:00Z"')
     .replace("We could test the boundary.", "I propose a length check."),
 };
 const cli = fileURLToPath(new URL("../../cli/dist/index.js", import.meta.url));
@@ -203,10 +205,11 @@ metrics:
     const studio = page.getByRole("region", { name: "Export preview" });
     const foreignAttempts = () =>
       readEvaluations(cache, root, controlKey).length;
-    await page
-      .getByRole("button", { name: new RegExp(key.id) })
-      .first()
-      .click();
+    const sessionName =
+      provider === "codex"
+        ? /^Untitled session · .*1970.*Codex/
+        : /^Untitled session · .*2026.*Claude Code/;
+    await page.getByRole("button", { name: sessionName }).click();
     await page.locator(".timeline article").first().waitFor();
     await button("Skill Map").click();
     await page

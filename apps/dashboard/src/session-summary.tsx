@@ -1,3 +1,4 @@
+import { safeDirectory } from "./session-title.js";
 import type { commandCounts, ReplayV3 } from "@trace-internal/sdk";
 import {
   type MouseEvent,
@@ -14,6 +15,7 @@ import styles from "./pages/SessionExplorer/SessionExplorer.module.scss";
 const rankLimit = 3;
 type Panel = "models" | "usage" | "history";
 type Props = {
+  sessionTitle?: string;
   actions?: React.ReactNode;
   compact?: boolean;
   log: ReplayV3;
@@ -23,6 +25,7 @@ type Props = {
   onDirectory?: (directory: string) => void;
 };
 export function SessionSummary({
+  sessionTitle,
   actions,
   compact,
   log,
@@ -66,7 +69,7 @@ export function SessionSummary({
   const references = executions?.flatMap((e) =>
     e.skills.map((s) => ({ ...s, event: e.event })),
   );
-  const label = directory?.label ?? m.missingDirectory;
+  const label = safeDirectory(directory, m.missingDirectory, key.id);
   const title =
     panel === "models"
       ? m.summaryModels
@@ -89,11 +92,7 @@ export function SessionSummary({
               <span>{label}</span>
             )}
             <span aria-hidden="true">/</span>
-            <h2>
-              {key.id.length > 16
-                ? key.id.slice(0, 8) + "…" + key.id.slice(-4)
-                : key.id}
-            </h2>
+            <h2>{sessionTitle ?? m.untitledSession}</h2>
           </>
         )}
         <span>{key.provider}</span>

@@ -17,6 +17,8 @@ import {
 import { useLocale } from "../../locale.js";
 import styles from "./DecisionReview.module.scss";
 export type DecisionReviewProps = {
+  embedded?: boolean;
+  anchor?: Pick<Citation["evidence"], "event" | "item">;
   sessionKey: Key;
   load: LoadReview;
   briefing?: LoadBriefing;
@@ -31,6 +33,8 @@ export function DecisionReview(props: DecisionReviewProps) {
   return <Review key={JSON.stringify([provider, id, revision])} {...props} />;
 }
 function Review({
+  embedded,
+  anchor,
   sessionKey,
   load,
   save,
@@ -62,6 +66,10 @@ function Review({
     }
   }, [pending, draft]);
   const generation = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (embedded) heading.current?.focus();
+  }, [embedded]);
   const [selection, select] = useState(0);
   const [source, bind] = useState(() => load);
   if (source !== load) {
@@ -96,6 +104,15 @@ function Review({
               r.value.items.findIndex((item) => item.id === reload.decisionId),
             ),
           );
+        else if (anchor) {
+          const index = r.value.items.findIndex(
+            ({ proposal }) =>
+              proposal.evidence.event === anchor.event &&
+              proposal.evidence.item === anchor.item,
+          );
+          if (index === -1) return set("failed");
+          select(index);
+        }
         update(r.value.overlay);
         set(r.value.items);
       })
@@ -106,7 +123,7 @@ function Review({
       live = false;
       generation.current++;
     };
-  }, [load, sessionKey, reload]);
+  }, [load, sessionKey, reload, anchor]);
   useEffect(() => {
     if (suspended) return;
     function onEscape(e: KeyboardEvent) {
@@ -187,9 +204,15 @@ function Review({
         <button type="button" onClick={back}>
           ← {m.reviewBack}
         </button>
-        <span>
-          {sessionKey.id} · {m.revision} {number(sessionKey.revision)}
-        </span>
+        {embedded ? (
+          <h2 tabIndex={-1} ref={heading}>
+            {m.review}
+          </h2>
+        ) : (
+          <span>
+            {sessionKey.id} · {m.revision} {number(sessionKey.revision)}
+          </span>
+        )}
       </div>
       {items === "failed" ? (
         <p role="alert">{m.reviewFailed}</p>

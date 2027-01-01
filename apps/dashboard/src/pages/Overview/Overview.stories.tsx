@@ -71,6 +71,12 @@ const indexed: SessionStats = {
   recent: (["claude", "codex"] as const).map((provider) => ({
     provider,
     id: provider + "-normal",
+    ...(provider === "codex"
+      ? {
+          label: "Review boundary conditions",
+          labelSource: "recorded" as const,
+        }
+      : {}),
     directory: { key: "unknown", label: "Unknown" },
     count: 3,
     revision: 1,
@@ -222,7 +228,8 @@ export const JapaneseRecent: Story = snapshot({
   ...indexed,
   recent: indexed.recent.map((r) => ({
     ...r,
-    id: "調査を再開する前に記録とセッションの日時を確認する".repeat(4),
+    label: "調査を再開する前に記録とセッションの日時を確認する".repeat(3),
+    labelSource: "recorded" as const,
   })),
 });
 export const RecentReplay: Story = {

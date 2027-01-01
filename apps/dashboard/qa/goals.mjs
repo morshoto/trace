@@ -66,7 +66,7 @@ test("jump menu agrees with indexed context across both languages and resync", a
     /OMIT_|codex_internal_context|goal_objective/,
   );
   await page
-    .getByRole("button", { name: /garden/ })
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
     .first()
     .click();
   for (const [locale, jump, label] of [

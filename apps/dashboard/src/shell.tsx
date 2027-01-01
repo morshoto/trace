@@ -28,7 +28,13 @@ import type { SessionExplorerProps } from "./pages/SessionExplorer/index.js";
 import type { SessionSampleProps } from "./pages/SessionSample/index.js";
 import type { Citation } from "./review.js";
 import { SkillContext } from "./skills.js";
-import { type ActiveDetail, DetailContext, ReviewContext } from "./timeline.js";
+import {
+  type ActiveDetail,
+  DetailContext,
+  ReadingPanel,
+  type ReviewAnchor,
+  ReviewContext,
+} from "./timeline.js";
 import "./shell.css";
 
 export function route(hash: string): Route {
@@ -71,10 +77,12 @@ export function Shell({
     (routeKey === "growth" && !local?.growth)
       ? "missing"
       : routeKey;
+  const skillsHeading = useRef<HTMLHeadingElement>(null);
   const [review, showReview] = useState<{
     key: Key;
     owner: Route;
     client: LocalClient;
+    anchor?: ReviewAnchor;
     skillLog?: ReplayV3;
     studio?: boolean;
   }>();
@@ -115,10 +123,30 @@ export function Shell({
   const onTarget = useCallback((found: boolean) => {
     if (!found) visit("missing");
   }, []);
+  const detach = useCallback(() => {
+    generation.current++;
+    origin.current = null;
+    restore.current = null;
+    visit(undefined);
+    present(undefined);
+    showReview(undefined);
+  }, []);
   function returnToReview() {
     generation.current++;
     visit(undefined);
   }
+  useLayoutEffect(() => {
+    if (!reviewing || !jump || agenda) return;
+    function exitCitation(event: KeyboardEvent) {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        event.stopImmediatePropagation();
+        generation.current++;
+        visit(undefined);
+      }
+    }
+    window.addEventListener("keydown", exitCitation, true);
+    return () => window.removeEventListener("keydown", exitCitation, true);
+  }, [reviewing, jump, agenda]);
   async function openEvidence(c: Citation) {
     if (!review || !reviewing) return;
     const ticket = ++generation.current;
@@ -140,18 +168,32 @@ export function Shell({
       origin.current = null;
     }
   }, [reviewing, jump]);
-  function openReview(key: Key, skillLog?: ReplayV3, studio = false) {
+  function openReview(
+    key: Key,
+    skillLog?: ReplayV3,
+    studio = false,
+    anchor?: ReviewAnchor,
+  ) {
     if (!local || (studio ? !local.share : !skillLog && !local.review)) return;
     if (document.activeElement instanceof HTMLElement)
       restore.current = {
         trigger: document.activeElement,
         top: window.scrollY,
       };
-    showReview({ key, owner: current, client: local, skillLog, studio });
+    showReview({
+      key,
+      anchor,
+      owner: current,
+      client: local,
+      skillLog,
+      studio,
+    });
   }
   useLayoutEffect(() => {
-    if (reviewing) window.scrollTo(0, 0);
-    else if (review) {
+    if (reviewing) {
+      if (review.studio) window.scrollTo(0, 0);
+      else if (review.skillLog) skillsHeading.current?.focus();
+    } else if (review) {
       restore.current = null;
       showReview(undefined);
     } else if (restore.current) {
@@ -230,6 +272,9 @@ export function Shell({
       reviewing && !review.studio && !review.skillLog && local?.review ? (
         <pages.review
           sessionKey={review.key}
+          embedded
+          key={JSON.stringify([review.anchor?.event, review.anchor?.item])}
+          anchor={review.anchor}
           load={local.review}
           suspended={!!agenda && !!editor}
           briefing={local.briefing}
@@ -249,6 +294,8 @@ export function Shell({
       reviewing && review.skillLog ? (
         <pages.skills
           sessionKey={review.key}
+          embedded
+          suspended={!!jump}
           log={review.skillLog}
           load={review.client.skills}
           evaluation={review.client.evaluation}
@@ -263,20 +310,22 @@ export function Shell({
       settings={settings}
       local={!!local}
       reviewing={
-        reviewing && !jump
+        reviewing && (review.studio || agenda)
           ? review.studio
             ? "studio"
-            : agenda
-              ? "oneOnOne"
-              : review.skillLog
-                ? "skills"
-                : "review"
+            : "oneOnOne"
           : undefined
       }
       exitReview={() => showReview(undefined)}
     >
       <SkillContext.Provider value={local ? openReview : undefined}>
-        <ReviewContext.Provider value={local?.review ? openReview : undefined}>
+        <ReviewContext.Provider
+          value={
+            local?.review
+              ? (key, anchor) => openReview(key, undefined, false, anchor)
+              : undefined
+          }
+        >
           <EvidenceContext.Provider
             value={
               reviewing && jump
@@ -296,18 +345,65 @@ export function Shell({
                   : undefined
               }
             >
-              <div hidden={reviewing && !jump}>{views[current]}</div>
+              <ReadingPanel.Provider
+                value={
+                  reviewing && !review.studio
+                    ? {
+                        key: review.key,
+                        anchor: review.anchor,
+                        detach,
+                        content: (
+                          <div
+                            className="reading-panel"
+                            hidden={!!jump || !!agenda}
+                          >
+                            {views.review}
+                            {views.skills && (
+                              <>
+                                <SkillsHeading
+                                  heading={skillsHeading}
+                                  back={() => showReview(undefined)}
+                                />
+                                {views.skills}
+                              </>
+                            )}
+                          </div>
+                        ),
+                      }
+                    : null
+                }
+              >
+                <div hidden={reviewing && (review.studio || !!agenda)}>
+                  {views[current]}
+                </div>
+              </ReadingPanel.Provider>
             </ExportContext.Provider>
           </EvidenceContext.Provider>
           {reviewing && agenda && views.oneOnOne}
-          <div hidden={!!jump || !!agenda}>
-            {views.studio}
-            {views.review}
-            {views.skills}
-          </div>
+          {views.studio}
         </ReviewContext.Provider>
       </SkillContext.Provider>
     </PageFrame>
+  );
+}
+
+function SkillsHeading({
+  heading,
+  back,
+}: {
+  heading: React.Ref<HTMLHeadingElement>;
+  back: () => void;
+}) {
+  const { m } = useLocale();
+  return (
+    <div className="reading-heading">
+      <button type="button" onClick={back}>
+        ← {m.reviewBack}
+      </button>
+      <h2 ref={heading} tabIndex={-1}>
+        {m.skills}
+      </h2>
+    </div>
   );
 }
 
@@ -346,7 +442,7 @@ function Frame({
       !reviewing &&
       (owner === "overview" || owner === "explorer" || owner === "growth"),
   );
-  const activeDetail = showingDetail && detail?.shortId;
+  const activeDetail = showingDetail && detail?.sessionTitle;
   const title = showingDetail ? m.detailHeading : m[current];
   const previous = useRef(current);
   useLayoutEffect(() => {
@@ -478,7 +574,9 @@ function Frame({
                   <bdi>{detail.directory}</bdi>
                 ))}
               <span aria-current="page">
-                {showingDetail && detail?.shortId ? detail.shortId : title}
+                {showingDetail && detail?.sessionTitle
+                  ? detail.sessionTitle
+                  : title}
               </span>
             </div>
           )}

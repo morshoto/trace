@@ -14,6 +14,8 @@ export const demoSearch: SessionSearch = async ({
   const rows = demo
     .map(({ key, events }) => ({
       ...key,
+      label: "Sample " + key.id,
+      labelSource: "recorded" as const,
       count: events.length,
       startedAt: events[0].time,
       lastActivity: events.filter((e) => e.time !== null).at(-1)?.time ?? null,

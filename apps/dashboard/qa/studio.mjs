@@ -12,7 +12,7 @@ const key = { provider: "codex", id: "harbor", revision: 2 };
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 async function enter(page) {
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Plan the harbor visit/ })
     .first()
     .click();
   await button(page, "Technical details").click();
