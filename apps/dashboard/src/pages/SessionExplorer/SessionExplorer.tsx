@@ -534,7 +534,6 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
             a.question.confidence === "observed" &&
             a.reply?.agent === null &&
             a.reply.confidence === "observed" &&
-            a.status === "choice" &&
             a.selected !== null &&
             a.question.options[a.selected] === a.reply.text,
         );
