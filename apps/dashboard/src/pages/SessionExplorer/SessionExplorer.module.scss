@@ -484,3 +484,27 @@ html:has(.explorer [aria-pressed="true"]:focus) {
     clear: both;
   }
 }
+
+.preview blockquote {
+  margin-block: 0 12px;
+  padding: 10px 12px;
+  border-radius: 0 var(--card-radius) var(--card-radius) 0;
+  background: var(--sidebar);
+  overflow-wrap: anywhere;
+}
+.preview h3 + p {
+  overflow-wrap: anywhere;
+  max-height: 6rem;
+  overflow: auto;
+}
+
+.preview .options {
+  margin: 0 0 12px;
+  padding-inline-start: 1.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--accent);
+  }
+}

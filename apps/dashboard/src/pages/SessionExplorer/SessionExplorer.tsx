@@ -1,6 +1,7 @@
 import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
+  Answer,
   SessionQuery,
   SessionSearch,
   SessionPage,
@@ -394,6 +395,42 @@ export function SessionExplorer({
                         {selected.labelSource === "derived" && (
                           <p>{m.derived}</p>
                         )}
+                        {detail && (
+                          <button
+                            ref={openPreview}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape" || e.key === "ArrowLeft") {
+                                e.preventDefault();
+                                section.current
+                                  ?.querySelector<HTMLButtonElement>(
+                                    "li button[aria-pressed=true]",
+                                  )
+                                  ?.focus();
+                              }
+                            }}
+                            type="button"
+                            onClick={() =>
+                              inspect(
+                                selected,
+                                result.items.indexOf(selected),
+                                true,
+                              )
+                            }
+                          >
+                            {m.openSession}
+                          </button>
+                        )}
+                        {detail && (
+                          <Excerpt
+                            key={JSON.stringify([
+                              selected.provider,
+                              selected.id,
+                              selected.revision,
+                            ])}
+                            row={selected}
+                            detail={detail}
+                          />
+                        )}
                         {title(selected) !== selected.id && (
                           <code>{selected.id}</code>
                         )}
@@ -419,45 +456,6 @@ export function SessionExplorer({
                             </div>
                           ))}
                         </dl>
-                        {detail && (
-                          <>
-                            <button
-                              ref={openPreview}
-                              onKeyDown={(e) => {
-                                if (
-                                  e.key === "Escape" ||
-                                  e.key === "ArrowLeft"
-                                ) {
-                                  e.preventDefault();
-                                  section.current
-                                    ?.querySelector<HTMLButtonElement>(
-                                      "li button[aria-pressed=true]",
-                                    )
-                                    ?.focus();
-                                }
-                              }}
-                              type="button"
-                              onClick={() =>
-                                inspect(
-                                  selected,
-                                  result.items.indexOf(selected),
-                                  true,
-                                )
-                              }
-                            >
-                              {m.openSession}
-                            </button>
-                            <Excerpt
-                              key={JSON.stringify([
-                                selected.provider,
-                                selected.id,
-                                selected.revision,
-                              ])}
-                              row={selected}
-                              detail={detail}
-                            />
-                          </>
-                        )}
                       </>
                     ) : (
                       <p>{m.previewHint}</p>
@@ -508,9 +506,9 @@ export function SessionExplorer({
 
 function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
   const { m } = useLocale();
-  const [result, set] = useState<{ text?: string } | "loading" | "failed">(
-    "loading",
-  );
+  const [result, set] = useState<
+    { text?: string; goal: boolean; choice?: Answer } | "loading" | "failed"
+  >("loading");
   useEffect(() => {
     let active = true;
     const { id, revision, provider } = row;
@@ -522,15 +520,28 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
           set("failed");
           return;
         }
-        const event = r.value.log?.events.find(
+        const prompt = r.value.log?.events.find(
           (e) =>
             e.agent === null &&
             e.confidence === "observed" &&
-            (e.kind === "prompt" ||
-              e.kind === "question" ||
-              e.kind === "reply"),
+            (e.kind === "prompt" || e.kind === "goal") &&
+            e.text.trim(),
         );
-        set({ text: event?.text });
+        const choice = r.value.answers?.find(
+          (a) =>
+            a.status === "choice" &&
+            a.question.agent === null &&
+            a.question.confidence === "observed" &&
+            a.reply?.agent === null &&
+            a.reply.confidence === "observed" &&
+            a.selected !== null &&
+            a.question.options[a.selected] === a.reply.text,
+        );
+        set({
+          text: prompt?.text,
+          goal: prompt?.kind === "goal",
+          choice,
+        });
       })
       .catch(() => {
         if (active) set("failed");
@@ -541,13 +552,37 @@ function Excerpt({ row, detail }: { row: Key; detail: Detail }) {
   }, [row, detail]);
   if (result === "loading") return <p>{m.loadingEvents}</p>;
   if (result === "failed") return <p>{m.previewUnavailable}</p>;
-  return result.text ? (
+  return (
     <>
-      <h3>{m.excerpt}</h3>
-      <blockquote>{result.text}</blockquote>
+      <h3>{result.goal ? m.logGoal : m.logPrompt}</h3>
+      {result.text ? (
+        <blockquote>{result.text}</blockquote>
+      ) : (
+        <p>{m.noPrompt}</p>
+      )}
+      <h3>{m.logChoice}</h3>
+      {result.choice ? (
+        <>
+          <p>{result.choice.question.text}</p>
+          <ul className={styles.options}>
+            {result.choice.question.options.map((option, index) => (
+              <li key={JSON.stringify([index, option])}>
+                {result.choice?.selected === index ? (
+                  <strong>
+                    <span>✓ {m.logChoice} · </span>
+                    <bdi>{option}</bdi>
+                  </strong>
+                ) : (
+                  <bdi>{option}</bdi>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>{m.noChoice}</p>
+      )}
     </>
-  ) : (
-    <p>{m.noExcerpt}</p>
   );
 }
 
