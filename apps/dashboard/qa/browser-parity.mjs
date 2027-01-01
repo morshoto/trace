@@ -94,6 +94,13 @@ async function exercise(engine, url) {
     await button("Revoke approval").click();
     await page.keyboard.press("Escape");
     await page.locator('nav a[href="#overview"]').click();
+    const overview = page.locator('nav a[href="#overview"]');
+    const recent = page.getByRole("button", { name: /harbor/ }).first();
+    await recent.click();
+    await activeDetail.waitFor();
+    await overview.press("Enter");
+    await activeDetail.waitFor({ state: "hidden", timeout: 1800 });
+    assert.ok(await recent.evaluate((el) => el === document.activeElement));
     await page.locator('nav a[href="#growth"]').click();
     await page.getByRole("combobox", { name: "Period" }).waitFor();
     assert.equal(await page.locator(".crumbs bdi").count(), 0);

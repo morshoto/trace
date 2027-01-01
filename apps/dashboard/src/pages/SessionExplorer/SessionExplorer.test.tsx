@@ -70,6 +70,9 @@ test("round trips a tool pair without crediting adjacent blocks", async () => {
   const button = (name: RegExp) => screen.getByRole("button", { name });
   const selected = () => screen.getByRole("article").textContent;
   await user.click(
+    await screen.findByRole("button", { name: /Show activity.*Tool call/ }),
+  );
+  await user.click(
     await screen.findByRole("button", { name: /2 · Tool call/ }),
   );
   await user.click(screen.getByRole("button", { name: "Technical details" }));
@@ -379,7 +382,7 @@ test("a new workspace cannot reuse a cursor or preview from its predecessor", as
   expect(screen.queryByText(/demo-0 <img>/)).toBeNull();
 });
 
-import { SessionDetail } from "../../timeline.js";
+import { type Detail, SessionDetail } from "../../timeline.js";
 
 test("replacing the active client drops a dialog even with the same revision key", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -439,6 +442,145 @@ test("review entry only opens the active revision after detail resolves", async 
 
 import { exchange, harbor } from "../../../qa/exchange-example.js";
 
+test("leading gaps share one disclosure before the first available turn", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = exchange("missing");
+  const detail: typeof client.detail = async (key) => {
+    const r = await client.detail(key);
+    if (r.ok && r.value.log) {
+      const entries = r.value.log.events;
+      entries[1] = {
+        ...entries[1],
+        kind: "gap",
+        role: "unknown",
+        confidence: "uncertain",
+        text: "partial",
+      };
+      r.value.session.events[1] = {
+        ...r.value.session.events[1],
+        kind: "gap",
+        reason: "partial",
+      };
+    }
+    return r;
+  };
+  render(<SessionDetail sessionKey={harbor} close={vi.fn()} detail={detail} />);
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(screen.getAllByText("Start unavailable")).toHaveLength(1);
+  const summary = within(list).getByRole("button", {
+    name: /Show activity.*Gap.*2.*Partial/,
+    expanded: false,
+  });
+  expect(list.querySelector('[data-event="line3"]')).toBeNull();
+  expect(
+    list.querySelector('[aria-pressed="true"]')?.getAttribute("data-event"),
+  ).toBe("line5");
+  expect(list.textContent).toContain("When?");
+  expect(list.textContent).toContain("Ready");
+  expect(list.textContent).not.toContain("Checking");
+  summary.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line2");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line3");
+  expect(document.activeElement?.textContent).toContain("Partial");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.textContent).toContain("When?");
+});
+
+test("the jump toolbar offers a global disclosure only for multiple activity runs", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const client = exchange("normal");
+  const { rerender } = render(
+    <SessionDetail
+      sessionKey={harbor}
+      close={vi.fn()}
+      detail={client.detail}
+    />,
+  );
+  await screen.findByRole("list", { name: "Event timeline" });
+  expect(
+    screen.queryByRole("button", { name: "Show all activity" }),
+  ).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: /Show activity.*Progress/ }),
+  );
+  expect(screen.getByText("Checking")).toBeTruthy();
+  rerender(
+    <SessionDetail
+      sessionKey={harbor}
+      close={vi.fn()}
+      detail={exchange("missing").detail}
+    />,
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Show all activity" }),
+  );
+  expect(screen.getByText("Checking")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Hide all activity" }));
+  expect(screen.queryByText("Checking")).toBeNull();
+  expect(screen.getByText("When?")).toBeTruthy();
+});
+
+test("a session without a v3 log keeps technical output out of the reading column", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const detail: Detail = async (key) => {
+    const result = await replayExample.detail(key);
+    if (result.ok) delete result.value.log;
+    return result;
+  };
+  render(<SessionExplorer search={replayExample.search} detail={detail} />);
+  await user.click(await screen.findByRole("button", { name: /shared/ }));
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  const summary = within(list).getByRole("button", {
+    name: /Show activity.*Tool call.*Tool result.*Gap/,
+  });
+  await user.click(summary);
+  expect(list.textContent).not.toContain("done");
+  await user.click(
+    within(list).getByRole("button", { name: /3 · Tool result/ }),
+  );
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
+  expect(screen.getByRole("article").textContent).toContain("done");
+});
+
+test("tool JSON is nested behind activity, while conversational JSON stays visible and inert", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  const raw = JSON.stringify({ checks: [{ output: "<img>".repeat(300) }] });
+  const code = '{"intent":"show <img> as code"}';
+  const detail: Detail = async (key) => {
+    const result = await replayExample.detail(key);
+    if (result.ok && result.value.log) {
+      const { session, log } = result.value;
+      const resultEvent = session.events[2];
+      if (resultEvent.kind === "tool") resultEvent.output = raw;
+      log.events[0].text = code;
+      log.events[4].text = code;
+    }
+    return result;
+  };
+  render(<SessionExplorer search={replayExample.search} detail={detail} />);
+  await user.click(await screen.findByRole("button", { name: /shared/ }));
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  expect(within(list).getAllByText(code)).toHaveLength(2);
+  expect(list.querySelector('[data-event="result"]')).toBeNull();
+  await user.click(
+    within(list).getByRole("button", {
+      name: /Show activity.*Tool call.*Tool result.*Gap/,
+    }),
+  );
+  expect(list.textContent).not.toContain("checks");
+  const output = within(list).getByRole("button", { name: /3 · Tool result/ });
+  await user.click(output);
+  await user.click(screen.getByRole("button", { name: "Technical details" }));
+  expect(screen.getByRole("article").textContent).toContain(raw);
+  expect(document.querySelector(".timeline img")).toBeNull();
+});
+
 test("distinguish goals and choices, preserving delayed replies and repeated options", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
@@ -454,6 +596,13 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
   expect(list.querySelector("[data-chosen=true]")?.textContent).toContain(
     "Later",
   );
+  expect(list.textContent).not.toContain("Checking");
+  await user.click(
+    within(list).getByRole("button", {
+      name: /(?:Progress ×|Show progress ·) 1$/,
+    }),
+  );
+  expect(list.textContent).toContain("Checking");
   expect(list.textContent?.indexOf("Checking")).toBeLessThan(
     list.textContent?.indexOf("午後") ?? 0,
   );
@@ -477,6 +626,42 @@ test("distinguish goals and choices, preserving delayed replies and repeated opt
     /Tool result/i,
   );
 });
+test("keyboard skips a folded run, then restores its disclosure and precise event target", async () => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const user = userEvent.setup();
+  render(
+    <SessionDetail
+      sessionKey={harbor}
+      close={vi.fn()}
+      detail={exchange("long").detail}
+    />,
+  );
+  const list = await screen.findByRole("list", { name: "Event timeline" });
+  const summary = within(list).getByRole("button", {
+    name: /Show (?:activity.*Progress ×|progress ·) 1,001/,
+  });
+  summary.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line1009");
+  expect(list.querySelector('[data-event="line508"]')).toBeNull();
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(summary);
+  await user.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line6");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.textContent).toContain("Checking");
+  const hide = within(list).getByRole("button", {
+    name: /Hide (?:activity.*Progress ×|progress ·) 1,001/,
+  });
+  hide.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(summary);
+  await user.type(screen.getByLabelText("Event number"), "505");
+  await user.click(screen.getByRole("button", { name: "Jump" }));
+  expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
+  expect(document.querySelectorAll("[data-event]").length).toBeLessThan(16);
+});
+
 test("a scoped jump expands progress and reveals the exact long item inertly", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const onTarget = vi.fn();
@@ -989,5 +1174,17 @@ test("Quick look pairs only the observed matching answer with its own question",
   const pane = within(screen.getByRole("complementary"));
   expect(await pane.findByText("Later")).toBeTruthy();
   expect(pane.getByText("When?")).toBeTruthy();
+  expect(pane.getByText("Soon")).toBeTruthy();
+  expect(pane.getByText("Later").closest("li")?.textContent).toContain("✓");
   expect(pane.queryByText("Desk")).toBeNull();
+});
+
+test("Quick look labels a goal without treating it as a user prompt", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange("goal")} />);
+  await user.hover(await screen.findByRole("button", { name: /harbor/ }));
+  const pane = within(screen.getByRole("complementary"));
+  expect(await pane.findByText("Plan a visit")).toBeTruthy();
+  expect(pane.getByRole("heading", { name: "Goal Prompt" })).toBeTruthy();
+  expect(pane.queryByRole("heading", { name: "Prompt" })).toBeNull();
 });

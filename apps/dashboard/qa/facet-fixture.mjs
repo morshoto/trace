@@ -10,6 +10,7 @@ export async function facetFixture(
   count = 1,
   activity = false,
   spreadDays = false,
+  metadataOnly = false,
 ) {
   const { root, cache, close } = await fixture(t, true);
   await close();
@@ -36,7 +37,11 @@ export async function facetFixture(
     const day = new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
     writeFileSync(
       join(root, `codex-project-${i}.jsonl`),
-      spreadDays ? input.replaceAll("2026-11-01", day) : input,
+      metadataOnly
+        ? input.split("\n")[0] + "\n"
+        : spreadDays
+          ? input.replaceAll("2026-11-01", day)
+          : input,
     );
   }
   const result = spawnSync(
@@ -52,7 +57,7 @@ export async function facetFixture(
     ],
     { env: { HOME: cache } },
   );
-  assert.equal(result.status, 3);
+  assert.equal(result.status, metadataOnly ? 0 : 3);
   assert.equal(JSON.parse(result.stdout).count, count);
   const view = await openDashboard(cache, root, true);
   t.after(() => view.close());

@@ -273,7 +273,10 @@ function ScopedDetail({
           onTarget={visit?.onTarget ?? onTarget}
         />
       ) : (
-        <output>{m.noEvents}</output>
+        <div className="timeline">
+          {exportAction && <div className="jump">{exportAction}</div>}
+          <output>{m.noEvents}</output>
+        </div>
       )}
     </section>
   );
@@ -362,9 +365,26 @@ function displayRows(replay: Replay) {
     answers.set(identity(a.question), a);
     if (a.reply) answers.set(identity(a.reply), a);
   }
-  let previous: LogEvent | undefined,
-    group = -1;
-  const groups = new Map<number, number>();
+  let previous: ReplayEvent | undefined;
+  let group = -1;
+  const groups = new Map<
+    number,
+    {
+      labels: Map<string, number>;
+      partial: boolean;
+      names: Set<string>;
+    }
+  >();
+  const commands = new Map<string, Set<string>>();
+  for (const run of replay.log?.executions ?? []) {
+    if (!run.names.length) continue;
+    const names = commands.get(run.event) ?? new Set<string>();
+    for (const name of run.names) {
+      if (names.size === 3) break;
+      names.add(name);
+    }
+    commands.set(run.event, names);
+  }
   const jumps: { i: number; e: LogEvent }[] = [];
   const rows = links.rows.map((row, i) => {
     const contents = items.get(row.event.id) ?? [];
@@ -379,21 +399,60 @@ function displayRows(replay: Replay) {
         jumps.push({ i, e });
     }
     const first = contents[0];
-    const progress = contents.length === 1 && first.kind === "progress";
-    if (progress) {
-      if (
-        previous?.kind !== "progress" ||
-        previous.agent !== first.agent ||
-        previous.order + 1 !== first.order ||
-        previous.source.segment !== first.source.segment
-      )
-        group = i;
-      groups.set(group, (groups.get(group) ?? 0) + 1);
+    // A physical tool row can carry multiple questions. Prefer the normalized
+    // event and use only the recorded kind when the optional log is absent.
+    const kind = first?.kind ?? row.event.kind;
+    if (
+      contents.length > 1 ||
+      !(kind === "progress" || kind === "gap" || kind === "tool")
+    ) {
+      previous = undefined;
+      return { ...row, contents, group: null };
     }
-    previous = first;
-    return { ...row, contents, group: progress ? group : null };
+    if (
+      !previous ||
+      previous.source.agent !== row.event.source.agent ||
+      previous.order + 1 !== row.event.order
+    )
+      group = i;
+    previous = row.event;
+    const summary = groups.get(group) ?? {
+      labels: new Map<string, number>(),
+      partial: false,
+      names: new Set<string>(),
+    };
+    const label = kind === "tool" ? row.label : kind;
+    summary.labels.set(label, (summary.labels.get(label) ?? 0) + 1);
+    summary.partial ||=
+      kind === "gap" &&
+      (first?.text === "partial" ||
+        (row.event.kind === "gap" && row.event.reason === "partial"));
+    for (const name of commands.get(row.event.id) ?? [])
+      if (summary.names.size < 3) summary.names.add(name);
+    groups.set(group, summary);
+    return { ...row, contents, group };
   });
-  return { ...links, rows, groups, answers, jumps };
+  const firstTurn = rows.findIndex((r) => r.group === null);
+  const firstEntry = rows[firstTurn]?.contents[0];
+  const missingStart = replay.log
+    ? rows[0].contents[0]?.kind === "gap" ||
+      !(
+        firstEntry?.kind === "prompt" ||
+        firstEntry?.kind === "goal" ||
+        (firstEntry?.kind === "message" &&
+          firstEntry.role === "developer" &&
+          firstEntry.confidence === "observed")
+      )
+    : rows[0].event.kind === "gap";
+  return {
+    ...links,
+    rows,
+    groups,
+    answers,
+    jumps,
+    opening: Math.max(0, firstTurn),
+    missingStart,
+  };
 }
 type TimelineProps = Pick<DetailProps, "target" | "onTarget"> & {
   replay: Replay;
@@ -426,6 +485,8 @@ function Timeline({
   const {
     rows,
     groups,
+    opening,
+    missingStart,
     answers,
     lookup,
     jumps,
@@ -459,12 +520,10 @@ function Timeline({
     ambiguous: m.logAmbiguous,
     "free-text": m.logFree,
   };
-  const [index, select] = useState(0),
+  const [index, select] = useState(opening),
     [item, selectItem] = useState(0);
   const [top, setTop] = useState(0);
-  const [folded, fold] = useState<Set<number>>(
-    () => new Set([...groups].filter(([, n]) => n > 1).map(([i]) => i)),
-  );
+  const [folded, fold] = useState<Set<number>>(() => new Set(groups.keys()));
   const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
@@ -513,11 +572,11 @@ function Timeline({
   function stamp(time: number | null) {
     return time === null ? m.unknownDate : new Date(time).toISOString();
   }
-  function jump(i: number, part = 0, full = false) {
+  function jump(i: number, part = 0, full = false, reveal = true) {
     const row = rows[i];
     if (!row) return;
     const g = row.group;
-    if (g !== null)
+    if (g !== null && reveal)
       fold((s) => {
         if (!s.has(g)) return s;
         const n = new Set(s);
@@ -533,7 +592,7 @@ function Timeline({
       i === index &&
       item === part &&
       !full &&
-      (g === null || !folded.has(g))
+      (!reveal || g === null || !folded.has(g))
     ) {
       pending.current = null;
       viewport.current
@@ -651,38 +710,50 @@ function Timeline({
     }
     revealCitation(button);
   });
-  function toggle(group: number) {
-    const next = new Set(folded);
-    if (next.has(group)) next.delete(group);
-    else {
-      next.add(group);
-      if (current.group === group) {
-        select(group);
-        selectItem(0);
-      }
-    }
+  function collapse(group: number) {
+    const next = new Set(folded).add(group);
+    pending.current = { index: group, item: 0 };
+    select(group);
+    selectItem(0);
     fold(next);
+  }
+  function activityLabel(i: number) {
+    const summary = groups.get(i);
+    if (!summary) return "";
+    const show = folded.has(i);
+    if (summary.labels.size === 1 && summary.labels.has("progress"))
+      return (
+        (show ? m.logShow : m.logHide) +
+        " · " +
+        number(summary.labels.get("progress") ?? 0)
+      );
+    const labels = [...summary.labels].map(
+      ([label, count]) =>
+        (label === "progress" ? m.logProgress : describe(label)) +
+        " × " +
+        number(count),
+    );
+    if (summary.partial) labels.push(m.incomplete);
+    return [
+      show ? m.showActivity : m.hideActivity,
+      ...summary.names,
+      ...labels,
+    ].join(" · ");
   }
   const selected = current.contents.find((e) => e.item === item);
   const body = (entry: LogEvent | undefined, raw: ReplayEvent) => {
-    if (entry?.kind === "gap") {
-      if (entry.text === "partial") return m.incomplete;
-      if (entry.text === "omitted") return m.gap;
-    }
-    return entry && entry.kind !== "tool" && entry.kind !== "gap"
-      ? entry.text
-      : content(raw);
+    if (entry?.kind === "gap")
+      return entry.text === "partial" ? m.incomplete : m.gap;
+    return entry && entry.kind !== "tool" ? entry.text : content(raw);
   };
   return (
     <>
-      {replay.log && rows[0].contents[0]?.kind === "gap" && (
-        <p>{m.logMissing}</p>
-      )}
+      {missingStart && <p>{m.logMissing}</p>}
       <div className="jump">
         <h3>
           {number(rows.length)} {m.timelineCount(rows.length)}
         </h3>
-        {groups.size > 0 && (
+        {groups.size > 1 && (
           <button
             type="button"
             onClick={() => {
@@ -760,21 +831,24 @@ function Timeline({
                 aria-posinset={i + 1}
                 aria-setsize={rows.length}
               >
-                {g === i && (
+                {g === i && !folded.has(i) && (
                   <button
                     className={styles.action}
                     type="button"
-                    aria-expanded={!folded.has(i)}
-                    onClick={() => toggle(i)}
+                    aria-expanded="true"
+                    onClick={() => collapse(i)}
                   >
-                    {folded.has(i) ? m.logShow : m.logHide} · {groups.get(i)}
+                    {activityLabel(i)}
                   </button>
                 )}
                 {(row.contents.length ? row.contents : [undefined]).map(
                   (entry) => {
                     const part = entry?.item ?? 0;
                     const k = row.event.id + ":" + part;
-                    const text = body(entry, row.event);
+                    const text =
+                      (entry?.kind ?? row.event.kind) === "tool"
+                        ? m.logToolDetails
+                        : body(entry, row.event);
                     const collapsed = g !== null && folded.has(g);
                     const long = text.length > 420;
                     const answer = answers.get(k);
@@ -796,8 +870,11 @@ function Timeline({
                           data-event={row.event.id}
                           data-item={part}
                           data-speaker={entry?.role ?? "unknown"}
-                          className={styles.message}
-                          tabIndex={active ? 0 : -1}
+                          className={
+                            collapsed ? styles.activity : styles.message
+                          }
+                          aria-expanded={collapsed ? false : undefined}
+                          tabIndex={active || collapsed ? 0 : -1}
                           aria-pressed={active}
                           onPointerDown={(event) => {
                             pointerStart.current = {
@@ -851,23 +928,34 @@ function Timeline({
                                 e.key === "ArrowUp" || e.key === "End"
                                   ? (rows[dest].contents.at(-1)?.item ?? 0)
                                   : 0,
+                                false,
+                                false,
                               );
                             }
                           }}
                         >
-                          <span aria-hidden="true" className={styles.avatar}>
-                            {(entry?.role ?? "unknown") === "developer"
-                              ? "●"
-                              : (entry?.role ?? "unknown") === "assistant"
-                                ? "✦"
-                                : "·"}
-                          </span>
-                          <strong>
-                            {i + 1} · {describeEntry(entry, row.label)}
-                          </strong>
-                          <span className={styles.stamp}>
-                            {stamp(row.time)}
-                          </span>
+                          {collapsed ? (
+                            <strong>{activityLabel(i)}</strong>
+                          ) : (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className={styles.avatar}
+                              >
+                                {(entry?.role ?? "unknown") === "developer"
+                                  ? "●"
+                                  : (entry?.role ?? "unknown") === "assistant"
+                                    ? "✦"
+                                    : "·"}
+                              </span>
+                              <strong>
+                                {i + 1} · {describeEntry(entry, row.label)}
+                              </strong>
+                              <span className={styles.stamp}>
+                                {stamp(row.time)}
+                              </span>
+                            </>
+                          )}
                           {!collapsed && (
                             <span className={styles.prose}>
                               {long && !expanded.has(k)
@@ -995,7 +1083,9 @@ function Timeline({
                   " · " + m.agent + " " + event.source.agent}
                 {parentUuid && " · " + m.parent + " " + parentUuid}
               </p>
-              <p className="event-content">{body(selected, event)}</p>
+              <p className="event-content">
+                {event.kind === "gap" ? event.reason : body(selected, event)}
+              </p>
               {links.map(
                 ([label, dest]) =>
                   dest !== undefined && (

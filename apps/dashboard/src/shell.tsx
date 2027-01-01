@@ -342,7 +342,9 @@ function Frame({
   const heading = useRef<HTMLHeadingElement>(null);
   const [detail, setDetail] = useState<ActiveDetail>();
   const showingDetail = Boolean(
-    detail && !reviewing && (owner === "overview" || owner === "explorer"),
+    detail &&
+      !reviewing &&
+      (owner === "overview" || owner === "explorer" || owner === "growth"),
   );
   const activeDetail = showingDetail && detail?.shortId;
   const title = showingDetail ? m.detailHeading : m[current];
@@ -392,7 +394,7 @@ function Frame({
                   )
                     return;
                   if (reviewing) exitReview?.();
-                  if (id === "explorer" && owner === id && detail) {
+                  if (owner === id && detail) {
                     // Same-fragment links do not dispatch hashchange.
                     event.preventDefault();
                     detail.close();
