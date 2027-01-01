@@ -5,6 +5,8 @@ import type { SessionRow, Key } from "./ports.js";
 import type { Projected } from "./summary.js";
 import { readWorkspace, type WorkspaceV3 } from "./replay-v3.js";
 import type { StatsFilters } from "./stats.js";
+import { plainTitle } from "./preview-title.js";
+
 function safe(value: unknown) {
   return typeof value === "string" &&
     value.trim() &&
@@ -83,9 +85,14 @@ export function preview(
   dirs: Map<string, Directory>,
 ) {
   if (!item) throw Error("Missing session");
+  const recorded = plainTitle(item.summary.title, item.row.id);
   return {
-    label: item.summary.title ?? item.row.id,
-    labelSource: item.summary.title ? ("recorded" as const) : ("id" as const),
+    label: recorded ?? item.derived ?? item.row.id,
+    labelSource: recorded
+      ? ("recorded" as const)
+      : item.derived
+        ? ("derived" as const)
+        : ("id" as const),
     directory: resolveDirectory(item, dirs),
     executionCount:
       item.summary.hours?.reduce(

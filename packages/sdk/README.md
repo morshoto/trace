@@ -39,6 +39,16 @@ absolute source paths are stored in these projections. Cache creation uses
 0700 for directories and 0600 for files. The checksum catches accidental
 damage. It cannot authenticate an index written by another local process.
 
+Facet queries may use a short first user request as a private display label
+when the recorded title is absent or unsafe. Sync indexes only a byte count
+for an observed opening, bounded to the first 32 KiB and 32 records. Older
+v4 summaries remain readable and gain this field on the next sync. Queries
+check the opening against verified source bytes. Warm reads use the existing
+validation descriptor and recheck its stamp. The dashboard watcher retains no
+request text. Unknown authorship, unsupported shapes, structured messages,
+credential indicators and missing starts can leave the label unavailable.
+The text checks are conservative heuristics, not a general redaction system.
+
 Sync reuses unchanged fingerprints and complete prefixes. It drops deleted
 sources on a successful scan. Views validate sources and the pinned index, then
 combine only readable latest revisions. Multi-source queries

@@ -16,6 +16,7 @@ import {
 } from "./stats.js";
 import { fold, possible, utcDay, type Projected } from "./summary.js";
 import { hash, hashPrefix, readSource, replayDigest } from "./sync.js";
+import { openingLabel } from "./preview-title.js";
 
 export type Inspection = Extract<ReturnType<Reader["read"]>, { ok: true }>;
 const identity = ({ provider, id, revision }: Key) =>
@@ -72,19 +73,28 @@ async function projections(
   project: (file: Checkpoint, bytes: Buffer) => Checkpoint,
   monitor?: ReturnType<typeof sourceWatch>,
   reusable: (file: Checkpoint) => boolean = () => true,
+  includeTitles = false,
 ) {
+  // Resolve only during a verified query. Never attach source text to a
+  // pinned checkpoint, watcher, cursor or keyword cache.
+  function projectRow(file: Checkpoint, bytes: Buffer) {
+    const size = includeTitles && file.summary.opening;
+    return size && size <= file.offset
+      ? { ...file, derived: openingLabel(file.row, bytes.subarray(0, size)) }
+      : file;
+  }
   const cached = new Map<string, Checkpoint>();
   if (monitor) {
     const listings = new Map<string, Set<string>>();
     const wanted = new Set(keys.map(identity));
     for (const file of files) {
       const id = identity(file.row);
-      if (
-        wanted.has(id) &&
-        reusable(file) &&
-        monitor.valid(file.fingerprint, listings)
-      )
-        cached.set(id, file);
+      if (!wanted.has(id) || !reusable(file)) continue;
+      const size = includeTitles && file.summary.opening;
+      const prefix =
+        size && size <= file.offset ? Buffer.alloc(size) : undefined;
+      if (monitor.valid(file.fingerprint, listings, prefix))
+        cached.set(id, prefix ? projectRow(file, prefix) : file);
     }
   }
   const remaining = cached.size
@@ -94,7 +104,7 @@ async function projections(
     root,
     files,
     remaining,
-    project,
+    (file, bytes) => projectRow(project(file, bytes), bytes),
     monitor,
   );
   function finish() {
@@ -313,6 +323,8 @@ export function createSessionBrowser(
         scoped,
         (file) => file,
         monitor,
+        undefined,
+        filters.facets,
       );
       const value = aggregate([...found.values()], filters);
       value.coverage = coverage(scoped.length, found, value.sessions);
@@ -380,6 +392,7 @@ export function createSessionBrowser(
         },
         monitor,
         decided,
+        rich,
       );
       const within = (date: string) =>
         (!from || date >= from) && (!to || date <= to);

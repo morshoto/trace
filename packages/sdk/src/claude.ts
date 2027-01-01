@@ -70,6 +70,70 @@ function attribution(
   return uncertain ? "unknown" : "developer";
 }
 
+// A projection locator is an untrusted hint. Recheck origin and content
+// shape using the same attribution as the full reader before returning text.
+export function claudeOpening(rows: ReturnType<typeof record>[], id: string) {
+  const first = rows[0],
+    row = rows.at(-1);
+  if (
+    !first ||
+    !row ||
+    first.sessionId !== id ||
+    row.sessionId !== id ||
+    (rows.length !== 1 && !(rows.length === 2 && first.type === "summary")) ||
+    row.type !== "user" ||
+    row.message?.role !== "user" ||
+    row.parentUuid !== null ||
+    !validId(row.uuid)
+  )
+    return;
+  const known =
+    row.version === "2.1.231" ||
+    (first.type === "summary" &&
+      first.version === "synthetic-1" &&
+      row.version === first.version);
+  if (attribution(row, known, false) !== "developer") return;
+  // User-role envelopes may carry an automated tool result, context or
+  // generated continuation. Unknown wrappers are ineligible for a preview.
+  if (
+    !Object.keys(row).every((key) =>
+      [
+        "sessionId",
+        "version",
+        "uuid",
+        "parentUuid",
+        "type",
+        "message",
+        "timestamp",
+        "cwd",
+        "userType",
+        "entrypoint",
+        "gitBranch",
+        "slug",
+        "permissionMode",
+        "promptId",
+        "isMeta",
+        "isSidechain",
+        "isCompactSummary",
+        "isVisibleInTranscriptOnly",
+      ].includes(key),
+    ) ||
+    !Object.keys(row.message).every(
+      (key) => key === "role" || key === "content",
+    )
+  )
+    return;
+  const content = row.message.content;
+  if (typeof content === "string") return content;
+  if (
+    Array.isArray(content) &&
+    content.length === 1 &&
+    content[0]?.type === "text" &&
+    Object.keys(content[0]).every((key) => key === "type" || key === "text")
+  )
+    return content[0].text;
+}
+
 export const claudeReader = {
   provider: "claude",
   read(raw) {
@@ -256,7 +320,11 @@ export const claudeReader = {
       if (!summarized && header.revision == null)
         session.revision = Math.max(session.revision, session.events.length);
       const replay = finish(session, times);
-      return project(replay.ok ? { ...replay, details } : replay, accepted);
+      return project(
+        replay.ok ? { ...replay, details } : replay,
+        accepted,
+        raw,
+      );
     } catch {
       return { ok: false, error: "malformed" };
     }

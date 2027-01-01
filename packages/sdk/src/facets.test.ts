@@ -146,7 +146,9 @@ test("compose UTC execution hour and permitted search before paging", async ({
       await search({ ...filter, keyword, directory: "unknown" }),
     ).toMatchObject({
       value: {
-        items: [{ id: "c", label: "c", labelSource: "id", executionCount: 1 }],
+        items: [
+          { id: "c", label: "Café", labelSource: "derived", executionCount: 1 },
+        ],
       },
     });
   for (const keyword of ["EXCLUDED", "questionItemId", "[omitted]"])
