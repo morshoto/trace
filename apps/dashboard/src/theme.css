@@ -10,6 +10,7 @@
   --chart: light-dark(#128568, #5ecba9);
   --sidebar: light-dark(#f6f8f9, #191b1b);
   --selection: light-dark(#e4f6f0, #183d35);
+  --current-label: light-dark(#086e5c, #78e2be);
   --card-radius: 15px;
   --card-gap: 20px;
   --frame-width: clamp(68rem, 44rem + 30vw, 88rem);
