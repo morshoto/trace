@@ -324,6 +324,9 @@ test("stale view-only history shows saved scores without evaluation controls or 
   expect((await screen.findByRole("meter")).getAttribute("value")).toBe("50");
   expect(screen.getByText(/Evidence unavailable/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Evaluate" })).toBeNull();
+  expect(
+    within(screen.getByRole("table")).queryAllByText(/Evidence excerpts/),
+  ).toHaveLength(0);
   expect(within(screen.getByRole("figure")).queryByRole("button")).toBeNull();
 });
 test("a different job completing first never becomes the confirmed result", async () => {
@@ -481,6 +484,7 @@ test.each([
 });
 
 import { LocaleProvider } from "../../locale.js";
+
 test.each([
   "en",
   "ja",
@@ -520,8 +524,8 @@ test.each([
   expect(screen.queryByRole("combobox")).toBeNull();
 });
 
-import { exchange, harbor } from "../../../qa/exchange-example.js";
 import { normalEvaluation } from "../../../qa/evaluation-example.js";
+import { exchange, harbor } from "../../../qa/exchange-example.js";
 import { en } from "../../en.js";
 
 test("embedded empty state offers only the eligible explicit action with no placeholder scores", async () => {
