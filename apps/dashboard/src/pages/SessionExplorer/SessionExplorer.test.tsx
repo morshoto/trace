@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { exchange } from "../../../qa/exchange-example.js";
 import { replayExample } from "../../../qa/replay-example.js";
 import { demoDetail, demoSearch } from "../../demo-search.js";
 import { SessionExplorer } from "./index.js";
@@ -239,9 +240,9 @@ test("focused preview uses exact keys, rejects a late response and returns after
   const preview = screen.getByRole("complementary", {
     name: "Session preview",
   });
-  const button = screen.getByRole("button", { name: "Preview session 2" });
+  const button = screen.getAllByRole("button", { pressed: false }).at(-1)!;
   act(() => button.focus());
-  await user.keyboard("{Enter}");
+  await user.keyboard("{ArrowRight}");
   const open = within(preview).getByRole("button", { name: "Open session" });
   expect(document.activeElement).toBe(open);
   await act(async () => release());
@@ -276,7 +277,7 @@ test("discard a foreign revision and clear its preview on filter changes", async
   await user.type(screen.getByLabelText("Keyword"), "z");
   expect(screen.queryByText("Preview unavailable.")).toBeNull();
 });
-test("only observed prompts, questions or replies are eligible for preview", async () => {
+test("an unrelated message cannot substitute for a missing prompt", async () => {
   const user = userEvent.setup();
   const detail = async (key: Key) => {
     const data = await evidence(key);
@@ -285,9 +286,7 @@ test("only observed prompts, questions or replies are eligible for preview", asy
   };
   render(<SessionExplorer facets search={richPage} detail={detail} />);
   await user.hover(await screen.findByText("Study plan"));
-  expect(
-    await screen.findByText("No recorded prompt, question or reply."),
-  ).toBeTruthy();
+  expect(await screen.findByText("No recorded prompt")).toBeTruthy();
   expect(screen.queryByText(/<img>/)).toBeNull();
 });
 test("preview focus can return directly to the same row across pages", async () => {
@@ -967,4 +966,27 @@ test.each([
   await user.click(await screen.findByRole("button", { name: /調査/ }));
   await screen.findByRole("button", { name: "Show all" });
   expect(ranks()).toHaveLength(5);
+});
+
+test("Quick look prioritizes the prompt and labels missing choice evidence", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets search={richPage} detail={evidence} />);
+  await user.hover(await screen.findByText("Study plan"));
+  const pane = screen.getByRole("complementary");
+  const prompt = await within(pane).findByText("demo-0 <img> 参考");
+  expect(within(pane).getByText("No verified choice")).toBeTruthy();
+  expect(
+    prompt.compareDocumentPosition(pane.querySelector("dl")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test("Quick look pairs only the observed matching answer with its own question", async () => {
+  const user = userEvent.setup();
+  render(<SessionExplorer facets {...exchange()} />);
+  await user.hover(await screen.findByRole("button", { name: /harbor/ }));
+  const pane = within(screen.getByRole("complementary"));
+  expect(await pane.findByText("Later")).toBeTruthy();
+  expect(pane.getByText("When?")).toBeTruthy();
+  expect(pane.queryByText("Desk")).toBeNull();
 });

@@ -532,3 +532,13 @@ export const VerifiedAndUnavailableIntervals: Story = {
     return <SessionExplorer facets {...client} detail={detail} />;
   },
 };
+
+export const QuickLook: Story = {
+  parameters: { local: true },
+  render: () => <SessionExplorer facets {...exchange()} />,
+  play: async ({ canvas }) => {
+    const row = await canvas.findByRole("button", { name: /harbor/ });
+    await userEvent.hover(row);
+    await expect(await canvas.findByText("Later")).toBeVisible();
+  },
+};
