@@ -577,7 +577,7 @@ test("a genuine zero retains its explanation, excerpt count and exact source tur
 });
 
 test("the bundled profile defines each of its six axes independently of the recorded result", async () => {
-  const { key, client } = normalEvaluation("ready");
+  const { key, client } = normalEvaluation("complete");
   render(<SkillMap {...base} embedded sessionKey={key} evaluation={client} />);
   const table = await screen.findByRole("table");
   for (const meaning of Object.values(en.skillMeaning))
@@ -600,4 +600,28 @@ test("a mismatched excerpt cannot label a turn or enable a jump", async () => {
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("夕方")).toBeNull();
   expect(screen.queryByRole("meter")).toBeNull();
+});
+
+test("returning from an evidence hop keeps the same local evaluation mounted", async () => {
+  const fixture = evaluationFixture("ready");
+  const props = { ...base, embedded: true, evaluation: fixture.client };
+  const view = render(<SkillMap {...props} />);
+  await userEvent.selectOptions(
+    await screen.findByLabelText("Profile"),
+    "team",
+  );
+  view.rerender(
+    <SkillMap {...props} suspended sessionKey={{ ...base.sessionKey }} />,
+  );
+  view.rerender(<SkillMap {...props} sessionKey={{ ...base.sessionKey }} />);
+  expect(fixture.calls).toEqual(["open"]);
+  expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("team");
+});
+test("a historical entry flagged unavailable cannot reveal leftover evidence", async () => {
+  const fixture = evaluationFixture("ready");
+  fixture.view.reports[0].evidenceAvailable = false;
+  render(<SkillMap {...base} embedded evaluation={fixture.client} />);
+  await screen.findByText(en.evalStale);
+  expect(screen.queryByRole("figure")).toBeNull();
+  expect(screen.queryByText(/午後/)).toBeNull();
 });
