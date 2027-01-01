@@ -139,6 +139,13 @@ function ScopedDetail({
     return () => setDetail?.(undefined);
   }, [setDetail, close, log, onDirectory, visit, m.missingDirectory]);
   const back = useRef<HTMLButtonElement>(null);
+  // Loading controls move into the summary once a log is available.
+  const restoreBack = useRef(false);
+  useLayoutEffect(() => {
+    if (log && restoreBack.current && document.activeElement === document.body)
+      back.current?.focus({ preventScroll: true });
+    restoreBack.current = false;
+  }, [log]);
   useLayoutEffect(() => {
     if (visit && !visit.target && (log || state === "failed"))
       back.current?.focus({ preventScroll: true });
@@ -153,12 +160,13 @@ function ScopedDetail({
     const key = { provider, id, revision };
     detail(key)
       .then((response) => {
-        if (active)
-          setState(
-            response.ok && matches(key, response.value)
-              ? response.value
-              : "failed",
-          );
+        if (!active) return;
+        restoreBack.current = document.activeElement === back.current;
+        setState(
+          response.ok && matches(key, response.value)
+            ? response.value
+            : "failed",
+        );
       })
       .catch(() => {
         if (active) setState("failed");
