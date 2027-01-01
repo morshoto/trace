@@ -491,6 +491,14 @@ export const ja = {
   openSession: "セッションを開く",
   previewHint: "セッションを選ぶと詳細を確認できます。",
   previewUnavailable: "プレビューを表示できません。",
+  skillMeaning: {
+    reasoning: "制約が技術的な選択にどう影響したか。",
+    decomposition: "作業をどう分け、前提となる作業をどの順序にしたか。",
+    alternatives: "選択肢の利点と欠点をどう比較したか。",
+    risk: "どこで失敗する可能性があり、影響をどう抑えたか。",
+    validation: "予想と実際の結果をどう照らし合わせたか。",
+    decisions: "何をどの条件で選択し、何を保留したか。",
+  },
   skillScale:
     "100点満点です。0点は反証が記録された場合です。根拠が不足するときは採点しません。",
   skillEvidenceCount: "根拠の抜粋数",

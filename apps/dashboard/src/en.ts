@@ -489,6 +489,14 @@ export const en = {
   openSession: "Open session",
   previewHint: "Choose a session to preview its details.",
   previewUnavailable: "Preview unavailable.",
+  skillMeaning: {
+    reasoning: "How constraints affect a technical choice.",
+    decomposition: "How the work is divided and prerequisites are ordered.",
+    alternatives: "How options and tradeoffs are compared.",
+    risk: "What could fail and how the impact is limited.",
+    validation: "How predictions are checked against results.",
+    decisions: "What was chosen or deferred, and under which conditions.",
+  },
   skillScale:
     "Scores run from 0 to 100. A score of zero requires recorded counterevidence. Missing evidence has no score.",
   skillEvidenceCount: "Evidence excerpts",
