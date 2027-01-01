@@ -134,7 +134,8 @@ for (const provider of ["codex", "claude"])
         await page.getByLabel("Keyword").fill("review");
         await page.getByLabel("From (UTC)").fill("2026-01-02");
         await page.getByLabel("Through (UTC)").fill("2026-01-02");
-        await page.getByRole("button", { name: /shared/ }).click();
+        const title = provider === "claude" ? /^review\b/ : /shared/;
+        await page.getByRole("button", { name: title }).click();
         const article = page.getByRole("article", { name: "Selected event" });
         const buttons = page.locator("button[data-event]");
         await buttons.first().waitFor();
