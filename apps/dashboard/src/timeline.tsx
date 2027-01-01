@@ -674,6 +674,9 @@ function Timeline({
         ) {
           alignment.current = button;
           revealCitation(button);
+        } else {
+          // The timeline can extend below the browser even at its scroll limit.
+          button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         }
         setTop(box.scrollTop);
       }
