@@ -569,6 +569,11 @@ test("open a specific recorded decision inside Detail and restore the turn", asy
     const panel = await screen.findByRole("article", { name: "Notes?" });
     expect(log.closest("section.session-reading")?.contains(panel)).toBe(true);
     expect(log.closest("[hidden]")).toBeNull();
+    expect((trigger as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Skill Map" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
       "Session Detail",
     );
@@ -623,8 +628,8 @@ test("closing Detail discards its embedded review before another revision opens"
     ).toBeNull();
     expect(load).toHaveBeenCalledTimes(1);
     await user.keyboard("{Escape}");
-    expect(await screen.findByText("Next revision")).toBe(
-      document.activeElement?.querySelector("strong"),
+    expect(await screen.findByRole("button", { name: /Next revision/ })).toBe(
+      document.activeElement,
     );
   } finally {
     location.hash = previous;
