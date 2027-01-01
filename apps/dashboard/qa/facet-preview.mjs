@@ -8,6 +8,14 @@ test("offline keyboard preview keeps filter state and exact revision after a jum
   await dir.selectOption({ label: "team" });
   await page.getByLabel("Keyword").fill("確認");
   await row.focus();
+  await page.locator("li button[aria-pressed=true]").first().waitFor();
+  assert.ok(
+    await row.evaluate((el) =>
+      [...el.querySelectorAll("span")].every(
+        (s) => getComputedStyle(s).color === getComputedStyle(el).color,
+      ),
+    ),
+  );
   assert.match(await row.innerText(), /2 executions/);
   const aside = page.getByRole("complementary");
   await aside.getByText("確認").waitFor();
