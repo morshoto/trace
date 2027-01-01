@@ -407,6 +407,20 @@ test("credential cues and raw JSON scalars cannot be previewed on either provide
     "API key123",
     "token123",
     "暗証番号1234",
+    "Exit code 0",
+    "Command output Done",
+    "Tool call completed",
+    "Process exited with code 1",
+    "Tool-call result",
+    "Shell output Done",
+    "Tool invocation finished",
+    "Execution result Passed",
+    "Function call complete",
+    "Tool response synthetic",
+    "Wall time 0 seconds",
+    "終了コード 0",
+    "ツール呼び出し完了",
+    "コマンド出力 完了",
     "Here is my PIN 1234",
     "OTP 12345",
     "SSH passphrase orange",
@@ -523,4 +537,111 @@ test("truncated or shortened requests do not supply recorded or derived text", (
       ).toBe("id");
     }
   }
+});
+
+test("user-shaped tool and context wrappers are excluded from both preview paths", async ({
+  onTestFinished,
+}) => {
+  const { root, cache, sync } = sample(onTestFinished);
+  const text = "Compare the tulips";
+  const titleRow = user(text);
+  const [meta, request] = rows(text);
+  const source = { type: "tool_result" };
+  const toolUseResult = { stdout: "Example synthetic tool answer" };
+  const message = {
+    ...titleRow.message,
+    content: [{ type: "text", text, source }],
+  };
+  for (const [a, b] of [
+    [
+      { ...titleRow, role: "tool" },
+      { ...request, payload: { ...request.payload, role: "tool" } },
+    ],
+    [
+      { ...titleRow, message: { ...titleRow.message, tool_call_id: "event" } },
+      { ...request, payload: { ...request.payload, tool_call_id: "call" } },
+    ],
+    [
+      { ...titleRow, toolUseResult },
+      { ...request, payload: { ...request.payload, toolUseResult } },
+    ],
+    [
+      { ...titleRow, message },
+      { ...request, payload: { ...request.payload, provenance: source } },
+    ],
+    [
+      { ...titleRow, message: { ...titleRow.message, source } },
+      { ...request, source_tool_namespace: "shell" },
+    ],
+    [
+      { ...titleRow, source: { type: "context" } },
+      {
+        ...request,
+        payload: { ...request.payload, source: { type: "context" } },
+      },
+    ],
+    [
+      { ...titleRow, tool_use_result: toolUseResult },
+      { ...request, payload: { ...request.payload, tool_use_id: "ticket" } },
+    ],
+    [
+      { ...titleRow, message: { ...titleRow.message, toolUseResult } },
+      { ...request, tool_use_result: toolUseResult },
+    ],
+    [
+      { ...titleRow, isContext: true },
+      { ...request, context_injected: true },
+    ],
+    [
+      { ...titleRow, sourceToolAssistantUUID: "agent" },
+      { ...request, payload: { ...request.payload, harness_injected: true } },
+    ],
+  ]) {
+    const rawA = encode([a]),
+      rawB = encode([meta, b]);
+    writeFileSync(join(root, "claude-origin.jsonl"), rawA);
+    writeFileSync(join(root, "codex-origin.jsonl"), rawB);
+    sync();
+    const inputs = readIndexedSessions(cache, root);
+    const direct = sessionStats(inputs, { facets: true }).recent;
+    expect.soft(direct.map((r) => r.labelSource)).toEqual(["id", "id"]);
+    const local = localIndex(cache, root);
+    const files = local.checkpoints();
+    expect.soft(files.map((x) => x.summary.opening)).toEqual([null, null]);
+    // Even a validly checksummed hostile local projection is not authority.
+    for (const row of files)
+      row.summary.opening = Buffer.byteLength(
+        row.row.provider === "claude" ? rawA : rawB,
+      );
+    local.publish(files);
+    const browser = createSessionBrowser(cache, root, { watchSources: true });
+    try {
+      for (let i = 0; i < 2; i++) {
+        const result = await browser.search({ limit: 2, facets: true });
+        if (!result.ok) throw Error("fixture");
+        expect
+          .soft(result.value.items.map((r) => r.labelSource))
+          .toEqual(["id", "id"]);
+      }
+    } finally {
+      browser.close();
+    }
+  }
+});
+
+test("safely attributed Japanese questions preserve full-width punctuation", async ({
+  onTestFinished,
+}) => {
+  const { root, cache, sync } = sample(onTestFinished);
+  const question = "花壇（北側）を確認してもらえますか？";
+  writeFileSync(join(root, "codex-ask.jsonl"), encode(rows(question)));
+  writeFileSync(join(root, "claude-ask.jsonl"), encode([user(question)]));
+  sync();
+  const direct = sessionStats(readIndexedSessions(cache, root), {
+    facets: true,
+  }).recent;
+  expect(direct.map((r) => r.label)).toEqual([question, question]);
+  expect(
+    await createSessionBrowser(cache, root).stats({ facets: true }),
+  ).toMatchObject({ value: { recent: direct } });
 });
