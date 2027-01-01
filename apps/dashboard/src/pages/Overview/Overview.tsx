@@ -375,12 +375,12 @@ function DirectoryActivity({
   const period = (hour: number) => String(hour).padStart(2, "0") + ":00 UTC";
   return (
     <>
-      <p className={styles.scope}>
-        {range} · UTC · {m.chartHelp}
-      </p>
       <div className={styles.panels}>
         <section aria-label={m.hourly}>
           <h2>{m.hourly}</h2>
+          <p className={styles.scope}>
+            {range} · UTC · {m.chartHelp}
+          </p>
           {coverage === "unknown" || !coverage ? (
             <p>{m.noExecutions}</p>
           ) : (

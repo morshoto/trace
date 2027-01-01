@@ -142,7 +142,7 @@ for (const days of [1, 11, 60])
       .boundingBox();
     const chart = await output.boundingBox();
     assert.equal(hourly.y, chart.y);
-    assert.ok(hourly.y < 300, "filters fit a single desktop row");
+    assert.ok(hourly.y < 170, "filters fit a single desktop row");
     assert.ok(hourly.width > chart.width);
     assert.ok(hourly.y + hourly.height <= 1070);
     const list = await recent.boundingBox();

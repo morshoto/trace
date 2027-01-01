@@ -251,3 +251,40 @@
     margin-bottom: 0.5rem;
   }
 }
+
+@media (min-width: 87rem) {
+  :global(main):has(> div:not([hidden]) > .indexed) > h1 {
+    float: inline-start;
+    margin: 0 1rem 0 0;
+    line-height: 44px;
+  }
+  .indexed .filters {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .indexed .filters label {
+    position: relative;
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px;
+    font-size: 12px;
+  }
+  .indexed .filters :is(select, input) {
+    margin: 0;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+  .indexed .filters button {
+    padding-inline: 8px;
+  }
+  .indexed .warning {
+    margin: 0 0 8px;
+    padding-block: 4px;
+  }
+  .indexed .scope {
+    clear: both;
+    margin: 0 0 10px;
+    font-size: 13px;
+  }
+}
