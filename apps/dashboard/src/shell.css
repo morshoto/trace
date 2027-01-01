@@ -156,7 +156,7 @@ main h1 {
   }
   .workspace-shell .mast [aria-current] {
     background: var(--selection);
-    color: var(--accent);
+    color: var(--current-label);
   }
   .workspace-shell .theme {
     margin-top: auto;
