@@ -653,3 +653,19 @@ test.each([
     scroll.mockRestore();
   }
 });
+
+test("directory controls and chart hide a directory that repeats its stable session key", async () => {
+  const directory = activity.workspace.directories[0];
+  show({
+    ...activity,
+    workspace: {
+      ...activity.workspace,
+      directories: [{ ...directory, label: key.id }],
+    },
+  });
+  await screen.findByRole("button", { name: /Review.*Derived/ });
+  const option = document.querySelector('option[value="folder"]');
+  expect(option?.textContent).toBe("Unknown");
+  expect(screen.queryByRole("button", { name: new RegExp(key.id) })).toBeNull();
+  expect(document.body.textContent).not.toContain(key.id);
+});
