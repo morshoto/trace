@@ -1,3 +1,12 @@
+/* The standalone sample retains its own navigation palette. */
+:not(.workspace-shell) > .mast {
+  color: var(--ink);
+  --ink: light-dark(#191c1b, #f5f6f5);
+  --muted: light-dark(#596260, #a8b3af);
+  --accent: light-dark(#07644e, #78e2be);
+  --border: 1px solid light-dark(#dce0de, #383e3c);
+}
+
 .mast {
   background: var(--surface, white);
   border-bottom: var(--border, 1px solid #ddd);
@@ -46,6 +55,9 @@
   font-size: 0.875rem;
   color: var(--muted, #596260);
   margin-bottom: 0.4rem;
+}
+main h1[data-detail] {
+  font-size: 25px;
 }
 main h1 {
   margin-bottom: 1.5rem;
@@ -108,7 +120,7 @@ main h1 {
   }
   .workspace-shell .mast {
     grid-row: 1 / 3;
-    background: var(--surface);
+    background: var(--sidebar);
     border: 0;
     border-right: var(--border);
   }
@@ -143,7 +155,7 @@ main h1 {
     flex: none;
   }
   .workspace-shell .mast [aria-current] {
-    background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+    background: var(--selection);
     color: var(--accent);
   }
   .workspace-shell .theme {

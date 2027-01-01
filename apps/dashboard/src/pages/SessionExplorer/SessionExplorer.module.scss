@@ -112,7 +112,7 @@
 .results {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 28%);
-  gap: 1.25rem;
+  gap: var(--card-gap);
   margin: 0.625rem 0 1.25rem;
   align-items: start;
 }
@@ -399,4 +399,9 @@ div.reading:global(.viewport) {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+/* Explorer owns exact focus and scroll restoration when Detail closes. */
+html:has(.explorer [aria-pressed="true"]:focus) {
+  overflow-anchor: none;
 }
