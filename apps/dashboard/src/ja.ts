@@ -417,6 +417,8 @@ export const ja = {
   missing: "ページが見つかりません",
   recover: "概要に戻る",
   dashboard: "ダッシュボード",
+  workspaceGroup: "ワークスペース",
+  localOnly: "オフライン · ローカルのみ",
   localWorkspace: "ローカル環境 · 非公開",
   syntheticWorkspace: "サンプル環境 · 非公開",
   sessionNav: "セッションの移動",

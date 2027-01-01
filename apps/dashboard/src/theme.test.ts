@@ -23,6 +23,16 @@ test.each(["light", "dark"])("%s labels and focus contrast", (theme) => {
       (m) => [m[1], m[theme === "light" ? 2 : 3]],
     ),
   );
+  const shell = readFileSync("apps/dashboard/src/shell.css", "utf8");
+  const current = shell.match(
+    /\.workspace-shell \.mast \[aria-current\]\s*\{[^}]*?color: var\(--([\w-]+)\)/s,
+  );
+  const selected = luminance(tokens[current?.[1] ?? ""] ?? "");
+  const selection = luminance(tokens.selection);
+  expect(
+    (Math.max(selection, selected) + 0.05) /
+      (Math.min(selection, selected) + 0.05),
+  ).toBeGreaterThanOrEqual(4.5);
   const row = tokens.surface.replace(
     /../g,
     (channel: string, offset: number) => {

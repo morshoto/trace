@@ -114,7 +114,7 @@ main h1 {
   .workspace-shell {
     --frame-width: 113.75rem;
     display: grid;
-    grid-template-columns: clamp(12rem, 17vw, 14.5rem) minmax(0, 1fr);
+    grid-template-columns: 218px minmax(0, 1fr);
     grid-template-rows: 1fr auto;
     min-height: 100dvh;
   }
@@ -156,7 +156,7 @@ main h1 {
   }
   .workspace-shell .mast [aria-current] {
     background: var(--selection);
-    color: var(--accent);
+    color: var(--current-label);
   }
   .workspace-shell .theme {
     margin-top: auto;
@@ -176,4 +176,59 @@ main h1 {
     column-gap: 0.9rem;
     row-gap: 0;
   }
+}
+.workspace-shell .breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 48px;
+  border-bottom: var(--border);
+  margin: calc(-1 * var(--space)) calc(-1 * var(--space)) 24px;
+  padding: 4px var(--space);
+  font-size: 13px;
+}
+.workspace-shell .context {
+  margin: 0;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.crumbs > * + *::before {
+  content: "›";
+  color: var(--muted);
+  margin-inline-end: 8px;
+}
+.crumbs button {
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+}
+.workspace-group {
+  display: none;
+}
+@media (min-width: 60rem) {
+  .workspace-group {
+    display: block;
+    padding-inline: 12px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 620;
+  }
+}
+.local-status {
+  display: inline-block;
+  margin-inline-end: 12px;
+  color: var(--ink);
+}
+.workspace-shell .detail-nav {
+  text-align: start;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  font-weight: 620;
 }
