@@ -1,3 +1,12 @@
+/* The standalone sample retains its own navigation palette. */
+:not(.workspace-shell) > .mast {
+  color: var(--ink);
+  --ink: light-dark(#191c1b, #f5f6f5);
+  --muted: light-dark(#596260, #a8b3af);
+  --accent: light-dark(#07644e, #78e2be);
+  --border: 1px solid light-dark(#dce0de, #383e3c);
+}
+
 .mast {
   background: var(--surface, white);
   border-bottom: var(--border, 1px solid #ddd);
