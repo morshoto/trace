@@ -14,6 +14,9 @@ function readable(text: string) {
       text,
     ) &&
     !/^(?:untitled|無題|undefined|null|true|false|\d+)$/i.test(text) &&
+    !/(?:^|[^a-z])(?:pin|otp|totp|hotp|2[ -]?fa|mfa|pass(?:word|code|phrase)|auth(?:entication)? code|secret|security code|api[ _-]?key|token)(?![a-z])|暗証番号|認証コード|トークン|パスワード|秘密鍵/i.test(
+      text,
+    ) &&
     !/^(?:tool[_ -]?(?:output|result|call)|function_call_output|stdout|stderr|exit code|command output)\b/i.test(
       text,
     ) &&
@@ -21,6 +24,21 @@ function readable(text: string) {
       text,
     )
   );
+}
+
+export function safeDirectory(
+  directory: Row["directory"],
+  unknown: string,
+  id?: string,
+) {
+  const label = directory?.label.trim();
+  return directory &&
+    directory.key !== "unknown" &&
+    label &&
+    label !== id &&
+    readable(label)
+    ? label
+    : unknown;
 }
 
 export function sessionTitle(row: Row, locale: Locale, untitled: string) {
@@ -34,11 +52,7 @@ export function sessionTitle(row: Row, locale: Locale, untitled: string) {
     const chars = Array.from(label);
     return chars.length > 72 ? chars.slice(0, 71).join("") + "…" : label;
   }
-  const directory = row.directory;
-  const project =
-    directory && directory.key !== "unknown" && readable(directory.label)
-      ? directory.label
-      : untitled;
+  const project = safeDirectory(row.directory, untitled, row.id);
   const time = row.startedAt ?? row.lastActivity;
   if (time == null || !Number.isFinite(new Date(time).getTime()))
     return project;

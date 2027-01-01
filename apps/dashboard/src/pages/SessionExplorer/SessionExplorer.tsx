@@ -1,4 +1,4 @@
-import { sessionTitle } from "../../session-title.js";
+import { safeDirectory, sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
 import { SessionDetail, type Detail, matches } from "../../timeline.js";
 import type {
@@ -109,9 +109,7 @@ export function SessionExplorer({
   const focusPreview = useRef(false);
   function directory(row: Row) {
     return row.directory
-      ? row.directory.key === "unknown"
-        ? m.unknown
-        : row.directory.label
+      ? safeDirectory(row.directory, m.unknown, row.id)
       : m.missingDirectory;
   }
   function title(row: Row) {
@@ -715,7 +713,7 @@ function Toolbar({
                 )}
               {directories?.map((d) => (
                 <option key={d.key} value={d.key}>
-                  {d.key === "unknown" ? m.unknown : d.label}
+                  {safeDirectory(d, m.unknown)}
                 </option>
               ))}
             </select>

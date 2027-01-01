@@ -505,7 +505,7 @@ export const ja = {
   skillScale:
     "100点満点です。0点は反証が記録された場合です。根拠が不足するときは採点しません。",
   skillEvidenceCount: "根拠の抜粋数",
-  skillTurn: "発言",
+  skillEvent: "イベント",
   skillRationaleMissing: "この項目の評価理由は記録されていません。",
   skillNoScore: "このセッションにはまだ評価の記録がありません。",
   untitledSession: "無題のセッション",

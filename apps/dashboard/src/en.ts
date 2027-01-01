@@ -503,7 +503,7 @@ export const en = {
   skillScale:
     "Scores run from 0 to 100. A score of zero requires recorded counterevidence. Missing evidence has no score.",
   skillEvidenceCount: "Evidence excerpts",
-  skillTurn: "Turn",
+  skillEvent: "Event",
   skillRationaleMissing: "No explanation was recorded for this metric.",
   skillNoScore: "No session evaluation has been recorded.",
   untitledSession: "Untitled session",

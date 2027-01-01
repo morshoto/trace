@@ -152,7 +152,7 @@ export function SkillChart({
 }) {
   const { m, number, locale } = useLocale();
   const metrics = report?.metrics ?? unscored;
-  const turns = useMemo(() => {
+  const eventPositions = useMemo(() => {
     const positions = new Map<string, number>();
     for (const e of log?.events ?? [])
       if (
@@ -177,9 +177,9 @@ export function SkillChart({
       return;
     return Object.entries(m.skillMeaning).find(([id]) => id === metric.id)?.[1];
   }
-  function turn(citation: Citation) {
-    const ordinal = turns.get(citation.evidence.event);
-    return ordinal ? m.skillTurn + " " + number(ordinal) + " · " : "";
+  function eventLabel(citation: Citation) {
+    const ordinal = eventPositions.get(citation.evidence.event);
+    return ordinal ? m.skillEvent + " " + number(ordinal) + " · " : "";
   }
   const all = metrics.reduce((sum, item) => sum + item.weight, 0);
   const format = new Intl.NumberFormat(locale, {
@@ -346,7 +346,7 @@ export function SkillChart({
                         " · " +
                         metric.label +
                         " · " +
-                        turn(c) +
+                        eventLabel(c) +
                         c.text
                       }
                       onClick={(e) => {
@@ -354,7 +354,7 @@ export function SkillChart({
                         onEvidence(c);
                       }}
                     >
-                      {m.skillOriginal} {number(i + 1)} · {turn(c)}
+                      {m.skillOriginal} {number(i + 1)} · {eventLabel(c)}
                       {c.text} <span aria-hidden="true">↗</span>
                     </button>
                   ))}

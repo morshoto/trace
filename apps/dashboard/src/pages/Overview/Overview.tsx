@@ -1,4 +1,4 @@
-import { sessionTitle } from "../../session-title.js";
+import { safeDirectory, sessionTitle } from "../../session-title.js";
 import { useLocale } from "../../locale.js";
 import type { SessionStats, StatsFilters } from "@trace-internal/sdk";
 import {
@@ -177,7 +177,7 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
               )}
             {choices.map((d) => (
               <option key={d.key} value={d.key}>
-                {d.key === "unknown" ? m.unknown : d.label}
+                {safeDirectory(d, m.unknown)}
               </option>
             ))}
           </select>
@@ -306,9 +306,7 @@ function RecentTitle({ row }: { row: SessionStats["recent"][number] }) {
         <span>{m.derived}</span>
       )}
       {row.directory && (
-        <span>
-          {row.directory.key === "unknown" ? m.unknown : row.directory.label}
-        </span>
+        <span>{safeDirectory(row.directory, m.unknown, row.id)}</span>
       )}
       <span>
         {m.revision} {row.revision}
@@ -330,7 +328,7 @@ function DirectoryActivity({
   const [hint, setHint] = useState("");
   const dirs = data.directories.map((d, i) => ({
     ...d,
-    name: d.key === "unknown" ? m.unknown : d.label,
+    name: safeDirectory(d, m.unknown),
     color:
       "light-dark(hsl(" +
       ((161 + i * 137.508) % 360) +
