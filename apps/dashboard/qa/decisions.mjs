@@ -124,7 +124,10 @@ test("from session to exact delayed replies and back without private URLs", asyn
   assert.equal(await page.evaluate(() => window.scrollY), top);
   await page.keyboard.press("Enter");
   await page.getByRole("article", { name: "When?" }).waitFor();
-  await page.locator(".reading-panel").getByRole("button", { name: /セッションに戻る/ }).click();
+  await page
+    .locator(".reading-panel")
+    .getByRole("button", { name: /セッションに戻る/ })
+    .click();
   await back.waitFor();
   assert.ok(await back.evaluate((el) => el === document.activeElement));
 });
