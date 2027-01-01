@@ -127,3 +127,23 @@ test("advanced filters return focus and retain removable criteria", async (t) =>
   assert.equal(await page.getByLabel("Provider").inputValue(), "");
   assert.equal(await page.getByLabel("From").inputValue(), "2026-11-01");
 });
+
+test("desktop Explorer keeps the first row above the fold and exposes keyboard preview", async (t) => {
+  const page = await facetFixture(t);
+  await page.setViewportSize({ width: 1440, height: 1070 });
+  const row = page.locator("li button[aria-pressed]").first();
+  await row.waitFor();
+  const bounds = await row.boundingBox();
+  t.diagnostic(JSON.stringify({ top: bounds.y, height: bounds.height }));
+  assert.ok(bounds.y <= 291);
+  assert.equal(
+    await page.locator("main li button:visible").count(),
+    await page.locator("li button[aria-pressed]").count(),
+  );
+  await row.press("ArrowRight");
+  assert.ok(
+    await page
+      .getByRole("button", { name: "Open session" })
+      .evaluate((el) => el === document.activeElement),
+  );
+});

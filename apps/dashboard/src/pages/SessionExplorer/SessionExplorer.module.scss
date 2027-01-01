@@ -421,3 +421,41 @@ div.reading:global(.viewport) {
 html:has(.explorer [aria-pressed="true"]:focus) {
   overflow-anchor: none;
 }
+
+.toolbar {
+  margin-bottom: 8px;
+}
+.counts {
+  font-size: 13px;
+}
+.results {
+  margin-top: 6px;
+}
+.results li button:first-child {
+  position: relative;
+  padding: 10px 32px 10px 14px;
+  gap: 4px 12px;
+}
+.results li button:first-child::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 16px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.results li button[aria-pressed="true"] {
+  background: var(--selection);
+  color: var(--ink);
+}
+@media (min-width: 56rem) and (hover: hover) and (pointer: fine) {
+  .results li .peek {
+    display: none;
+  }
+}
+:global(main):has(> div:not([hidden]) > .explorer .toolbar) > h1 {
+  margin-bottom: 12px;
+}
