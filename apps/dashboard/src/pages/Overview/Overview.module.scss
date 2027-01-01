@@ -237,3 +237,17 @@
   font-size: .875rem;
   color: var(--muted);
 }
+
+@media (min-width: 75rem) {
+  .panels {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 80rem) {
+  .indexed .filters {
+    grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 2fr) repeat(2, minmax(10rem, 1fr)) auto auto;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+}

@@ -5,7 +5,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { openDashboard } from "../dist/launcher.js";
 import { fixture } from "./overview-fixture.mjs";
-export async function facetFixture(t, count = 1, activity = false) {
+export async function facetFixture(
+  t,
+  count = 1,
+  activity = false,
+  spreadDays = false,
+) {
   const { root, cache, close } = await fixture(t, true);
   await close();
   const source = readFileSync(
@@ -28,7 +33,11 @@ export async function facetFixture(t, count = 1, activity = false) {
           .replace("01:31:00-04:00", "00:00:00Z")
           .replace("01:31:00-05:00", "23:00:00Z")
       : text;
-    writeFileSync(join(root, `codex-project-${i}.jsonl`), input);
+    const day = new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+    writeFileSync(
+      join(root, `codex-project-${i}.jsonl`),
+      spreadDays ? input.replaceAll("2026-11-01", day) : input,
+    );
   }
   const result = spawnSync(
     process.execPath,

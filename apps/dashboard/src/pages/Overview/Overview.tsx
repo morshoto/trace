@@ -223,14 +223,6 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
         <p role="alert">{m.unavailable}</p>
       ) : unavailable ? null : (
         <>
-          <ActivityChart
-            label={m.daily}
-            sessions={result.sessions}
-            unknown={result.unknownDates}
-            days={result.daily.map((d) => [d.date, d.events])}
-            stats={result}
-            open={(date) => open({ ...filters, from: date, to: date })}
-          />
           {result.sessions ? (
             <>
               {result.workspace && (
@@ -284,6 +276,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
               {Object.keys(filters).length ? m.noMatches : m.noIndex}
             </output>
           )}
+          <ActivityChart
+            label={m.daily}
+            sessions={result.sessions}
+            unknown={result.unknownDates}
+            days={result.daily.map((d) => [d.date, d.events])}
+            stats={result}
+            open={(date) => open({ ...filters, from: date, to: date })}
+          />
         </>
       )}
     </section>
