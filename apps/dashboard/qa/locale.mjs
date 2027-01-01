@@ -35,6 +35,10 @@ test("keyboard reaches Language and the saved choice beats platform variants", a
 test("offline switch preserves filters, event identity, focus and a pending jump", async (t) => {
   const { page } = await fixture(t);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
+  await page
+    .locator("main details > summary")
+    .filter({ hasText: "Filters" })
+    .click();
   await page.getByLabel("Provider").selectOption("codex");
   await page.getByLabel("Keyword").fill("codex");
   await page.getByRole("button", { name: /codex-normal/ }).click();

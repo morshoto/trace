@@ -126,6 +126,10 @@ for (const provider of ["codex", "claude"])
         page.on("request", (r) => traffic.push(r.url()));
         page.on("console", (m) => logs.push(m.text()));
         assert.equal(await page.evaluate(() => navigator.onLine), false);
+        await page
+          .locator("main details > summary")
+          .filter({ hasText: "Filters" })
+          .click();
         await page.getByLabel("Provider").selectOption(provider);
         await page.getByLabel("Keyword").fill("review");
         await page.getByLabel("From (UTC)").fill("2026-01-02");
