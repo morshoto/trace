@@ -246,11 +246,9 @@ export const IncomingHour: Story = {
     />
   ),
   play: async ({ canvas }) => {
-    await userEvent.click(
-      await canvas.findByRole("button", {
-        name: /Preview session 1|プレビューを開く 1/,
-      }),
-    );
+    const row = await canvas.findByRole("button", { name: /調査/ });
+    row.focus();
+    await userEvent.keyboard("{ArrowRight}");
     await expect(
       canvas.getByRole("button", { name: /Open session|セッションを開く/ }),
     ).toHaveFocus();
