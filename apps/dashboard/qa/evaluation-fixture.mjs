@@ -37,8 +37,9 @@ export async function evaluationSession(t, prepare) {
 export async function enterMap(page) {
   await page.locator('nav a[href="#explorer"]').click();
   await page
-    .getByRole("button", { name: /codex-normal/ })
-    .first()
+    .getByRole("button", {
+      name: /^(?:Untitled session|無題のセッション).*Codex/,
+    })
     .click();
   await page
     .getByRole("button", { name: /^Skill Map$|^スキルマップ$/ })

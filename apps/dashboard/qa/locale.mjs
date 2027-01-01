@@ -41,7 +41,9 @@ test("offline switch preserves filters, event identity, focus and a pending jump
     .click();
   await page.getByLabel("Provider").selectOption("codex");
   await page.getByLabel("Keyword").fill("codex");
-  await page.getByRole("button", { name: /codex-normal/ }).click();
+  await page
+    .getByRole("button", { name: /^Review boundary conditions.*Codex/ })
+    .click();
   await page.locator("[data-event]").last().click();
   await page.getByLabel("Event number").fill("2");
   const selected = page.locator("[data-event][aria-pressed=true]");
@@ -55,7 +57,9 @@ test("offline switch preserves filters, event identity, focus and a pending jump
   assert.equal(await page.locator(".event-content").innerText(), text);
   assert.equal(await page.getByLabel("イベント番号").inputValue(), "2");
   await page.getByRole("button", { name: "セッションに戻る" }).click();
-  await page.getByRole("button", { name: /codex-normal/ }).waitFor();
+  await page
+    .getByRole("button", { name: /^Review boundary conditions.*Codex/ })
+    .waitFor();
   assert.equal(await page.getByLabel("キーワード").inputValue(), "codex");
   assert.equal(await page.getByLabel("プロバイダー").inputValue(), "codex");
   assert.ok(

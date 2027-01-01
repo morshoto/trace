@@ -106,7 +106,7 @@ test("presentation starts clean, stays isolated in Japanese and closes on edit a
   await page.locator(".language select").selectOption("en");
   await button(page, "Back to sessions").click();
   await page
-    .getByRole("button", { name: /lagoon/ })
+    .getByRole("button", { name: /^OmitFolder · .*Codex/ })
     .first()
     .click();
   await button(page, "Export").click();

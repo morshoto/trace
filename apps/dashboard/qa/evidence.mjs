@@ -9,11 +9,11 @@ async function start(page) {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.getByLabel("Keyword").fill("dates");
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Plan the harbor visit/ })
     .first()
     .click();
   await button(page, "Decision Review").click();
-  await page.getByRole("article").waitFor();
+  await page.locator(".reading-panel").getByRole("article").waitFor();
 }
 test("duplicate proposals, options and delayed replies cross virtual pages by coordinate", async (t) => {
   const { page } = await decisionFixture(t, (root) => {
@@ -135,7 +135,10 @@ test("duplicate proposals, options and delayed replies cross virtual pages by co
   );
   await button(page, "Back to sessions").click();
   assert.equal(await page.getByLabel("Keyword").inputValue(), "dates");
-  await page.getByRole("button", { name: /other/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Plan the other visit/ })
+    .first()
+    .click();
   await button(page, "Decision Review").waitFor();
   assert.equal(await page.locator("[data-citation=true]").count(), 0);
   assert.equal(await button(page, "Back to decision").count(), 0);

@@ -85,19 +85,25 @@ test(
     const app = await openDashboard(cache, root, true);
     t.after(() => app.close());
     const { page } = app;
-    await page.getByRole("button", { name: /one/ }).waitFor({ timeout: 5000 });
+    await page
+      .getByRole("button", { name: /^Untitled session .*Claude Code/ })
+      .waitFor({ timeout: 5000 });
     assert.doesNotMatch(
       await page.locator("body").innerText(),
       /Synthetic|demo-|sample/,
     );
     assert.equal(await page.evaluate(() => navigator.onLine), false);
-    await page.getByRole("button", { name: /one/ }).click();
+    await page
+      .getByRole("button", { name: /^Untitled session .*Claude Code/ })
+      .click();
     const timeline = page.getByRole("list", { name: "Event timeline" });
     await timeline.waitFor({ timeout: 3000 });
     assert.equal(await timeline.getByRole("listitem").count(), 3);
     await page.getByRole("button", { name: "Back to sessions" }).click();
     await page.getByLabel("Keyword").fill("boundary");
-    await page.getByRole("button", { name: /one/ }).waitFor({ timeout: 3000 });
+    await page
+      .getByRole("button", { name: /^Untitled session .*Claude Code/ })
+      .waitFor({ timeout: 3000 });
     const key = { provider: "claude", id: "one", revision: 1 };
     const result = await page.evaluate(
       (key) => window.traceLocal.detail(key),

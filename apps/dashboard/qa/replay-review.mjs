@@ -157,7 +157,11 @@ try {
         await live.locator('nav a[href="#' + route + '"]').click();
         await live
           .getByRole("button", {
-            name: exchange ? /harbor/ : summary ? /調査|project/ : /shared/,
+            name: exchange
+              ? /^(?:Untitled session|無題のセッション) · /
+              : summary
+                ? /^調査/
+                : /^review\b/,
           })
           .click();
         if (goals) {
@@ -259,7 +263,11 @@ try {
         await live.keyboard.press("Escape");
         await live
           .getByRole("button", {
-            name: exchange ? /harbor/ : summary ? /調査|project/ : /shared/,
+            name: exchange
+              ? /^(?:Untitled session|無題のセッション) · /
+              : summary
+                ? /^調査/
+                : /^review\b/,
           })
           .waitFor();
       }

@@ -28,10 +28,15 @@ test("every delayed exchange item retains its actor, phase and source", async (t
       const link = `nav a[href="#${route}"]`;
       await page.locator(link).click();
       await page.locator(`${link}[aria-current=page]`).waitFor();
-      const session = page.getByRole("button", { name: /harbor/ }).first();
+      const session = page
+        .getByRole("button", { name: /^Plan the harbor visit/ })
+        .first();
       await session.click();
       await button(ja ? "判断の振り返り" : "Decision Review").click();
-      await button(/Notes\?/).click();
+      await page
+        .locator(".reading-panel")
+        .getByRole("button", { name: /Notes\?/ })
+        .click();
       await button(ja ? "元の回答 1" : "Original response 1").click();
       await page.locator('[data-event="line9"][aria-pressed=true]').waitFor();
       await language.selectOption(ja ? "en" : "ja");

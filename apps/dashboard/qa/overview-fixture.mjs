@@ -29,6 +29,8 @@ export async function fixture(t, empty = false, multi = false) {
         .trim()
         .split("\n")
         .map((s) => JSON.parse(s));
+      if (provider === "codex")
+        rows[0].payload.title = "Review boundary conditions";
       rows[1].timestamp = 0;
       rows[2].timestamp = 86400000;
       if (multi) {

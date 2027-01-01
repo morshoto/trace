@@ -49,7 +49,7 @@ async function exercise(engine, url) {
       218,
     );
     await page
-      .getByRole("button", { name: /harbor/ })
+      .getByRole("button", { name: /^Untitled session · .*Codex/ })
       .first()
       .click();
     await page.locator(".timeline article").first().waitFor();
@@ -95,7 +95,9 @@ async function exercise(engine, url) {
     await page.keyboard.press("Escape");
     await page.locator('nav a[href="#overview"]').click();
     const overview = page.locator('nav a[href="#overview"]');
-    const recent = page.getByRole("button", { name: /harbor/ }).first();
+    const recent = page
+      .getByRole("button", { name: /^Untitled session · .*Codex/ })
+      .first();
     await recent.click();
     await activeDetail.waitFor();
     await overview.press("Enter");

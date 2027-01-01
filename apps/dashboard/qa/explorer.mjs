@@ -45,6 +45,8 @@ test("tab reaches every result across 1,000 rows, then previous restores the pag
             (_, i) => ({
               provider: "codex",
               id: `example-${start + i}`,
+              label: `Review group ${start + i}`,
+              labelSource: "recorded",
               revision: 1,
               count: 1,
               startedAt: null,
@@ -89,13 +91,15 @@ test("tab reaches every result across 1,000 rows, then previous restores the pag
           assert.ok((await row.innerText()).includes("Unknown date"));
           assert.equal(
             await row.locator("strong").innerText(),
-            `example-${seen++}`,
+            `Review group ${seen++}`,
           );
         }
         if (seen < 1000) {
           await next.focus();
           await page.keyboard.press("Enter");
-          await page.getByText(`example-${seen}`, { exact: true }).waitFor();
+          await page
+            .getByText(`Review group ${seen}`, { exact: true })
+            .waitFor();
         }
       }
       assert.ok(await next.isDisabled());
@@ -103,7 +107,7 @@ test("tab reaches every result across 1,000 rows, then previous restores the pag
       await page.getByText("Page 39", { exact: true }).waitFor();
       assert.equal(
         await results(page).first().locator("strong").innerText(),
-        "example-950",
+        "Review group 950",
       );
     },
     "dist/qa",
@@ -131,6 +135,8 @@ test("new queries clear selection and ignore late results, partial and failed re
                 {
                   provider: "claude",
                   id: keyword,
+                  label: "Inspect " + keyword + " results",
+                  labelSource: "derived",
                   revision: 2,
                   count: 3,
                   startedAt: null,
@@ -160,12 +166,18 @@ test("new queries clear selection and ignore late results, partial and failed re
             requestAnimationFrame(() => requestAnimationFrame(resolve)),
           ),
       );
-      assert.equal(await row.locator("strong").innerText(), "partial");
+      assert.equal(
+        await row.locator("strong").innerText(),
+        "Inspect partial results",
+      );
       assert.equal(await row.getAttribute("aria-pressed"), "false");
       await field.fill("fail");
       await page.getByRole("button", { name: "Retry search" }).click();
       await row.waitFor();
-      assert.equal(await row.locator("strong").innerText(), "fail");
+      assert.equal(
+        await row.locator("strong").innerText(),
+        "Inspect fail results",
+      );
       assert.ok(!(await page.content()).includes("private diagnostic"));
     },
     "dist/qa",

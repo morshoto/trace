@@ -70,7 +70,7 @@ test("memo-only save, locale, second session, restart and explicit deletion", as
 test("editing an ordered agenda guards Escape, saves and rejects intervening corrections", async (t) => {
   const { page } = await decisionFixture(t);
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Plan the harbor visit/ })
     .first()
     .click();
   await button(page, "Decision Review").click();

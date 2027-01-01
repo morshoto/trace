@@ -97,7 +97,7 @@ test("ordinary browser connects, refreshes and fails closed", async (t) => {
   assert.equal(new URL(page.url()).hash, "#explorer");
   await page.reload();
   await page
-    .getByRole("button", { name: /codex-normal/ })
+    .getByRole("button", { name: /^Untitled session .*Codex/ })
     .first()
     .click();
   await page.locator(".timeline article").first().waitFor();
@@ -128,7 +128,7 @@ test("browser download and isolated revocable projection", async (t) => {
   await page.goto(app.url);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
     .first()
     .click();
   await button("Export").click();
@@ -200,7 +200,7 @@ test("private launch capabilities never survive in a shared tab", async (t) => {
   page.setDefaultTimeout(5000);
   await page.goto(app.url);
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
     .first()
     .click();
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -239,7 +239,7 @@ test("revocation aborts a pending write and a receipt cannot deliver twice", asy
   await page.goto(app.url);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page
-    .getByRole("button", { name: /harbor/ })
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
     .first()
     .click();
   await button("Export").click();
