@@ -223,14 +223,6 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
         <p role="alert">{m.unavailable}</p>
       ) : unavailable ? null : (
         <>
-          <ActivityChart
-            label={m.daily}
-            sessions={result.sessions}
-            unknown={result.unknownDates}
-            days={result.daily.map((d) => [d.date, d.events])}
-            stats={result}
-            open={(date) => open({ ...filters, from: date, to: date })}
-          />
           {result.sessions ? (
             <>
               {result.workspace && (
@@ -284,6 +276,14 @@ function IndexedActivity({ stats, detail, filters, change, open }: Indexed) {
               {Object.keys(filters).length ? m.noMatches : m.noIndex}
             </output>
           )}
+          <ActivityChart
+            label={m.daily}
+            sessions={result.sessions}
+            unknown={result.unknownDates}
+            days={result.daily.map((d) => [d.date, d.events])}
+            stats={result}
+            open={(date) => open({ ...filters, from: date, to: date })}
+          />
         </>
       )}
     </section>
@@ -375,12 +375,12 @@ function DirectoryActivity({
   const period = (hour: number) => String(hour).padStart(2, "0") + ":00 UTC";
   return (
     <>
-      <p className={styles.scope}>
-        {range} · UTC · {m.chartHelp}
-      </p>
       <div className={styles.panels}>
         <section aria-label={m.hourly}>
           <h2>{m.hourly}</h2>
+          <p className={styles.scope}>
+            {range} · UTC · {m.chartHelp}
+          </p>
           {coverage === "unknown" || !coverage ? (
             <p>{m.noExecutions}</p>
           ) : (

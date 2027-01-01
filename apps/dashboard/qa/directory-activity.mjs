@@ -124,3 +124,38 @@ test("directory selection updates the connected charts and recent list together"
   await recent.nth(2).waitFor();
   assert.equal(await select.inputValue(), "");
 });
+
+for (const days of [1, 11, 60])
+  test(`primary charts and recent sessions precede ${days} days of activity`, async (t) => {
+    const page = await facetFixture(t, days, true, true);
+    await page.setViewportSize({ width: 1440, height: 1070 });
+    await page.getByRole("link", { name: "Overview" }).click();
+    const output = page.getByRole("region", {
+      name: "Output tokens by directory",
+    });
+    await output.waitFor();
+    const recent = page.getByRole("list", { name: "Recent sessions" });
+    const daily = page.locator(".plot").first();
+    assert.equal(await daily.locator("button").count(), days);
+    const hourly = await page
+      .getByRole("region", { name: "Shell executions by hour" })
+      .boundingBox();
+    const chart = await output.boundingBox();
+    assert.equal(hourly.y, chart.y);
+    assert.ok(hourly.y < 170, "filters fit a single desktop row");
+    assert.ok(hourly.width > chart.width);
+    assert.ok(hourly.y + hourly.height <= 1070);
+    const list = await recent.boundingBox();
+    t.diagnostic(JSON.stringify({ days, hourly, chart, recentTop: list.y }));
+    assert.ok(chart.y + chart.height <= 1070);
+    assert.ok(list.y < 1070);
+    assert.ok(
+      await recent.evaluate((el) =>
+        Boolean(
+          el.compareDocumentPosition(document.querySelector(".plot")) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      ),
+    );
+    assert.ok((await daily.boundingBox()).height <= 384);
+  });

@@ -69,7 +69,7 @@ jobs:
       - run: sh tests/browser-suite.sh presentation 4
       - run: sh tests/browser-suite.sh evidence 2
       - run: sh tests/browser-suite.sh goals 1
-      - run: sh tests/browser-suite.sh directory-activity 4
+      - run: sh tests/browser-suite.sh directory-activity 7
       - run: sh tests/browser-suite.sh facet-preview 4
       - run: sh tests/browser-suite.sh disclosure 3
       - run: sh tests/browser-suite.sh locale 4

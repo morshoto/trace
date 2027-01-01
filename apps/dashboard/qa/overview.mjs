@@ -147,13 +147,18 @@ test("large daily counts and repeated days stay readable and focusable", async (
   for (const width of [360, 1280, 2326]) {
     await page.setViewportSize({ width, height: 840 });
     await page.getByRole("button", { name: "Clear filters" }).focus();
+    // Traverse the primary charts and recent sessions before the secondary daily controls.
+    for (let step = 0; step < 120; step++) {
+      await page.keyboard.press("Tab");
+      if (await page.locator(".plot button:focus").count()) break;
+    }
     for (const day of stats.daily) {
       const bar = page.getByRole("button", {
         name: new RegExp("^" + day.date + " UTC"),
       });
       await bar.waitFor();
       assert.equal(await bar.locator(".value").count(), 1);
-      await page.keyboard.press("Tab");
+      if (day !== stats.daily[0]) await page.keyboard.press("Tab");
       assert.equal(await bar.locator(".date").innerText(), day.date);
       assert.equal(await bar.locator(".value").innerText(), String(day.events));
       assert.ok(
