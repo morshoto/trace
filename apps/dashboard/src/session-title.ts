@@ -27,7 +27,7 @@ function readable(text: string) {
 }
 
 export function safeDirectory(
-  directory: Row["directory"],
+  directory: Row["directory"] | null,
   unknown: string,
   id?: string,
 ) {

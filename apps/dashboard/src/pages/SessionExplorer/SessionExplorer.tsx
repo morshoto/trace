@@ -204,7 +204,12 @@ export function SessionExplorer({
     })
       .then((response) => {
         if (active && response.ok) {
-          setDirectories(response.value.directories ?? []);
+          const ids = new Set(response.value.items.map((row) => row.id));
+          setDirectories(
+            (response.value.directories ?? []).map((entry) =>
+              ids.has(entry.label.trim()) ? { ...entry, label: "" } : entry,
+            ),
+          );
           const key = pendingKey.current;
           if (key) {
             pendingKey.current = undefined;
@@ -357,9 +362,11 @@ export function SessionExplorer({
                         onClick={() => inspect(row, i)}
                       >
                         <strong>{title(row)}</strong>
-                        {facets && row.labelSource === "derived" && (
-                          <span className={styles.derived}>{m.derived}</span>
-                        )}
+                        {facets &&
+                          row.labelSource === "derived" &&
+                          title(row) === row.label?.trim() && (
+                            <span className={styles.derived}>{m.derived}</span>
+                          )}
                         {facets && <span>{directory(row)}</span>}
                         <span>{names[row.provider]}</span>
                         <span>{date(row.startedAt)}</span>
@@ -396,9 +403,10 @@ export function SessionExplorer({
                     {selected ? (
                       <>
                         <h2>{title(selected)}</h2>
-                        {selected.labelSource === "derived" && (
-                          <p>{m.derived}</p>
-                        )}
+                        {selected.labelSource === "derived" &&
+                          title(selected) === selected.label?.trim() && (
+                            <p>{m.derived}</p>
+                          )}
                         {detail && (
                           <button
                             ref={openPreview}
@@ -783,8 +791,10 @@ function Toolbar({
               {m.remove} ·{" "}
               {filters.directory === "unknown"
                 ? m.unknown
-                : (directories.find((d) => d.key === filters.directory)
-                    ?.label ?? m.missingDirectory)}{" "}
+                : safeDirectory(
+                    directories.find((d) => d.key === filters.directory),
+                    m.missingDirectory,
+                  )}{" "}
               ×
             </button>
           )}

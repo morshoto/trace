@@ -1,3 +1,4 @@
+import { safeDirectory } from "./session-title.js";
 import type {
   Activity,
   Answer,
@@ -151,7 +152,8 @@ function ScopedDetail({
   useLayoutEffect(() => {
     setDetail?.({
       close,
-      directory: log && (log.directory?.label ?? m.missingDirectory),
+      directory:
+        log && safeDirectory(log.directory, m.missingDirectory, log.key.id),
       openDirectory:
         log && onDirectory && !visit
           ? () => onDirectory(log.directory?.key ?? "unknown")

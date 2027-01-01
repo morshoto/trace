@@ -1,3 +1,4 @@
+import { safeDirectory } from "./session-title.js";
 import type { commandCounts, ReplayV3 } from "@trace-internal/sdk";
 import {
   type MouseEvent,
@@ -68,7 +69,7 @@ export function SessionSummary({
   const references = executions?.flatMap((e) =>
     e.skills.map((s) => ({ ...s, event: e.event })),
   );
-  const label = directory?.label ?? m.missingDirectory;
+  const label = safeDirectory(directory, m.missingDirectory, key.id);
   const title =
     panel === "models"
       ? m.summaryModels

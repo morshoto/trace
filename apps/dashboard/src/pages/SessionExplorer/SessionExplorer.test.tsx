@@ -1287,7 +1287,7 @@ test.each([
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const fixture = summaryExample("project");
   const calls: string[] = [];
-  const client: LocalClient = {
+  const client: import("../../bridge.js").LocalClient = {
     ...fixture,
     search: async (q) => {
       if (q.directory) calls.push(q.directory);
