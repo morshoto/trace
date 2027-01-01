@@ -253,7 +253,7 @@
 }
 
 @media (min-width: 87rem) {
-  :global(main):has(> div:not([hidden]) > .indexed) > h1 {
+  :global(main):has(> .indexed, > div:not([hidden]) > .indexed) > h1 {
     float: inline-start;
     margin: 0 1rem 0 0;
     line-height: 44px;
