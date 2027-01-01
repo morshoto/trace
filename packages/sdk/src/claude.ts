@@ -289,7 +289,11 @@ export const claudeReader = {
       if (!summarized && header.revision == null)
         session.revision = Math.max(session.revision, session.events.length);
       const replay = finish(session, times);
-      return project(replay.ok ? { ...replay, details } : replay, accepted);
+      return project(
+        replay.ok ? { ...replay, details } : replay,
+        accepted,
+        raw,
+      );
     } catch {
       return { ok: false, error: "malformed" };
     }

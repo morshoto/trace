@@ -1,7 +1,7 @@
 import type { Inspection } from "./browser.js";
 import { claudeOpening } from "./claude.js";
 import { codexOpening, metadataAnchors } from "./codex.js";
-import type { SessionRow } from "./ports.js";
+import type { Session, SessionRow } from "./ports.js";
 import { sensitive } from "./sensitive.js";
 import { record } from "./replay.js";
 
@@ -15,6 +15,10 @@ export function plainTitle(value: unknown, id: string) {
     clean === id ||
     clean.normalize("NFKC") !== clean ||
     sensitive(clean) ||
+    /^(?:true|false|null)$/i.test(clean) ||
+    /\b(?:pin|otp|totp|hotp|passphrase|passcode|pwd|passwd|pass[- ]?word|verification code|one[- ]?time (?:code|password)|(?:mfa|2fa|auth|recovery|security|verification)[- ]?code|secret key|access key)\b|暗証番号|ワンタイム(?:コード|パスワード)|認証コード|確認コード|パスフレーズ|暗証コード/iu.test(
+      clean,
+    ) ||
     !/^[\p{L}\p{M}\p{N} ,.?!'’、。「」！？・ー()（）-]+$/u.test(value) ||
     !/\p{L}/u.test(clean) ||
     /[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}|[a-z\d]{24,}|\d{6}|\b[a-f\d]{12,}\b|\b(?=[a-z\d]*\d)[a-z\d]{16,}\b|\w\.\w/i.test(
@@ -34,7 +38,7 @@ export function plainTitle(value: unknown, id: string) {
 // Never skip a missing start, automated answer or unsafe first request to
 // promote a later message. Claude uses an observed developer message, whereas
 // Codex separates genuine prompts from context envelopes and choice replies.
-export function firstRequest(item: Inspection) {
+function firstRequest(item: Inspection) {
   const anchors = metadataAnchors(item.session);
   const event = item.log?.events.find(
     (e) =>
@@ -58,13 +62,44 @@ export function firstRequest(item: Inspection) {
   return text ? { text, line: event.source.line } : undefined;
 }
 
+// Keep source-only facts tied to this exact parsed session. The v4 replay
+// digest historically included recorded titles even when unsuitable for
+// display. Keep that identity separate from the new filtered title, without
+// exposing rejected metadata through public inspections or summary fields.
+const evidence = new WeakMap<
+  Session,
+  { recorded?: string; opening: number | null }
+>();
+export function recordedForDigest(item: Inspection) {
+  return evidence.get(item.session)?.recorded ?? item.title ?? null;
+}
+export function projectOpening(
+  item: Inspection,
+  source: string | Buffer,
+  recorded?: string,
+) {
+  evidence.set(item.session, {
+    recorded,
+    opening: item.title ? null : locate(item, source),
+  });
+}
+export function openingLength(item: Inspection) {
+  return evidence.get(item.session)?.opening ?? null;
+}
+export function derivedOpening(item: Inspection) {
+  return openingLength(item) ? firstRequest(item)?.text : undefined;
+}
+
 // The index contains only an end position, never a request or a serialized
 // replay. A bounded prefix always starts at byte zero. No arbitrary seeking.
 export const maxOpening = 32 * 1024;
-export function openingLength(item: Inspection, bytes: Buffer) {
-  if (plainTitle(item.title, item.session.id)) return null;
+function locate(item: Inspection, source: string | Buffer) {
   const request = firstRequest(item);
   if (!request || request.line > 32) return null;
+  const bytes =
+    typeof source === "string"
+      ? Buffer.from(source.slice(0, maxOpening + 1))
+      : source;
   const prefix = bytes.subarray(0, maxOpening);
   let start = 0;
   for (let i = 0; i < request.line; i++) {

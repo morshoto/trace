@@ -698,6 +698,7 @@ const replay = {
           ...(details.length ? { details } : {}),
         },
         accepted,
+        raw,
       );
     } catch {
       return { ok: false, error: "malformed" };

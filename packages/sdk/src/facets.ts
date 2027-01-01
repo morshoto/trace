@@ -45,7 +45,7 @@ export function facets(input: ProjectionInput) {
     if (!meta || typeof meta !== "object") continue;
     if ("cwd" in meta) folder ??= directory(meta.cwd);
     if ("title" in meta && input.session.provider === "codex")
-      title = plainTitle(meta.title, input.session.id);
+      title = safe(meta.title);
   }
   return { directory: folder, title };
 }

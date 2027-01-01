@@ -6,7 +6,11 @@ import { summarize } from "./summary.js";
 import { sources } from "./discovery.js";
 import { type Checkpoint, localIndex } from "./local.js";
 import { type Provider, type Reader, type Report, snapshot } from "./ports.js";
-import { openingLength } from "./preview-title.js";
+import {
+  openingLength,
+  projectOpening,
+  recordedForDigest,
+} from "./preview-title.js";
 
 // Bump when a reader changes the projection of previously indexed bytes.
 const readerEpoch = "replay-v3.11-turn-counter-targets";
@@ -24,7 +28,7 @@ export function replayDigest(
       item.activity,
       item.details ?? null,
       item.log ?? null,
-      item.title ?? null,
+      recordedForDigest(item),
     ]),
   );
 }
@@ -35,7 +39,12 @@ export function readSource(provider: Provider, bytes: Buffer) {
     return readCodexBytes(bytes);
   }
   const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  return (provider === "codex" ? codexReader : claudeReader).read(raw);
+  const item = (provider === "codex" ? codexReader : claudeReader).read(raw);
+  // TextDecoder removes a leading BOM. Recheck its actual on-disk byte cost
+  // before using the end position with a verified source descriptor.
+  if (item.ok && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
+    projectOpening(item, bytes, recordedForDigest(item) ?? undefined);
+  return item;
 }
 
 // Check the final record separately. A valid JSON record needs no trailing LF.
@@ -103,7 +112,7 @@ function checkpoint(
         partial: result.warnings.includes("partial"),
         summary: {
           ...summarize(result),
-          opening: openingLength(result, prefix),
+          opening: openingLength(result),
         },
         position,
       };

@@ -1,3 +1,4 @@
+import { plainTitle, projectOpening } from "./preview-title.js";
 import { facets } from "./facets.js";
 import { executions } from "./executions.js";
 import { usage } from "./usage.js";
@@ -24,6 +25,7 @@ export type ProjectionInput = {
 export function project(
   result: ReturnType<Reader["read"]>,
   rows: ProjectionRow[],
+  source: string | Buffer,
 ): ReturnType<Reader["read"]> {
   if (!result.ok) return result;
   const input: ProjectionInput = {
@@ -51,9 +53,10 @@ export function project(
     for (const sample of log.usage.samples)
       if (sample.target && !visible.has(sample.target)) delete sample.target;
   }
-  const { directory, title } = facets(input);
+  const { directory, title: recorded } = facets(input);
+  const title = plainTitle(recorded, result.session.id);
   log.directory = directory;
-  return {
+  const item = {
     ...result,
     // Child envelopes may have no agent ID or only assistant/tool rows.
     ...(rows.some((row) => row.child)
@@ -62,4 +65,6 @@ export function project(
     ...(title ? { title } : {}),
     log: readReplay(result.session, log),
   };
+  projectOpening(item, source, recorded);
+  return item;
 }
