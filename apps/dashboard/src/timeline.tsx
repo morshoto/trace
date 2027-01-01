@@ -520,6 +520,9 @@ function revealCitation(button: HTMLButtonElement) {
   if (oversized)
     viewport?.scrollIntoView?.({ block: "center", inline: "nearest" });
 }
+function revealEvent(button: HTMLButtonElement) {
+  button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
 function Timeline({
   replay,
   target,
@@ -579,7 +582,11 @@ function Timeline({
   const [expanded, expand] = useState<Set<string>>(() => new Set());
   const viewport = useRef<HTMLDivElement>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
-  const alignment = useRef<HTMLButtonElement | null>(null);
+  const alignment = useRef<{
+    button: HTMLButtonElement;
+    reveal: (element: HTMLButtonElement) => void;
+    scrollTop: number;
+  } | null>(null);
   function releaseAlignment() {
     alignment.current = null;
   }
@@ -710,15 +717,14 @@ function Timeline({
         )
           box.scrollTop = Math.max(0, y - 12);
         button.focus({ preventScroll: true });
-        if (
+        const citation =
           (interval && button.dataset.event === interval.event) ||
           (target &&
             button.dataset.event === target.event &&
-            button.dataset.item === String(target.item))
-        ) {
-          alignment.current = button;
-          revealCitation(button);
-        }
+            button.dataset.item === String(target.item));
+        const reveal = citation ? revealCitation : revealEvent;
+        reveal(button);
+        alignment.current = { button, reveal, scrollTop: box.scrollTop };
         setTop(box.scrollTop);
       }
     }
@@ -738,6 +744,7 @@ function Timeline({
         resize((prev) => new Map([...prev, ...changes]));
         if (shift) {
           box.scrollTop += shift;
+          if (alignment.current) alignment.current.scrollTop = box.scrollTop;
           setTop(box.scrollTop);
         }
       }
@@ -749,18 +756,19 @@ function Timeline({
   // The first jump can be clamped by the estimated list height. Reposition
   // after measured offsets are committed, until the user takes control.
   useLayoutEffect(() => {
-    if (measured.current === sizes && (target || interval)) return;
+    if (measured.current === sizes) return;
     measured.current = sizes;
-    const button = alignment.current;
+    const pendingAlignment = alignment.current;
     if (
-      (!target && !interval) ||
-      !button ||
-      document.activeElement !== button
+      !pendingAlignment ||
+      document.activeElement !== pendingAlignment.button
     ) {
       releaseAlignment();
       return;
     }
-    revealCitation(button);
+    pendingAlignment.reveal(pendingAlignment.button);
+    if (viewport.current)
+      pendingAlignment.scrollTop = viewport.current.scrollTop;
   });
   function collapse(group: number) {
     const next = new Set(folded).add(group);
@@ -869,7 +877,12 @@ function Timeline({
         onPointerDownCapture={releaseAlignment}
         onKeyDownCapture={releaseAlignment}
         onTouchMoveCapture={releaseAlignment}
-        onScroll={(e) => setTop(e.currentTarget.scrollTop)}
+        onScroll={(e) => {
+          const { scrollTop } = e.currentTarget;
+          if (alignment.current && alignment.current.scrollTop !== scrollTop)
+            releaseAlignment();
+          setTop(scrollTop);
+        }}
       >
         <ol aria-label={m.timeline} style={{ height: total }}>
           {visible.map((i) => {

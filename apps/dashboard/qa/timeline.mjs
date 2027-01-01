@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runBrowser } from "./browser.mjs";
 
-async function setup(page) {
-  await page.evaluate(() => {
+async function setup(page, withSummary = false) {
+  await page.evaluate((withSummary) => {
     window.detailProbe = async (key) => {
       const events = Array.from({ length: 10000 }, (_, order) => ({
         id: `e${order}`,
@@ -52,11 +52,41 @@ async function setup(page) {
             })),
           },
           details,
+          // Include the summary above the timeline, as in connected Detail.
+          log: withSummary
+            ? {
+                version: 3,
+                key,
+                directory: null,
+                usage: null,
+                executions: null,
+                events: events.map((event) => ({
+                  event: event.id,
+                  order: event.order,
+                  source: {
+                    segment: event.source.segment,
+                    line: event.source.line,
+                    block: null,
+                  },
+                  item: 0,
+                  time: event.order === 4 ? null : event.order,
+                  agent: event.source.agent ?? null,
+                  kind: event.kind,
+                  role:
+                    event.kind === "tool"
+                      ? "tool"
+                      : (event.speaker ?? "unknown"),
+                  confidence: event.kind === "gap" ? "uncertain" : "observed",
+                  text: event.text ?? event.reason ?? "",
+                })),
+              }
+            : undefined,
         },
       };
     };
-  });
-  await page.getByRole("link", { name: "Session Explorer" }).click();
+  }, withSummary);
+  if (!withSummary)
+    await page.getByRole("link", { name: "Session Explorer" }).click();
   const row = page
     .getByRole("list", { name: "Sessions" })
     .getByRole("button")
@@ -168,6 +198,43 @@ for (const [width, theme] of [
         );
         assert.ok(await row.evaluate((e) => e === document.activeElement));
         assert.equal(await page.evaluate(() => scrollY), scroll);
+        await setup(page, true);
+        await jump(10000);
+        const last = page.locator('[data-event="e9999"]');
+        await last.evaluate(async (button) => {
+          // Let the virtual list replace its estimated row heights.
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+          const rect = button.getBoundingClientRect();
+          const viewport = button.closest(".viewport");
+          const top = viewport.getBoundingClientRect().top + viewport.clientTop;
+          const bottom = top + viewport.clientHeight;
+          if (
+            document.activeElement !== button ||
+            rect.top < Math.max(0, top) ||
+            rect.bottom > Math.min(innerHeight, bottom)
+          )
+            throw Error(
+              `Final event ${rect.top}–${rect.bottom} clipped in ${top}–${bottom}, window ${innerHeight}`,
+            );
+        });
+        // Manual scrolling takes precedence over late row measurements.
+        await last.evaluate(async (button) => {
+          const box = button.closest(".viewport");
+          box.dispatchEvent(
+            new WheelEvent("wheel", { bubbles: true, deltaY: -1000 }),
+          );
+          box.scrollTop -= 1000;
+          button.style.minHeight = "180px";
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        });
+        assert.ok(
+          await last.evaluate(
+            (button) =>
+              button.getBoundingClientRect().top >
+              button.closest(".viewport").getBoundingClientRect().bottom,
+          ),
+          "Row measurements must respect manual scrolling",
+        );
       },
       "dist/qa",
     );
