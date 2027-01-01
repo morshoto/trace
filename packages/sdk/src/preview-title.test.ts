@@ -5,9 +5,10 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi, onTestFinished } from "vitest";
 import {
   claudeReader,
   codexReader,
@@ -331,4 +332,131 @@ test("a derived preview cannot come from a multi-block user wrapper", async ({
   expect(
     await createSessionBrowser(cache, root).stats({ facets: true }),
   ).toMatchObject({ value: { recent: [{ labelSource: "id" }] } });
+});
+
+test("the original v4 recorded-title digest stays readable while unsafe metadata is suppressed", async ({
+  onTestFinished,
+}) => {
+  const { root, cache, sync } = sample(onTestFinished);
+  const title = "CI: verify layout";
+  const raw = encode(rows("Compare flower beds", title));
+  writeFileSync(join(root, "codex-v4.jsonl"), raw);
+  sync();
+  const item = codexReader.read(raw);
+  if (!item.ok) throw Error("fixture");
+  const local = localIndex(cache, root);
+  const [entry] = local.checkpoints();
+  // Reproduce v4 identity with its original recorded metadata rule.
+  const hash = (value: string) =>
+    createHash("sha256")
+      .update("replay-v3.11-turn-counter-targets")
+      .update("codex")
+      .update(value)
+      .digest("hex");
+  expect(entry.fingerprint).toBe(hash(raw));
+  entry.digest = hash(
+    JSON.stringify([
+      item.session,
+      item.activity,
+      item.details ?? null,
+      item.log ?? null,
+      title,
+    ]),
+  );
+  entry.summary.title = title;
+  delete entry.summary.opening;
+  local.publish([entry]);
+  const { provider, id, revision } = entry.row;
+  const browser = createSessionBrowser(cache, root);
+  expect((await browser.inspect({ provider, id, revision })).ok).toBe(true);
+  expect(readIndexedSessions(cache, root)).toHaveLength(1);
+  expect(await browser.stats({ facets: true })).toMatchObject({
+    value: { recent: [{ labelSource: "id" }] },
+  });
+  sync();
+  expect(local.checkpoints()[0].digest).toBe(entry.digest);
+  expect(
+    await createSessionBrowser(cache, root).stats({ facets: true }),
+  ).toMatchObject({
+    value: {
+      recent: [{ labelSource: "derived", label: "Compare flower beds" }],
+    },
+  });
+});
+
+test("credential cues and raw JSON scalars cannot be previewed on either provider", async ({
+  onTestFinished,
+}) => {
+  const { root, cache, sync } = sample(onTestFinished);
+  for (const text of [
+    "Here is my PIN 1234",
+    "OTP 12345",
+    "SSH passphrase orange",
+    "One-time code green",
+    "MFA code green",
+    "暗証番号は1234",
+    "ワンタイムコード 1234",
+    "true",
+    "null",
+    "false",
+    '"Compare garden layouts"',
+  ]) {
+    writeFileSync(join(root, "codex-title.jsonl"), encode(rows(text, text)));
+    writeFileSync(join(root, "claude-title.jsonl"), encode([user(text)]));
+    sync();
+    const browser = createSessionBrowser(cache, root);
+    const inputs = readIndexedSessions(cache, root);
+    const recent = sessionStats(inputs, { facets: true }).recent;
+    expect(
+      recent.map((r) => r.labelSource),
+      text,
+    ).toEqual(["id", "id"]);
+    expect(await browser.search({ facets: true, limit: 2 })).toMatchObject({
+      value: { items: recent },
+    });
+    expect(await browser.stats({ facets: true })).toMatchObject({
+      value: { recent },
+    });
+
+    expect(
+      localIndex(cache, root)
+        .checkpoints()
+        .every((f) => f.summary.title === null && f.summary.opening === null),
+    ).toBe(true);
+  }
+});
+
+test.each([
+  "oversize",
+  "too many rows",
+])("%s opening has identical direct and indexed fallback", async (variant) => {
+  const { root, cache, sync } = sample(onTestFinished);
+  const [meta, message] = rows("Find garden paths");
+  const native = {
+    ...meta,
+    payload: {
+      ...meta.payload,
+      cli_version: "0.169.1",
+      note: variant === "oversize" ? "x".repeat(33000) : "",
+    },
+  };
+  const setup = Array.from(
+    { length: variant === "oversize" ? 0 : 31 },
+    (_, i) => ({
+      type: "turn_context",
+      payload: { turn_id: "turn" + i, model: "fictional" },
+    }),
+  );
+  writeFileSync(
+    join(root, "codex-long.jsonl"),
+    encode([native, ...setup, message]),
+  );
+  sync();
+  const direct = sessionStats(readIndexedSessions(cache, root), {
+    facets: true,
+  }).recent;
+  expect(direct[0].labelSource).toBe("id");
+  expect(
+    await createSessionBrowser(cache, root).stats({ facets: true }),
+  ).toMatchObject({ value: { recent: direct } });
 });
