@@ -36,6 +36,9 @@ export async function pageProof(page) {
     const style = getComputedStyle(heading);
     return {
       language: document.documentElement.lang,
+      overviewTop:
+        main.querySelector("input[type=date]")?.getBoundingClientRect().top ??
+        null,
       filterTop: main.querySelector("aside blockquote")
         ? main.querySelector("input[type=search]").getBoundingClientRect().top
         : null,
