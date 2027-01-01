@@ -460,3 +460,22 @@ test.each([
     await createSessionBrowser(cache, root).stats({ facets: true }),
   ).toMatchObject({ value: { recent: direct } });
 });
+
+test("BOM-prefixed recorded requests have identical direct and indexed byte bounds", async ({
+  onTestFinished,
+}) => {
+  const { root, cache, sync } = sample(onTestFinished);
+  const raw = "\ufeff" + encode(rows("Check the greenhouse"));
+  writeFileSync(join(root, "codex-bom.jsonl"), raw);
+  sync();
+  const rowsFound = sessionStats(readIndexedSessions(cache, root), {
+    facets: true,
+  }).recent;
+  expect(rowsFound[0].labelSource).toBe("derived");
+  expect(localIndex(cache, root).checkpoints()[0].summary.opening).toBe(
+    Buffer.byteLength(raw),
+  );
+  expect(
+    await createSessionBrowser(cache, root).stats({ facets: true }),
+  ).toMatchObject({ value: { recent: rowsFound } });
+});
