@@ -239,7 +239,9 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
   const { page } = view;
   page.setDefaultTimeout(5000);
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByRole("button", { name: /harbor/ }).click();
+  await page
+    .getByRole("button", { name: /^Untitled session · .*Codex/ })
+    .click();
   await page
     .getByRole("combobox", { name: "Jump to exchange" })
     .selectOption("9");
