@@ -101,6 +101,86 @@ function text(output: unknown, format = "input_text") {
   return undefined;
 }
 
+// Accept only an opening turn with explicit user provenance. A changed
+// prefix bound cannot select a later response, tool result or fork.
+export function codexOpening(rows: ReturnType<typeof record>[], id: string) {
+  const first = rows[0],
+    row = rows.at(-1);
+  if (
+    first?.type !== "session_meta" ||
+    first.payload?.id !== id ||
+    first.payload.forked_from_id != null ||
+    rows.some((r) => !r || inherited(r)) ||
+    rows
+      .slice(1, -1)
+      .some(
+        (r) =>
+          r?.type !== "turn_context" &&
+          !(r?.type === "event_msg" && r.payload?.type === "task_started"),
+      )
+  )
+    return;
+  const version = first.payload.cli_version ?? null;
+  if (![null, "synthetic-1", "synthetic-2", "0.169.1"].includes(version))
+    return;
+  const body = row?.payload;
+  // A user_message discriminator alone is insufficient. Only accept known
+  // plain input shapes, without result identifiers or injected provenance.
+  if (
+    !row ||
+    !body ||
+    !Object.keys(row).every((key) =>
+      ["timestamp", "type", "payload", "id", "source"].includes(key),
+    )
+  )
+    return;
+  if (row.type === "event_msg" && body.type === "user_message") {
+    if (
+      (body.role === undefined || body.role === "user") &&
+      Object.keys(body).every((key) =>
+        [
+          "type",
+          "role",
+          "message",
+          "source",
+          "turn_id",
+          "images",
+          "local_images",
+          "text_elements",
+        ].includes(key),
+      ) &&
+      [body.images, body.local_images, body.text_elements].every(
+        (value) => value == null || (Array.isArray(value) && !value.length),
+      )
+    )
+      return body.message;
+    return;
+  }
+  if (
+    version === "0.169.1" &&
+    row?.type === "response_item" &&
+    body?.type === "message" &&
+    body.role === "user" &&
+    body.content?.length === 1 &&
+    Object.keys(body).every((key) =>
+      [
+        "type",
+        "role",
+        "id",
+        "content",
+        "phase",
+        "encrypted_content",
+        "internal_chat_message_metadata_passthrough",
+      ].includes(key),
+    ) &&
+    Object.keys(body.internal_chat_message_metadata_passthrough ?? {}).every(
+      (key) => ["content_item_kinds", "content_item_metadata"].includes(key),
+    ) &&
+    authored.safeParse(body).success
+  )
+    return body.content[0].text;
+}
+
 type Line = string | Buffer;
 function sameLine(a: Line, b: Line) {
   return typeof a === "string" ? a === b : typeof b !== "string" && a.equals(b);
@@ -662,6 +742,7 @@ const replay = {
           ...(details.length ? { details } : {}),
         },
         accepted,
+        raw,
       );
     } catch {
       return { ok: false, error: "malformed" };
