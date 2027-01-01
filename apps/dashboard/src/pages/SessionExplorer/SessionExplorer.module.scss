@@ -416,3 +416,8 @@ div.reading:global(.viewport) {
   gap: 12px;
   margin-top: 12px;
 }
+
+/* Explorer owns exact focus and scroll restoration when Detail closes. */
+html:has(.explorer [aria-pressed="true"]:focus) {
+  overflow-anchor: none;
+}
