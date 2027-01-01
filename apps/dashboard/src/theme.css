@@ -3,9 +3,9 @@
   --page: light-dark(#ffffff, #171818);
   --surface: light-dark(#ffffff, #202222);
   --ink: light-dark(#171a1c, #f5f6f5);
-  --muted: light-dark(#697179, #a8b3af);
+  --muted: light-dark(#646c74, #a8b3af);
   --line: light-dark(#e5e8eb, #383e3c);
-  --accent: light-dark(#0c846d, #78e2be);
+  --accent: light-dark(#0b7b65, #78e2be);
   --focus: light-dark(#135ac2, #96c2ff);
   --chart: light-dark(#128568, #5ecba9);
   --sidebar: light-dark(#f6f8f9, #191b1b);

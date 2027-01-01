@@ -20,17 +20,28 @@ test.each(["light", "dark"])("%s labels and focus contrast", (theme) => {
   const css = readFileSync("apps/dashboard/src/theme.css", "utf8");
   const tokens = Object.fromEntries(
     [...css.matchAll(/--([\w-]+):\s*light-dark\(#(\w{6}),\s*#(\w{6})\)/g)].map(
-      (m) => [m[1], luminance(m[theme === "light" ? 2 : 3])],
+      (m) => [m[1], m[theme === "light" ? 2 : 3]],
     ),
   );
-  for (const bg of ["page", "surface"]) {
+  const row = tokens.surface.replace(
+    /../g,
+    (channel: string, offset: number) => {
+      const accent = parseInt(tokens.accent.slice(offset, offset + 2), 16);
+      return Math.round(parseInt(channel, 16) * 0.92 + accent * 0.08)
+        .toString(16)
+        .padStart(2, "0");
+    },
+  );
+  for (const bg of ["page", "surface", "selection", "row"]) {
     for (const fg of ["ink", "muted", "accent", "focus", "chart"]) {
-      const a = tokens[bg],
-        b = tokens[fg];
-      expect(
-        (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        fg,
-      ).toBeGreaterThanOrEqual(["focus", "chart"].includes(fg) ? 3 : 4.5);
+      const a = luminance(bg === "row" ? row : tokens[bg]),
+        b = luminance(tokens[fg]);
+      expect
+        .soft(
+          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+          `${fg} on ${bg}`,
+        )
+        .toBeGreaterThanOrEqual(["focus", "chart"].includes(fg) ? 3 : 4.5);
     }
   }
 });
