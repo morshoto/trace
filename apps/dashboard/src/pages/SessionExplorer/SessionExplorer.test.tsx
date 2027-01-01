@@ -16,7 +16,7 @@ test("keyboard opens and closes a selected session at the same row", async () =>
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const user = userEvent.setup();
   render(<SessionExplorer search={demoSearch} detail={demoDetail} />);
-  const result = await screen.findByRole("button", { name: /demo-0\b/ });
+  const result = await screen.findByRole("button", { name: /Sample demo-0/ });
   result.focus();
   await user.keyboard("{Enter}");
   expect(
@@ -24,7 +24,7 @@ test("keyboard opens and closes a selected session at the same row", async () =>
   ).toBeTruthy();
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(
-    await screen.findByRole("button", { name: /demo-0\b/ }),
+    await screen.findByRole("button", { name: /Sample demo-0/ }),
   );
 });
 
@@ -115,7 +115,9 @@ test("language change keeps a mixed-language query, focus, revision and jump dra
   await user.type(query, "mixed 日本語");
   await user.selectOptions(screen.getByLabelText("Language"), "ja");
   expect(screen.getByDisplayValue("mixed 日本語")).toBe(query);
-  await user.click(await screen.findByRole("button", { name: /demo-0\b/ }));
+  await user.click(
+    await screen.findByRole("button", { name: /Sample demo-0/ }),
+  );
   const jump = await screen.findByLabelText("イベント番号");
   await user.type(jump, "2");
   await user.click(screen.getByRole("button", { name: "移動" }));
@@ -772,8 +774,12 @@ test("a scoped jump expands progress and reveals the exact long item inertly", a
   expect(onTarget).toHaveBeenCalledWith(true);
   expect(document.activeElement?.getAttribute("data-event")).toBe("line508");
   expect(document.activeElement?.textContent).toContain("確認".repeat(1));
-  expect(document.activeElement?.textContent).toContain(
-    "1970-01-01T00:00:00.005Z",
+  expect(document.activeElement?.querySelector("time")?.textContent).toBe(
+    new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(5),
   );
   expect(stamps.mock.calls.length).toBeLessThan(100);
   expect(document.querySelector("main img, .timeline img")).toBeNull();

@@ -348,7 +348,7 @@ test("keyboard returns through delayed replies without skipping a sibling", asyn
     await page.locator("[data-chosen=true]").innerText(),
     /✓ Matched choice/,
   );
-  assert.ok((await active.locator("time").count()) > 0);
+  assert.match(await active.innerText(), /\b\d{2}:\d{2}\b/);
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
   assert.equal(await active.getAttribute("data-event"), "line6");
   await page.keyboard.press("Enter");

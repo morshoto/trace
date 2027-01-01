@@ -1,4 +1,3 @@
-import { safeDirectory } from "./session-title.js";
 import type {
   Activity,
   Answer,
@@ -10,8 +9,8 @@ import type {
   Session,
 } from "@trace-internal/sdk";
 import {
-  type ReactNode,
   createContext,
+  type ReactNode,
   useContext,
   useEffect,
   useId,
@@ -25,6 +24,7 @@ import { EvidenceContext } from "./evidence.js";
 import { ExportContext } from "./export-context.js";
 import { useLocale } from "./locale.js";
 import { sameKey } from "./review.js";
+import { safeDirectory } from "./session-title.js";
 import { SkillContext } from "./skills.js";
 import "./timeline.css";
 import { SessionSummary } from "./session-summary.js";
@@ -963,6 +963,12 @@ function Timeline({
                         : entry?.kind === "reply"
                           ? answer?.question
                           : null;
+                    const replyIndex =
+                      entry?.kind === "question" && answer?.reply
+                        ? lookup.get(answer.reply.event)
+                        : undefined;
+                    const replyTime =
+                      replyIndex === undefined ? null : rows[replyIndex].time;
                     const active = i === index && part === item;
                     return (
                       <div key={k}>
@@ -1052,11 +1058,15 @@ function Timeline({
                               <strong>
                                 {i + 1} · {describeEntry(entry, row.label)}
                               </strong>
-                              <span className={styles.stamp}>
-                                {row.time === null
-                                  ? m.unknownDate
-                                  : clock.format(row.time)}
-                              </span>
+                              {row.time === null ? (
+                                <span className={styles.stamp}>
+                                  {m.unknownDate}
+                                </span>
+                              ) : (
+                                <time className={styles.stamp}>
+                                  {clock.format(row.time)}
+                                </time>
+                              )}
                             </>
                           )}
                           {!collapsed && (
@@ -1106,6 +1116,9 @@ function Timeline({
                                 {answer
                                   ? statuses[answer.status]
                                   : m.logPending}
+                                {replyTime !== null && (
+                                  <time> · {clock.format(replyTime)}</time>
+                                )}
                               </small>
                             </>
                           )}
