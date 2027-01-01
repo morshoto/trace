@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runBrowser } from "./browser.mjs";
 
-async function setup(page) {
-  await page.evaluate(() => {
+async function setup(page, withSummary = false) {
+  await page.evaluate((withSummary) => {
     window.detailProbe = async (key) => {
       const events = Array.from({ length: 10000 }, (_, order) => ({
         id: `e${order}`,
@@ -52,11 +52,41 @@ async function setup(page) {
             })),
           },
           details,
+          // Include the summary above the timeline, as in connected Detail.
+          log: withSummary
+            ? {
+                version: 3,
+                key,
+                directory: null,
+                usage: null,
+                executions: null,
+                events: events.map((event) => ({
+                  event: event.id,
+                  order: event.order,
+                  source: {
+                    segment: event.source.segment,
+                    line: event.source.line,
+                    block: null,
+                  },
+                  item: 0,
+                  time: event.order === 4 ? null : event.order,
+                  agent: event.source.agent ?? null,
+                  kind: event.kind,
+                  role:
+                    event.kind === "tool"
+                      ? "tool"
+                      : (event.speaker ?? "unknown"),
+                  confidence: event.kind === "gap" ? "uncertain" : "observed",
+                  text: event.text ?? event.reason ?? "",
+                })),
+              }
+            : undefined,
         },
       };
     };
-  });
-  await page.getByRole("link", { name: "Session Explorer" }).click();
+  }, withSummary);
+  if (!withSummary)
+    await page.getByRole("link", { name: "Session Explorer" }).click();
   const row = page
     .getByRole("list", { name: "Sessions" })
     .getByRole("button")
@@ -168,6 +198,18 @@ for (const [width, theme] of [
         );
         assert.ok(await row.evaluate((e) => e === document.activeElement));
         assert.equal(await page.evaluate(() => scrollY), scroll);
+        if (width === 1280) {
+          await setup(page, true);
+          await jump(10000);
+          const last = page.locator('[data-event="e9999"]');
+          assert.ok(
+            await last.evaluate((button) => {
+              const rect = button.getBoundingClientRect();
+              return rect.top >= 0 && rect.bottom <= innerHeight;
+            }),
+            "The focused final event must fit inside the browser viewport",
+          );
+        }
       },
       "dist/qa",
     );
