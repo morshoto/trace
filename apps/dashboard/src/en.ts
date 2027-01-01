@@ -489,6 +489,12 @@ export const en = {
   openSession: "Open session",
   previewHint: "Choose a session to preview its details.",
   previewUnavailable: "Preview unavailable.",
+  skillScale:
+    "Scores run from 0 to 100. A score of zero requires recorded counterevidence. Missing evidence has no score.",
+  skillEvidenceCount: "Evidence excerpts",
+  skillTurn: "Turn",
+  skillRationaleMissing: "No explanation was recorded for this metric.",
+  skillNoScore: "No session evaluation has been recorded.",
   untitledSession: "Untitled session",
   noPrompt: "No recorded prompt",
   noChoice: "No verified choice",

@@ -491,6 +491,12 @@ export const ja = {
   openSession: "セッションを開く",
   previewHint: "セッションを選ぶと詳細を確認できます。",
   previewUnavailable: "プレビューを表示できません。",
+  skillScale:
+    "100点満点です。0点は反証が記録された場合です。根拠が不足するときは採点しません。",
+  skillEvidenceCount: "根拠の抜粋数",
+  skillTurn: "発言",
+  skillRationaleMissing: "この項目の評価理由は記録されていません。",
+  skillNoScore: "このセッションにはまだ評価の記録がありません。",
   untitledSession: "無題のセッション",
   noPrompt: "依頼の記録がありません",
   noChoice: "確認できた選択肢はありません",
