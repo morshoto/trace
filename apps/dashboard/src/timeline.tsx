@@ -57,8 +57,13 @@ export function matches(key: Key, value: Replay) {
 }
 
 type OpenReview = (key: Key) => void;
+export type ActiveDetail = {
+  close: () => void;
+  directory?: string;
+  shortId?: string;
+};
 export const DetailContext = createContext<
-  ((active: { close: () => void } | undefined) => void) | undefined
+  ((active: ActiveDetail | undefined) => void) | undefined
 >(undefined);
 export const ReviewContext = createContext<OpenReview | undefined>(undefined);
 type DetailProps = {
@@ -89,10 +94,6 @@ function ScopedDetail({
 }: DetailProps) {
   const { m } = useLocale();
   const setDetail = useContext(DetailContext);
-  useLayoutEffect(() => {
-    setDetail?.({ close });
-    return () => setDetail?.(undefined);
-  }, [setDetail, close]);
   const visit = useContext(EvidenceContext);
   const studio = useContext(ExportContext);
   const skills = useContext(SkillContext);
@@ -122,6 +123,16 @@ function ScopedDetail({
     point(undefined);
     setState("loading");
   }
+  const log = typeof state === "string" ? undefined : state.log;
+  useLayoutEffect(() => {
+    const id = log?.key.id;
+    setDetail?.({
+      close,
+      directory: log?.directory?.label,
+      shortId: id && id.length > 16 ? id.slice(0, 8) + "…" + id.slice(-4) : id,
+    });
+    return () => setDetail?.(undefined);
+  }, [setDetail, close, log]);
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (visit && !visit.target) back.current?.focus();

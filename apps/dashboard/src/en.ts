@@ -416,6 +416,8 @@ export const en = {
   missing: "Page not found",
   recover: "Return to overview",
   dashboard: "Dashboard",
+  workspaceGroup: "Workspace",
+  localOnly: "Offline · Local only",
   localWorkspace: "Local workspace · Private",
   syntheticWorkspace: "Synthetic workspace · Private",
   sessionNav: "Session navigation",

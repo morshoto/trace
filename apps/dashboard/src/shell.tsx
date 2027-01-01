@@ -2,7 +2,7 @@ import { ExportContext } from "./export-context.js";
 import { SkillContext } from "./skills.js";
 import { EvidenceContext, matchesCitation } from "./evidence.js";
 import type { Citation } from "./review.js";
-import { DetailContext, ReviewContext } from "./timeline.js";
+import { type ActiveDetail, DetailContext, ReviewContext } from "./timeline.js";
 import {
   useLocale,
   LocaleProvider,
@@ -340,10 +340,11 @@ function Frame({
   const pickerId = useId();
   const picker = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [detail, setDetail] = useState<{ close: () => void }>();
+  const [detail, setDetail] = useState<ActiveDetail>();
   const showingDetail = Boolean(
     detail && !reviewing && (owner === "overview" || owner === "explorer"),
   );
+  const activeDetail = showingDetail && detail?.shortId;
   const title = showingDetail ? m.detailHeading : m[current];
   const previous = useRef(current);
   useLayoutEffect(() => {
@@ -374,6 +375,9 @@ function Frame({
             Trace
           </strong>
           <nav aria-label={m.dashboard}>
+            {local && (
+              <span className="workspace-group">{m.workspaceGroup}</span>
+            )}
             {(local
               ? (["overview", "explorer", "growth", "oneOnOne"] as const)
               : (["overview", "session"] as const)
@@ -396,7 +400,9 @@ function Frame({
                 }}
                 key={id}
                 href={`#${id}`}
-                aria-current={current === id ? "page" : undefined}
+                aria-current={
+                  current === id && !activeDetail ? "page" : undefined
+                }
               >
                 {local && (
                   <svg
@@ -426,6 +432,16 @@ function Frame({
                 {m[id]}
               </a>
             ))}
+            {activeDetail && (
+              <button
+                type="button"
+                className="detail-nav"
+                aria-current="page"
+                onClick={() => heading.current?.focus()}
+              >
+                {m.detailHeading}
+              </button>
+            )}
           </nav>
           {settings}
         </div>
@@ -441,15 +457,34 @@ function Frame({
         {m.language}
       </a>
       <main key={owner}>
-        <p className="context">
-          {local &&
-          !(
-            typeof document !== "undefined" &&
-            document.querySelector('meta[name="trace-synthetic"]')
-          )
-            ? m.localWorkspace
-            : m.syntheticWorkspace}
-        </p>
+        <div className="breadcrumb">
+          {local && (
+            <div className="crumbs">
+              <span>Trace</span>
+              {showingDetail && (
+                <button type="button" onClick={detail?.close}>
+                  {m[owner]}
+                </button>
+              )}
+              {showingDetail && detail?.directory && (
+                <bdi>{detail.directory}</bdi>
+              )}
+              <span aria-current="page">
+                {showingDetail && detail?.shortId ? detail.shortId : title}
+              </span>
+            </div>
+          )}
+          <p className="context">
+            {local && <span className="local-status">{m.localOnly}</span>}
+            {local &&
+            !(
+              typeof document !== "undefined" &&
+              document.querySelector('meta[name="trace-synthetic"]')
+            )
+              ? m.localWorkspace
+              : m.syntheticWorkspace}
+          </p>
+        </div>
         <h1
           data-detail={showingDetail || undefined}
           ref={heading}

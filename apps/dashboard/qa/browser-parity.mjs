@@ -23,7 +23,10 @@ const engines =
 async function exercise(engine, url) {
   const browser = await engine.launch();
   try {
-    const page = await browser.newPage({ locale: "en" });
+    const page = await browser.newPage({
+      locale: "en",
+      viewport: { width: 1440, height: 1070 },
+    });
     page.setDefaultTimeout(9000);
     const unexpected = [];
     page.on("request", (request) => {
@@ -36,10 +39,36 @@ async function exercise(engine, url) {
     await page.locator('nav a[href="#growth"]').waitFor();
     await page.reload();
     await page
+      .getByText("Offline · Local only", { exact: true })
+      .waitFor({ timeout: 1800 });
+    await page.locator(".workspace-group").waitFor({ timeout: 1800 });
+    assert.equal(
+      await page
+        .locator(".workspace-shell .mast")
+        .evaluate((rail) => rail.offsetWidth),
+      218,
+    );
+    await page
       .getByRole("button", { name: /harbor/ })
       .first()
       .click();
     await page.locator(".timeline article").first().waitFor();
+    await page
+      .locator(".breadcrumb [aria-current=page]")
+      .waitFor({ timeout: 1800 });
+    assert.equal(
+      await page.locator(".breadcrumb").evaluate((bar) => bar.offsetHeight),
+      48,
+    );
+    const activeDetail = page.locator("nav button[aria-current=page]");
+    await activeDetail.waitFor({ timeout: 1800 });
+    await activeDetail.focus();
+    await page.keyboard.press("Enter");
+    assert.ok(
+      await page
+        .locator("main h1")
+        .evaluate((e) => e === document.activeElement),
+    );
     await button("Skill Map").click();
     await button("Evaluate").click();
     await page.getByRole("dialog").waitFor();
@@ -64,8 +93,14 @@ async function exercise(engine, url) {
     await button("Approve preview").click();
     await button("Revoke approval").click();
     await page.keyboard.press("Escape");
+    await page.locator('nav a[href="#overview"]').click();
     await page.locator('nav a[href="#growth"]').click();
     await page.getByRole("combobox", { name: "Period" }).waitFor();
+    assert.equal(await page.locator(".crumbs bdi").count(), 0);
+    await page.goBack();
+    await page.locator('nav a[href="#overview"][aria-current]').waitFor();
+    await page.goForward();
+    await page.locator('nav a[href="#growth"][aria-current]').waitFor();
     await page.locator('nav a[href="#overview"]').click();
     await page.locator("main").waitFor();
     for (const locale of ["ja", "en"]) {
