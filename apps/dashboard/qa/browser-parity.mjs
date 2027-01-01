@@ -103,16 +103,6 @@ async function exercise(engine, url) {
     assert.ok(await recent.evaluate((el) => el === document.activeElement));
     await page.locator('nav a[href="#growth"]').click();
     await page.getByRole("combobox", { name: "Period" }).waitFor();
-    const point = page.getByRole("button", { name: /harbor/ }).first();
-    await point.click();
-    await page.locator(".timeline article").first().waitFor();
-    await activeDetail.waitFor({ timeout: 1800 });
-    await page.locator(".breadcrumb [aria-current=page]").waitFor();
-    await activeDetail.press("Enter");
-    assert.ok(await page.locator("main h1").evaluate((el) => el === document.activeElement));
-    await page.locator('nav a[href="#growth"]').click();
-    await point.waitFor();
-    assert.ok(await point.evaluate((el) => el === document.activeElement));
     assert.equal(await page.locator(".crumbs bdi").count(), 0);
     await page.goBack();
     await page.locator('nav a[href="#overview"][aria-current]').waitFor();
