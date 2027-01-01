@@ -70,23 +70,31 @@ test("desktop Detail gives the first event priority over secondary controls", as
   assert.ok(geometry[3][0] < 500);
 });
 
-test("phone Detail shows readable first log text before scrolling", async (t) => {
-  const page = await facetFixture(t);
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.locator(".language select").selectOption("ja");
-  await page.locator("main li button[aria-pressed]").first().click();
-  const entry = page
-    .locator(".timeline .viewport li button[data-event]")
-    .first();
-  await entry.waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  const bottom = await entry.evaluate(
-    (el) => el.getBoundingClientRect().bottom,
-  );
-  t.diagnostic(String(bottom));
-  assert.ok(bottom <= 800);
-  assert.equal(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-    360,
-  );
-});
+for (const locale of ["ja", "en"])
+  test(`phone Detail shows readable first log text before scrolling in ${locale}`, async (t) => {
+    const page = await facetFixture(t);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.locator(".language select").selectOption(locale);
+    await page.locator("main li button[aria-pressed]").first().click();
+    const entry = page
+      .locator(".timeline .viewport li button[data-event]")
+      .first();
+    await entry.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const bottom = await entry.evaluate(
+      (el) => el.getBoundingClientRect().bottom,
+    );
+    t.diagnostic(String(bottom));
+    const detail = page.locator(".detail-nav");
+    await detail.press("Enter");
+    assert.ok(
+      await page
+        .locator("main h1")
+        .evaluate((el) => el === document.activeElement),
+    );
+    assert.ok(bottom <= 800);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      360,
+    );
+  });
