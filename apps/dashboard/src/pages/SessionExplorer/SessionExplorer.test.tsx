@@ -240,7 +240,7 @@ test("focused preview uses exact keys, rejects a late response and returns after
   const preview = screen.getByRole("complementary", {
     name: "Session preview",
   });
-  const button = screen.getAllByRole("button", { pressed: false }).at(-1)!;
+  const button = screen.getByRole("button", { name: /見直し/ });
   act(() => button.focus());
   await user.keyboard("{ArrowRight}");
   const open = within(preview).getByRole("button", { name: "Open session" });
